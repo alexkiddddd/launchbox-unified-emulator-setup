@@ -1,0 +1,37 @@
+# Changelog
+
+All notable changes to this project. Dates are when the change was first used in a real LaunchBox install.
+
+## [Unreleased] — first public version
+
+### Controllers
+- One position-based layout (RetroArch's RetroPad) for RetroArch, Dolphin, PCSX2, Model 2 Emulator, Supermodel and
+  Ryujinx; the same keyboard scheme for every non-RetroArch emulator.
+- XInput pads by lowest occupied slot; Switch-mode and other HID pads through SDL (RetroArch's SDL2, Dolphin's and
+  Ryujinx's SDL3, or the plugin's SDL3 pad helper turning the pad into keys for Model 2 and Supermodel).
+- Select-button hotkeys for RetroArch, Dolphin, PCSX2 and Supermodel.
+- Gyro aiming for light-gun games in RetroArch, Model 2 and Supermodel (and Star Wars Trilogy's stick), with
+  per-game speed and in-game centre/speed controls.
+- Rumble from Model 3 force-feedback commands (Daytona USA 2, Scud Race, Le Mans 24, Sega Rally 2, Emergency Call
+  Ambulance, Dirt Devils, Ski Champ, Star Wars Trilogy).
+- Analog steering, levers and reels through the mouse in Supermodel for pads that are not XInput.
+- Triforce games in Dolphin: coin, test and service; D-pad movement where the game reads no stick.
+- Big Box menu and Pause Screen navigation with SDL pads.
+
+### Display
+- Desktop resolution for Model 2, Supermodel and Flycast; screen-fitting resolution for Dolphin, PCSX2 and Ryujinx.
+- Widescreen options: Dolphin (game codes or hack), PCSX2 (patches), Model 2 (LUA scripts), Supermodel (hack); gun
+  games stay 4:3.
+- Full screen, VSync and quiet-exit options; per-game overrides.
+- Model 2 ROM folder discovery.
+
+### Settings window
+- Tools menu window with Emulators, Features, Aim speeds, Buttons, Game controls, Keyboard and Status tabs, in
+  English, Portuguese, Spanish, French, German and Italian.
+- Known-problem notices per game.
+
+### History
+- 2026-11: started as *Controller Manager* (RetroArch, then PCSX2 and Dolphin from EmulationStation profiles).
+- 2026-12-01: SDL3 moved into a separate helper process after in-process SDL hung Big Box.
+- 2026-12-04: merged with the *Unified Display* plugin and renamed *Unified Emulator Setup*; old settings files are
+  renamed automatically.

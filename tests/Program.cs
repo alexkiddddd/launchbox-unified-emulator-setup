@@ -1,0 +1,1885 @@
+﻿using UnifiedEmulatorSetup.Core;
+
+const string guid = "03000000aabb0000ccdd000000000000";
+const string emulatorId = "test-emulator";
+var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures");
+var directory = Directory.CreateTempSubdirectory("unified-emulator-setup-");
+var cases = new (string Name, Action Run)[]
+{
+    ("PCSX2 anywhere: player 1 by position on the pad and the plugin's keyboard, hotkeys added once", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "pcsx2-plugin")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "pcsx2-anywhere")).FullName;
+        var exe = Path.Combine(emulator, "pcsx2-qt.exe");
+        File.WriteAllText(exe, "");
+        // Not portable and no settings file of its own: nothing happens (Documents is the player's).
+        File.WriteAllText(Path.Combine(emulator, "portable.txt"), "");
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1]));
+        var inis = Directory.CreateDirectory(Path.Combine(emulator, "inis")).FullName;
+        var ini = Path.Combine(inis, "PCSX2.ini");
+        const string original = "[UI]\nSettingsVersion = 1\n\n[InputSources]\nSDL = true\nXInput = false\n\n[Pad1]\nType = DualShock2\nCross = SDL-0/FaceSouth\nDeadzone = 0.2\n\n[Hotkeys]\nOpenPauseMenu = Keyboard/Escape\n";
+        File.WriteAllText(ini, original);
+        var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["b"] = "a" });
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1, 2]));
+        var lines = File.ReadAllLines(ini);
+        True(lines.Contains("Cross = Keyboard/Z") && lines.Contains("Cross = XInput-1/A") && !lines.Contains("Cross = SDL-0/FaceSouth"));
+        True(lines.Contains("Start = Keyboard/Return") && lines.Contains("Select = Keyboard/Shift") && lines.Contains("Select = XInput-1/Back"));
+        True(lines.Contains("LUp = Keyboard/Up") && lines.Contains("LUp = XInput-1/-LeftY") && lines.Contains("R2 = XInput-1/+RightTrigger"));
+        True(lines.Contains("Deadzone = 0.2") && lines.Contains("XInput = true") && lines.Contains("SDL = true") && lines.Contains("SettingsVersion = 1"));
+        True(!lines.Contains("OpenPauseMenu = Keyboard/Escape") && lines.Contains("OpenPauseMenu = XInput-1/Back & XInput-1/A"));
+        True(lines.Contains("ShutdownVM = Keyboard/Escape") && lines.Contains("ShutdownVM = XInput-1/Back & XInput-1/Start"));
+        True(File.ReadAllText(ini + ".original") == original);
+        var once = File.ReadAllText(ini);
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => []));
+        var noPad = File.ReadAllLines(ini);
+        True(noPad.Contains("Cross = XInput-0/A") && noPad.Count(line => line.StartsWith("OpenPauseMenu")) == 1 && noPad.Count(line => line.StartsWith("ShutdownVM")) == 2);
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1]));
+        True(File.ReadAllText(ini) == once);
+        True(Pcsx2Input.Render(once, 1, swap).Split('\n').Contains("Cross = Keyboard/X"));
+        True(Pcsx2Input.Key("keypad5") == "Numpad5" && Pcsx2Input.Key("num1") == "1" && Pcsx2Input.Key("f12") == "F12");
+        File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.pcsx2.json"), """{"Enabled":false}""");
+        File.WriteAllText(ini, original);
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1]) && File.ReadAllText(ini) == original);
+    }),
+    ("Dolphin and PCSX2 open full screen, sharp for the screen and stop without asking", () =>
+    {
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-display")).FullName;
+        File.WriteAllText(Path.Combine(emulator, "Dolphin.exe"), "");
+        File.WriteAllText(Path.Combine(emulator, "portable.txt"), "");
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "User", "Config")).FullName;
+        File.WriteAllText(Path.Combine(config, "Dolphin.ini"), "[General]\nISOPaths = 0\n[Display]\nFullscreen = False\n");
+        var changed = DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay());
+        True(changed.Count == 2);
+        var ini = File.ReadAllLines(Path.Combine(config, "Dolphin.ini"));
+        True(ini.Contains("Fullscreen = True") && ini.Contains("[Interface]") && ini.Contains("ConfirmStop = False") && ini.Contains("ISOPaths = 0"));
+        var gfx = File.ReadAllLines(Path.Combine(config, "GFX.ini"));
+        True(gfx.Contains("InternalResolution = 3") && gfx.Contains("[Hardware]") && gfx.Contains("VSync = True"));
+        True(DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay()).Count == 0);
+        True(DisplayResolution.Prepare(Path.Combine(emulator, "Dolphin.exe"), 1920, 1080).Count == 0);
+        // Switched off: window, asks, no VSync; the sharp picture is left as it was.
+        DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay(false, false, false, false));
+        var off = File.ReadAllLines(Path.Combine(config, "Dolphin.ini")).Concat(File.ReadAllLines(Path.Combine(config, "GFX.ini"))).ToList();
+        True(off.Contains("Fullscreen = False") && off.Contains("ConfirmStop = True") && off.Contains("VSync = False") && off.Contains("InternalResolution = 1"));
+        True(DisplayResolution.Upscale(2160) == 6 && DisplayResolution.Upscale(1440) == 4 && DisplayResolution.Upscale(600) == 1);
+
+        var ps2 = Directory.CreateDirectory(Path.Combine(directory.FullName, "pcsx2-display")).FullName;
+        File.WriteAllText(Path.Combine(ps2, "pcsx2-qt.exe"), "");
+        File.WriteAllText(Path.Combine(ps2, "portable.txt"), "");
+        var inis = Directory.CreateDirectory(Path.Combine(ps2, "inis")).FullName;
+        File.WriteAllText(Path.Combine(inis, "PCSX2.ini"), "[UI]\nConfirmShutdown = true\nStartFullscreen = false\n\n[EmuCore/GS]\nupscale_multiplier = 1\n");
+        True(DisplayResolution.PrepareConsole(Path.Combine(ps2, "pcsx2-qt.exe"), 1440, null, new ConsoleDisplay()).Count == 1);
+        var lines = File.ReadAllLines(Path.Combine(inis, "PCSX2.ini"));
+        True(lines.Contains("ConfirmShutdown = false") && lines.Contains("StartFullscreen = true") && lines.Contains("upscale_multiplier = 4") && lines.Contains("VsyncEnable = true"));
+        True(lines.Contains("EnableWideScreenPatches = false"));
+        DisplayResolution.PrepareConsole(Path.Combine(ps2, "pcsx2-qt.exe"), 1440, null, new ConsoleDisplay(Widescreen: true));
+        True(File.ReadAllLines(Path.Combine(inis, "PCSX2.ini")).Contains("EnableWideScreenPatches = true"));
+
+        // GameCube widescreen: the code Dolphin ships for the game, found by the disc's id (ISO and RVZ).
+        var sys = Directory.CreateDirectory(Path.Combine(emulator, "Sys", "GameSettings")).FullName;
+        File.WriteAllText(Path.Combine(sys, "GZLE01.ini"), "[Gecko]\n$60fps\n04000000 00000000\n$16:9 Widescreen [Ralf]\n04000000 00000000\n$16:9 Widescreen\n04000000 00000000\n");
+        var iso = Path.Combine(directory.FullName, "zelda.iso");
+        File.WriteAllBytes(iso, System.Text.Encoding.ASCII.GetBytes("GZLE01").Concat(new byte[64]).ToArray());
+        var rvz = Path.Combine(directory.FullName, "zelda.rvz");
+        var rvzBytes = new byte[0x80];
+        System.Text.Encoding.ASCII.GetBytes("RVZ\u0001").CopyTo(rvzBytes, 0);
+        System.Text.Encoding.ASCII.GetBytes("GZLE01").CopyTo(rvzBytes, 0x58);
+        File.WriteAllBytes(rvz, rvzBytes);
+        True(DolphinInput.GameId(iso) == "GZLE01" && DolphinInput.GameId(rvz) == "GZLE01" && DolphinInput.GameId(Path.Combine(emulator, "Dolphin.exe")) is null);
+        var gameIni = Path.Combine(emulator, "User", "GameSettings", "GZLE01.ini");
+        DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay(Widescreen: false), rvz);
+        True(!File.Exists(gameIni));
+        DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay(Widescreen: true), rvz);
+        True(File.ReadAllText(gameIni).StartsWith("[Gecko_Enabled]\n$16:9 Widescreen\n") && File.ReadAllText(gameIni).Contains("AspectRatio = 1") && File.ReadAllLines(Path.Combine(config, "Dolphin.ini")).Contains("EnableCheats = True"));
+        True(DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay(Widescreen: true), iso).Count == 0);
+        File.WriteAllText(gameIni, "[Gecko_Enabled]\n$Infinite Health\n$16:9 Widescreen\n");
+        DisplayResolution.PrepareConsole(Path.Combine(emulator, "Dolphin.exe"), 1080, null, new ConsoleDisplay(), iso);
+        True(File.ReadAllText(gameIni).StartsWith("[Gecko_Enabled]\n$Infinite Health\n") && !File.ReadAllText(gameIni).Contains("$16:9")
+            && File.ReadAllText(gameIni).Contains("AspectRatio = 0"));
+    }),
+    ("Dolphin anywhere: GameCube pad and Wii Remote by position with the keyboard; hotkey chords added once", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-plugin")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-anywhere")).FullName;
+        var exe = Path.Combine(emulator, "Dolphin.exe");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(Path.Combine(emulator, "portable.txt"), "");
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0]));
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "User", "Config")).FullName;
+        var hotkeys = Path.Combine(config, "Hotkeys.ini");
+        File.WriteAllText(hotkeys, "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Exit = `ESCAPE`\nGeneral/Toggle Fullscreen = @(Alt+RETURN)\n");
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [2]));
+        var gc = File.ReadAllLines(Path.Combine(config, "GCPadNew.ini"));
+        True(gc.Contains("[GCPad1]") && gc.Contains("Device = XInput/2/Gamepad"));
+        True(gc.Contains("Buttons/A = `Button A` | `DInput/0/Keyboard Mouse:Z`"));
+        True(gc.Contains("Buttons/Start = `Start` | `DInput/0/Keyboard Mouse:RETURN`"));
+        True(gc.Contains("Main Stick/Up = `Left Y+` | `DInput/0/Keyboard Mouse:UP`"));
+        True(gc.Contains("Triggers/R-Analog = `Trigger R` | `DInput/0/Keyboard Mouse:R`"));
+        var wii = File.ReadAllLines(Path.Combine(config, "WiimoteNew.ini"));
+        True(wii.Contains("[Wiimote1]") && wii.Contains("Extension = Nunchuk") && wii.Contains("Source = 1"));
+        True(wii.Contains("Buttons/- = `Back` | `DInput/0/Keyboard Mouse:RSHIFT`"));
+        var keys = File.ReadAllText(hotkeys);
+        True(keys.Contains("General/Exit = (`ESCAPE`) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Start`)"));
+        True(keys.Contains("General/Toggle Fullscreen = (@(Alt+RETURN)) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Thumb L`)"));
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0]));
+        True(File.ReadAllText(hotkeys).Contains("General/Exit = (`ESCAPE`) | (`XInput/0/Gamepad:Back` & `XInput/0/Gamepad:Start`)"));
+        var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["b"] = "a" });
+        True(DolphinInput.Render(0, false, swap)["Buttons/A"] == "`Button B` | `DInput/0/Keyboard Mouse:X`");
+        // Triforce: Select and the coin key insert a coin; Test and Service on 0 and 9; the Wii Remote has none.
+        var triforce = DolphinInput.Render(1, false);
+        True(triforce["Triforce/Coin"] == "`Back` | `DInput/0/Keyboard Mouse:RSHIFT`" && triforce["Triforce/Test"] == "`DInput/0/Keyboard Mouse:0`"
+            && triforce["Triforce/Service"] == "`DInput/0/Keyboard Mouse:9`" && !DolphinInput.Render(1, true).ContainsKey("Triforce/Coin")
+            && triforce["Options/Always Connected"] == "True" && !DolphinInput.Render(1, true).ContainsKey("Options/Always Connected"));
+        // Virtua Striker 2002 moves with the D-pad only: the left stick is added there, for it alone.
+        var striker = DolphinInput.Render(0, false, stickMovesDpad: true);
+        True(striker["D-Pad/Up"] == "`Pad N` | `DInput/0/Keyboard Mouse:UP` | `Left Y+`" && striker["D-Pad/Left"].EndsWith("| `Left X-`")
+            && triforce["D-Pad/Up"] == "`Pad N` | `DInput/0/Keyboard Mouse:UP`" && striker["Main Stick/Up"] == triforce["Main Stick/Up"]
+            && DolphinInput.StickMovesDpad("GEYP6E") && DolphinInput.StickMovesDpad("GEYJ6E") && !DolphinInput.StickMovesDpad("GJAP6E")
+            && !DolphinInput.StickMovesDpad(null));
+        // Triforce games go by the ID DolphinTool reports, not the disc header's.
+        True(DolphinInput.ToolGameId("Internal Name: Virtua Striker 2002\r\nRevision: 0\r\nGame ID: GEYP6E\r\nRegion: PAL") == "GEYP6E"
+            && DolphinInput.ToolGameId("error") is null);
+        // A widescreen code on forces the game's picture to 16:9; off puts it back to automatic.
+        var wideGame = DisplayResolution.DolphinWideGame("", ("Gecko", "$Widescreen"), true);
+        True(wideGame.Contains("[Gecko_Enabled]") && wideGame.Contains("$Widescreen") && wideGame.Contains("[Video_Settings]")
+            && wideGame.Contains("AspectRatio = 1") && DisplayResolution.DolphinWideGame(wideGame, ("Gecko", "$Widescreen"), false) is var narrow
+            && !narrow.Contains("$Widescreen\n") && narrow.Contains("AspectRatio = 0") && !narrow.Contains("wideScreenHack"));
+        // The Widescreen Hack: for games without a code (16:9 too), not over a code that is on; off writes False.
+        var hacked = DisplayResolution.DolphinWideGame("", null, false, hack: true);
+        True(hacked.Contains("wideScreenHack = True") && hacked.Contains("AspectRatio = 1")
+            && DisplayResolution.DolphinWideGame(hacked, null, false) is var unhacked && unhacked.Contains("wideScreenHack = False") && unhacked.Contains("AspectRatio = 0")
+            && DisplayResolution.DolphinWideGame("", ("Gecko", "$Widescreen"), true, hack: true) is var both && both.Contains("wideScreenHack = False") && both.Contains("$Widescreen"));
+        // A Switch-mode pad (not XInput): Dolphin's SDL device by SDL3's name, the first non-XInput pad; same buttons.
+        var sdlName = DolphinInput.SdlDevice(["error	x	y", "0300a	0	Xbox Series Controller", "0300b	-1	Nintendo Switch Pro Controller"]);
+        True(sdlName == "SDL/0/Nintendo Switch Pro Controller" && DolphinInput.SdlDevice([]) is null
+            && DolphinInput.SdlDevice(["0300a	0	Xbox Series Controller"]) == "SDL/0/Xbox Series Controller");
+        var sdlPad = DolphinInput.Render(0, false, null, sdlName);
+        True(sdlPad["Device"] == sdlName && sdlPad["Buttons/A"] == triforce["Buttons/A"] && sdlPad["Triggers/R-Analog"] == triforce["Triggers/R-Analog"] && sdlPad["Triggers/R-Analog"].StartsWith("`Trigger R`"));
+        // Its GameCube stick has a softer centre; the C-stick, the Wii Nunchuk and XInput keep the plain axis.
+        True(sdlPad["Main Stick/Up"] == "pow(`Left Y+`, 1.5) | `DInput/0/Keyboard Mouse:UP`" && sdlPad["C-Stick/Up"] == triforce["C-Stick/Up"]
+            && triforce["Main Stick/Up"].StartsWith("`Left Y+`") && !DolphinInput.Render(0, true, null, sdlName)["Nunchuk/Stick/Up"].Contains("pow"));
+        var sdlKeys = DolphinInput.Hotkeys(DolphinInput.Hotkeys(DolphinInput.DefaultHotkeys(), 0), 0, sdlName);
+        True(sdlKeys.Contains("`SDL/0/Nintendo Switch Pro Controller:Back` & `SDL/0/Nintendo Switch Pro Controller:")
+            && !sdlKeys.Contains("XInput/") && DolphinInput.Hotkeys(sdlKeys, 0, sdlName) == sdlKeys);
+        // --user on the command line wins.
+        var other = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-user-flag")).FullName;
+        True(DolphinInput.UserDirectory(emulator, $"--user=\"{other}\" -b -e") == other);
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0], commandLine: $"-u \"{other}\" -e")
+            && File.Exists(Path.Combine(other, "Config", "GCPadNew.ini")));
+        // A fresh Dolphin (no Hotkeys.ini) gets its own defaults plus the chords.
+        var fresh = File.ReadAllLines(Path.Combine(other, "Config", "Hotkeys.ini"));
+        True(fresh.Contains("General/Stop = ESCAPE") && fresh.Contains("Load State/Load State Slot 3 = F3"));
+        True(fresh.Contains("General/Exit = `XInput/0/Gamepad:Back` & `XInput/0/Gamepad:Start`"));
+        True(!File.Exists(Path.Combine(other, "Config", "Hotkeys.ini.original")));
+        True(DolphinInput.Key("keypad2") == "NUMPAD2" && DolphinInput.Key("pageup") == "PRIOR" && DolphinInput.Key("shift") == "LSHIFT");
+    }),
+    ("Ryujinx anywhere: SDL3 pad id, pad by position with the keyboard profile, other players and settings kept", () =>
+    {
+        // Ryujinx's text for an Xbox One S pad on XInput (SDL3 GUID bytes 0300fa67...).
+        True(RyujinxInput.GamepadId("0300fa675e040000200b000022057801") == "0-00000003-045e-0000-200b-000022057801");
+        True(RyujinxInput.GamepadId("00000000000000000000000000000000") is null && RyujinxInput.GamepadId("xyz") is null);
+        var pads = RyujinxInput.ReadPads(["0300fa675e040000200b000022057801\t0\tXbox One S Controller",
+            "0300aaaa5e040000200b000022057801\t1\tXbox One S Controller", "error\tnothing"]);
+        True(pads.Count == 2 && pads[1].Id == "1-00000003-045e-0000-200b-000022057801" && pads[1].Player == 1);
+        True(RyujinxInput.Choose(pads, 1)?.Id == pads[1].Id && RyujinxInput.Choose(pads, 3)?.Id == pads[0].Id && RyujinxInput.Choose([], 0) is null);
+
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "ryujinx-plugin")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "ryujinx-anywhere")).FullName;
+        var exe = Path.Combine(emulator, "Ryujinx.exe");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(Path.Combine(emulator, "SDL3.dll"), "");
+        var portable = Directory.CreateDirectory(Path.Combine(emulator, "portable")).FullName;
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0], readSdlPads: _ => ["0300fa675e040000200b000022057801\t0\tPad"]));
+        var config = Path.Combine(portable, "Config.json");
+        File.WriteAllText(config, """
+            {
+              "version": 73,
+              "game_dirs": ["C:\\Games\\Switch"],
+              "start_fullscreen": false,
+              "show_confirm_exit": true,
+              "input_config": [
+                { "backend": "WindowKeyboard", "id": "0", "player_index": "Player1" },
+                { "backend": "WindowKeyboard", "id": "0", "player_index": "Player2" }
+              ],
+              "player_input_assignments": [
+                { "player_index": "Player1", "enable_dynamic_input_swap": false, "devices": [] },
+                { "player_index": "Player2", "enable_dynamic_input_swap": false, "devices": [] }
+              ]
+            }
+            """);
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0],
+            readSdlPads: _ => ["0300fa675e040000200b000022057801\t0\tXbox One S Controller"]));
+        var root = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(config))!;
+        True((int)root["version"]! == 73 && (string)root["game_dirs"]![0]! == "C:\\Games\\Switch");
+        var inputs = root["input_config"]!.AsArray();
+        True(inputs.Count == 2 && (string)inputs[1]!["player_index"]! == "Player2");
+        var pad = inputs[0]!;
+        True((string)pad["backend"]! == "GamepadSDL3" && (string)pad["id"]! == "0-00000003-045e-0000-200b-000022057801");
+        // By position: Switch A (right button) is the pad's right button, SDL's B.
+        True((string)pad["right_joycon"]!["button_a"]! == "B" && (string)pad["right_joycon"]!["button_b"]! == "A");
+        True((string)pad["left_joycon"]!["button_minus"]! == "Minus" && (string)pad["left_joycon_stick"]!["joystick"]! == "Left");
+        True((bool)pad["rumble"]!["enable_rumble"]! && (bool)pad["enable_dynamic_gamepad_swap"]!);
+        var assignment = root["player_input_assignments"]![0]!;
+        True((bool)assignment["enable_dynamic_input_swap"]! && root["player_input_assignments"]!.AsArray().Count == 2);
+        True((string)assignment["devices"]![0]!["profile_name"]! == RyujinxInput.ProfileName
+            && (string)assignment["devices"]![1]!["id"]! == "0-00000003-045e-0000-200b-000022057801");
+        var profile = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(portable, "profiles", "keyboard", "UnifiedEmulatorSetup.json")))!;
+        True((string)profile["right_joycon"]!["button_a"]! == "X" && (string)profile["right_joycon"]!["button_b"]! == "Z");
+        True((string)profile["right_joycon"]!["button_plus"]! == "Enter" && (string)profile["left_joycon"]!["button_minus"]! == "ShiftRight");
+        True((string)profile["left_joycon_stick"]!["stick_up"]! == "Up" && (string)profile["right_joycon_stick"]!["stick_left"]! == "J");
+        True(File.Exists(config + ".original"));
+        // No pad: the keyboard alone on player 1.
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => []));
+        var keyboard = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(config))!["input_config"]![0]!;
+        True((string)keyboard["backend"]! == "WindowKeyboard" && (string)keyboard["right_joycon"]!["button_a"]! == "X");
+        // A game's change follows on the pad and the keyboard.
+        var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["a"] = "b" });
+        True((string)RyujinxInput.Gamepad("id", "n", swap)["right_joycon"]!["button_a"]! == "A");
+        // Display: full screen without the console window, no exit question, scale for the screen.
+        var shown = System.Text.Json.Nodes.JsonNode.Parse(RyujinxInput.Display(File.ReadAllText(config), 2160, true, true, true))!;
+        True((bool)shown["start_fullscreen"]! && !(bool)shown["show_console"]! && !(bool)shown["show_confirm_exit"]! && (int)shown["res_scale"]! == 2);
+        True((int)System.Text.Json.Nodes.JsonNode.Parse(RyujinxInput.Display(File.ReadAllText(config), 1200, true, true, true))!["res_scale"]! == 1);
+        True(RyujinxInput.Key("num1") == "Number1" && RyujinxInput.Key("rshift") == "ShiftRight" && RyujinxInput.Key("equals") == "Plus");
+        True(GameControls.EmulatorFor(exe) == GameControls.Ryujinx);
+    }),
+    ("RetroArch selects SDL2 only as an enabled fallback and preserves physical hotkey positions", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "retroarch-sdl2")).FullName;
+        var settings = Path.Combine(root, "unified-emulator-setup.json");
+        var overlay = Path.Combine(root, LaunchPreparation.OverlayName);
+        const string configuration = """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroBatHotkeys":true,"RetroArchDirectExit":true,"RetroArchCoinOnSelectRelease":true,"RetroArchSdlFallback":true}""";
+        File.WriteAllText(settings, configuration);
+
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [1],
+            readSdlGamepad: () => throw new Exception("XInput already selected")));
+        var xinput = File.ReadAllLines(overlay);
+        True(xinput.Contains("input_joypad_driver = \"xinput\""));
+        True(xinput.Contains("input_player1_joypad_index = \"1\""));
+        True(xinput.Contains("input_enable_hotkey_btn = \"7\""));
+
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [],
+            observeRetroArchCoin: _ => throw new Exception("SDL uses native Select"),
+            readSdlGamepad: () => new SdlGamepad(2, NintendoLabels: true)));
+        var switchLines = File.ReadAllLines(overlay);
+        foreach (var (key, value) in new (string, string)[]
+        {
+            ("input_joypad_driver", "sdl2"), ("input_player1_joypad_index", "2"),
+            ("input_player1_b_btn", "1"), ("input_player1_a_btn", "0"),
+            ("input_player1_y_btn", "3"), ("input_player1_x_btn", "2"),
+            ("input_player1_up_btn", "11"), ("input_player1_l_y_minus_axis", "-1"),
+            ("input_enable_hotkey_btn", "4"), ("input_menu_toggle_btn", "1"),
+            ("input_exit_emulator_btn", "6"), ("input_save_state_btn", "3"),
+            ("input_load_state_btn", "2"), ("quit_press_twice", "false")
+        })
+            True(switchLines.Contains($"{key} = \"{value}\""));
+        True(switchLines.Contains("input_player1_select_btn = \"4\""));
+        True(!switchLines.Any(line => line.Contains("f13") || line.StartsWith("input_hotkey_block_delay")));
+
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [],
+            readSdlGamepad: () => new SdlGamepad(0, NintendoLabels: false)));
+        True(File.ReadAllLines(overlay).Contains("input_menu_toggle_btn = \"0\""));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [],
+            readSdlGamepad: () => new SdlGamepad(16, NintendoLabels: true)));
+        True(!File.ReadAllText(overlay).Contains("input_joypad_driver"));
+
+        File.WriteAllText(settings, configuration.Replace("\"RetroArchSdlFallback\":true", "\"RetroArchSdlFallback\":false"));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [],
+            readSdlGamepad: () => throw new Exception("SDL fallback disabled")));
+        True(File.ReadAllText(overlay).StartsWith("# No XInput"));
+    }),
+    ("Big Box navigation maps the frontend keys LaunchBox stores to virtual keys", () =>
+    {
+        True(FrontendKeys.ToVirtualKey(103) == 0x7D); // F14
+        True(FrontendKeys.ToVirtualKey(7) == 0x13 && FrontendKeys.ToVirtualKey(44) == 0x41 && FrontendKeys.ToVirtualKey(90) == 0x70);
+        True(FrontendKeys.ToVirtualKey(120) == 0);
+    }),
+    ("Model 2 gun games cannot have widescreen, with the reason", () =>
+    {
+        True(EmulatorOptions.Fixed(GameControls.Model2, "hotd", "Model2Widescreen") == "Model2GunFourThree");
+        True(EmulatorOptions.Fixed(GameControls.Model2, "vcopa", "Model2Widescreen") == "Model2GunFourThree");
+        True(EmulatorOptions.Fixed(GameControls.Model2, "daytona", "Model2Widescreen") is null);
+        True(EmulatorOptions.Fixed(GameControls.Supermodel, "hotd", "SupermodelWidescreen") is null);
+        True(EmulatorOptions.Fixed(GameControls.Supermodel, "lostwsga", "SupermodelWidescreen") == "SupermodelGunFourThree");
+        True(EmulatorOptions.Fixed(GameControls.Supermodel, "OceanHun", "SupermodelWidescreen") == "SupermodelGunFourThree");
+        True(EmulatorOptions.Fixed(GameControls.Supermodel, "scud", "SupermodelWidescreen") is null);
+        True(Texts.For("pt")["SupermodelGunFourThree"].Contains("4:3") && Texts.For("en")["SupermodelSdlDigital"].Contains("XInput"));
+    }),
+    ("Supermodel plays pads that are not XInput on keys and aims gun games with the gyro helper", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "supermodel-sdl")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "sdl", "Supermodel")).FullName;
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "Config")).FullName;
+        var executable = Path.Combine(emulator, "supermodel.exe");
+        var ini = Path.Combine(config, "Supermodel.ini");
+        File.WriteAllText(ini, "[ Global ]\nInputStart1 = \"KEY_RETURN,JOY1_BUTTON8\"\nInputAnalogGunX = \"MOUSE_XAXIS,JOY1_XAXIS\"\n");
+        File.WriteAllText(Path.Combine(config, "Games.xml"), "<games>"
+            + "<game name=\"srally2\"><inputs><input type=\"common\" /><input type=\"vehicle\" /><input type=\"handbrake\" /></inputs></game>"
+            + "<game name=\"lostwsga\"><inputs><input type=\"common\" /><input type=\"analog_gun1\" /></inputs></game></games>");
+        IReadOnlyDictionary<string, byte>? sdl = null, gyro = null;
+        void Launch(string game, int[] slots) => LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => slots,
+            readGamePath: () => game, observeModel2Gyro: keys => gyro = keys, observeModel2SdlPad: keys => sdl = keys);
+
+        // No XInput pad: no pad bindings (a Switch pad would be read through DirectInput), the helper presses the keys.
+        Launch(@"Games\srally2.zip", []);
+        var text = File.ReadAllText(ini);
+        True(gyro is null && sdl is not null && !text.Contains("JOY1_BUTTON8") && text.Contains("InputStart1 = \"KEY_RETURN\""));
+        True(sdl!.ContainsKey("l_x_minus") && sdl.ContainsKey("l_x_plus") && sdl.ContainsKey("r2_axis") && sdl.ContainsKey("start")
+            && sdl.ContainsKey("select") && sdl.ContainsKey("b") && !sdl.ContainsKey("l_x"));
+        // An XInput pad: pad bindings, no helper.
+        sdl = null;
+        Launch(@"Games\srally2.zip", [0]);
+        True(sdl is null && File.ReadAllText(ini).Contains("InputStart1 = \"KEY_RETURN,JOY1_BUTTON8\""));
+        // A gun game: the gyro helper with or without an XInput pad; the stick, RT/B and RB/A aim and fire, the mouse stays.
+        Launch(@"Games\lostwsga.zip", [0]);
+        text = File.ReadAllText(ini);
+        True(gyro is not null && gyro.ContainsKey("start") && sdl is null && text.Contains("InputAnalogGunX = \"JOY1_XAXIS,MOUSE_XAXIS\"")
+            && text.Contains("InputAnalogTriggerLeft = \"") && text.Contains("JOY1_RZAXIS_POS") && text.Contains("Crosshairs = 1"));
+        gyro = null;
+        Launch(@"Games\lostwsga.zip", []);
+        True(gyro is not null && sdl is null && File.ReadAllText(ini).Contains("InputAnalogGunX = \"MOUSE_XAXIS\""));
+        // Star Wars Trilogy: the gyro helper moves its stick through the mouse, the same way round as the pad's stick
+        // (the mouse Y the other way round from the pad binding, as Supermodel reads them), whatever mouse axes the file had; the mouse buttons fire and press Event.
+        File.WriteAllText(Path.Combine(config, "Games.xml"), File.ReadAllText(Path.Combine(config, "Games.xml")).Replace("</games>",
+            "<game name=\"swtrilgy\"><inputs><input type=\"common\" /><input type=\"analog_joystick\" /></inputs></game></games>"));
+        File.WriteAllText(ini, "[ Global ]\nInputAnalogJoyX = \"MOUSE_XAXIS_INV\"\nInputAnalogJoyY = \"MOUSE_YAXIS_INV\"\n");
+        gyro = null;
+        Launch(@"Games\swtrilgy.zip", []);
+        text = File.ReadAllText(ini);
+        True(gyro is not null && gyro.ContainsKey("start") && text.Contains("InputAnalogJoyX = \"MOUSE_XAXIS\"")
+            && !text.Contains("MOUSE_XAXIS_INV") && text.Contains("InputAnalogJoyY = \"MOUSE_YAXIS\"") && text.Contains("MOUSE_LEFT_BUTTON\"")
+            && text.Contains("MOUSE_RIGHT_BUTTON\""));
+        Launch(@"Games\swtrilgy.zip", [0]);
+        text = File.ReadAllText(ini);
+        True(text.Contains("JOY1_XAXIS,MOUSE_XAXIS\"") && text.Contains("JOY1_YAXIS_INV,MOUSE_YAXIS\"") && text.Contains("InputAnalogJoyY = \"JOY1_YAXIS_INV,MOUSE_YAXIS\""));
+        True(SupermodelProfile.AimsWithGyro("swtrilgy") && !SupermodelProfile.IsGun("swtrilgy") && SupermodelProfile.AimsWithGyro("lostwsga"));
+        // Sega Bass Fishing: no gyro; the rod stays on the stick (a mouse left on it from the gyro build goes). Without an
+        // XInput pad the reel also reads the lower half of the mouse's Y, which the helper parks where the reel is still.
+        True(!SupermodelProfile.AimsWithGyro("getbass") && !SupermodelProfile.AimsWithGyro("bassdx") && SupermodelProfile.GyroOptions("bassdx") == "");
+        File.WriteAllText(Path.Combine(config, "Games.xml"), File.ReadAllText(Path.Combine(config, "Games.xml")).Replace("</games>",
+            "<game name=\"bassdx\"><inputs><input type=\"common\" /><input type=\"fishing\" /></inputs></game></games>"));
+        File.WriteAllText(ini, "[ Global ]\nInputFishingRodX = \"MOUSE_XAXIS\"\nInputFishingRodY = \"MOUSE_YAXIS_INV\"\n");
+        string? gyroOptions = null, sdlOptions = null;
+        gyro = null;
+        void Bass(int[] slots) => LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => slots,
+            readGamePath: () => @"Games\bassdx.zip", observeSupermodelGyro: (found, options) => (gyro, gyroOptions) = (found, options),
+            observeSupermodelSdlPad: (found, options) => (sdl, sdlOptions) = (found, options));
+        Bass([]);
+        text = File.ReadAllText(ini);
+        True(gyro is null && sdlOptions == "--reel on" && sdl!.ContainsKey("r2_axis") && !text.Contains("InputFishingRodX = \"MOUSE")
+            && System.Text.RegularExpressions.Regex.IsMatch(text, "InputFishingReel = \"[^\"]*,MOUSE_YAXIS_POS\"") && !System.Text.RegularExpressions.Regex.IsMatch(text, "InputFishingRod[XY] = \"[^\"]*MOUSE"));
+        Bass([0]);
+        text = File.ReadAllText(ini);
+        True(text.Contains("InputFishingRodX = \"") && text.Contains("JOY1_XAXIS\"") && !System.Text.RegularExpressions.Regex.IsMatch(text, "InputFishing(Reel|Rod[XY]) = \"[^\"]*MOUSE"));
+        // Without clicks the trigger and reload keep their own keys too.
+        var both = new Dictionary<string, byte> { ["r2"] = 0x10, ["r"] = 0x11 };
+        True(Model2GunPad.Keys(both, ["r2", "r"], gyro: true, mouseButtons: false).SetEquals([0x10, 0x11])
+            && Model2GunPad.Keys(both, ["r2", "r"]).Count == 0);
+        // A sight the player set is kept.
+        File.WriteAllText(ini, "[ Global ]\nCrosshairs = 0\n");
+        Launch(@"Games\lostwsga.zip", [0]);
+        True(File.ReadAllText(ini).Contains("Crosshairs = 0") && !File.ReadAllText(ini).Contains("Crosshairs = 1"));
+    }),
+    ("Supermodel steers pads that are not XInput through the cursor and rumbles them from the drive board commands", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "supermodel-steer")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "steer", "Supermodel")).FullName;
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "Config")).FullName;
+        var executable = Path.Combine(emulator, "supermodel.exe");
+        var ini = Path.Combine(config, "Supermodel.ini");
+        File.WriteAllText(ini, "[ Global ]\nInputSteering = \"JOY1_XAXIS\"\nForceFeedback = 1\n");
+        File.WriteAllText(Path.Combine(config, "Games.xml"), "<games>"
+            + "<game name=\"lemans24\"><inputs><input type=\"common\" /><input type=\"vehicle\" /></inputs></game>"
+            + "<game name=\"srally2\"><inputs><input type=\"common\" /><input type=\"vehicle\" /></inputs></game>"
+            + "<game name=\"vf3\"><inputs><input type=\"common\" /><input type=\"fighting\" /></inputs></game></games>");
+        string? options = null;
+        IReadOnlyDictionary<string, byte>? keys = null;
+        void Launch(string game, int[] slots) => LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => slots,
+            readGamePath: () => game, observeSupermodelSdlPad: (found, extra) => (keys, options) = (found, extra));
+
+        // No XInput pad: the cursor steers (analog), Windows outputs carry the force feedback to the helper.
+        Launch(@"Games\lemans24.zip", []);
+        var text = File.ReadAllText(ini);
+        True(options == "--steer l_x --rumble 1" && keys!.ContainsKey("l_x_minus"));
+        True(text.Contains("InputSteering = \"MOUSE_XAXIS\"") && text.Contains("Outputs = win") && text.Contains("ForceFeedback = 1"));
+        // Sega Rally 2 steers the same way; its drive board speaks another language.
+        Launch(@"Games\srally2.zip", []);
+        True(options == "--steer l_x --rumble rally");
+        Launch(@"Games\vf3.zip", []);
+        True(options == "");
+        // An XInput pad: the stick steers again, the mouse goes (it would pull the wheel); outputs stay as set.
+        options = null;
+        Launch(@"Games\lemans24.zip", [0]);
+        text = File.ReadAllText(ini);
+        True(options is null && text.Contains("InputSteering = \"JOY1_XAXIS\""));
+        // Network outputs the player chose stay.
+        File.WriteAllText(ini, "[ Global ]\nOutputs = net\n");
+        Launch(@"Games\lemans24.zip", []);
+        True(File.ReadAllText(ini).Contains("Outputs = net") && !File.ReadAllText(ini).Contains("Outputs = win"));
+        // Steering moved to the right stick by the game's changes follows it.
+        True(SupermodelProfile.HelperOptions(File.ReadAllText(Path.Combine(config, "Games.xml")), "lemans24",
+            ControlSetup.Default with { Remap = new Dictionary<string, string> { ["l_x"] = "r_x" } }) == "--steer r_x --rumble 1");
+
+        // Drive board commands: each is a pulse that fades. A wheel force above a floor shakes the strong motor for
+        // a moment, a vibration both motors for about a second; 0x80 stops at once.
+        var rumble = new DriveRumble();
+        True(rumble.Motors(0) == (0, 0));
+        rumble.Feed(0x51, 0);
+        True(rumble.Motors(0) == (0, 0));
+        rumble.Feed(0x6F, 1000);
+        True(rumble.Motors(1100).Low > 40000 && rumble.Motors(1100).High == 0);
+        True(rumble.Motors(1300).Low < rumble.Motors(1100).Low && rumble.Motors(1600) == (0, 0));
+        rumble.Feed(0x3F, 2000);
+        True(rumble.Motors(2500).Low == ushort.MaxValue && rumble.Motors(2500).High > 30000 && rumble.Motors(3400) == (0, 0));
+        rumble.Feed(0x3F, 4000);
+        rumble.Feed(0x80, 4010);
+        True(rumble.Motors(4020) == (0, 0));
+        // The game's own axis saturation in Supermodel.ini narrows the cursor's travel (Le Mans 24 at 160 %).
+        var games = File.ReadAllText(Path.Combine(config, "Games.xml"));
+        True(SupermodelProfile.HelperOptions(games, "lemans24", null, "[ Global ]@InputJoy1XSaturation = 100@[ lemans24 ]@InputJoy1XSaturation = 160@[ scud ]@x = 1@".Replace("@", Environment.NewLine))
+            == "--steer l_x --steer-range 0.625 --rumble 1");
+        True(SupermodelProfile.HelperOptions(games, "srally2", null, "[ Global ]@InputJoy1XSaturation = 100@[ lemans24 ]@InputJoy1XSaturation = 160@".Replace("@", "\n"))
+            == "--steer l_x --rumble rally");
+        // Magical Truck: the left stick pumps the lever through the cursor y.
+        var truck = "<games><game name=\"magtruck\"><inputs><input type=\"common\" /><input type=\"magtruck\" /></inputs></game></games>";
+        True(SupermodelProfile.HelperOptions(truck, "magtruck") == "--steer-y l_y"
+            && System.Text.RegularExpressions.Regex.IsMatch(SupermodelProfile.Render("[ Global ]\n", hotkeys: false, pad: false), "InputMagicalLever1 = \"[^\"]*MOUSE_YAXIS\""));
+        // Ski Champ: the left stick swings and the right one tilts, both through the cursor; the mouse axes are bound
+        // without an XInput pad only.
+        var ski = "<games><game name=\"skichamp\"><inputs><input type=\"common\" /><input type=\"ski\" /></inputs></game></games>";
+        True(SupermodelProfile.HelperOptions(ski, "skichamp") == "--steer l_x --steer-y r_x --rumble ski");
+        var skiIni = SupermodelProfile.Render("[ Global ]\n", hotkeys: false, pad: false);
+        True(System.Text.RegularExpressions.Regex.IsMatch(skiIni, "InputSkiX = \"[^\"]*MOUSE_XAXIS\"")
+            && System.Text.RegularExpressions.Regex.IsMatch(skiIni, "InputSkiY = \"[^\"]*MOUSE_YAXIS\"")
+            && !SupermodelProfile.Render("[ Global ]\n", hotkeys: false, pad: true).Contains("InputSkiX = \"MOUSE"));
+        True(DriveRumble.For("scudplus") == DriveRumble.CommandSet.ScudRace && DriveRumble.For("dayto2pe") == DriveRumble.CommandSet.Scud
+            && DriveRumble.For("srally2") == DriveRumble.CommandSet.Rally && DriveRumble.For("harley") is null);
+        True(DriveRumble.Parse(DriveRumble.Argument(DriveRumble.CommandSet.Rally)) == DriveRumble.CommandSet.Rally
+            && DriveRumble.Parse("1") == DriveRumble.CommandSet.Scud
+            && DriveRumble.Parse(DriveRumble.Argument(DriveRumble.CommandSet.ScudRace)) == DriveRumble.CommandSet.ScudRace);
+        // Ski Champ's pad: 0x4F shakes both motors; the game pulses it with 0x10 or 0x40 between, which only lets it fade.
+        var skiPad = new DriveRumble(DriveRumble.CommandSet.Ski);
+        skiPad.Feed(0x4F, 0);
+        skiPad.Feed(0x10, 20);
+        skiPad.Feed(0x40, 40);
+        var shaking = skiPad.Motors(50);
+        True(DriveRumble.For("skichamp") == DriveRumble.CommandSet.Ski && shaking.Low > 60000 && shaking.High > 30000
+            && skiPad.Motors(2000) == (0, 0) && DriveRumble.Parse(DriveRumble.Argument(DriveRumble.CommandSet.Ski)) == DriveRumble.CommandSet.Ski);
+        // Dirt Devils: 0x2F shakes until 0x27; Star Wars Trilogy's joystick rumbles (gyro helper); any other wheel or
+        // joystick board game gets the Daytona USA 2 commands by default (a clone through its parent), the billboard none.
+        var dirt = new DriveRumble(DriveRumble.CommandSet.DirtDevils);
+        dirt.Feed(0x2F, 0);
+        var roughGround = dirt.Motors(5000);
+        dirt.Feed(0x27, 5010);
+        True(DriveRumble.For("dirtdvls") == DriveRumble.CommandSet.DirtDevils && roughGround.Low > 30000 && dirt.Motors(5020) == (0, 0)
+            && DriveRumble.Parse(DriveRumble.Argument(DriveRumble.CommandSet.DirtDevils)) == DriveRumble.CommandSet.DirtDevils);
+        var dirtGame = "<games><game name=\"dirtdvls\"><inputs><input type=\"common\" /><input type=\"vehicle\" /></inputs></game></games>";
+        True(SupermodelProfile.HelperOptions(dirtGame, "dirtdvls") == "--steer l_x --steer-range 0.6 --rumble dirt");
+        True(SupermodelProfile.HelperOptions(dirtGame.Replace("dirtdvls", "dayto2pe"), "dayto2pe") == "--steer l_x --steer-range 0.6 --rumble 1");
+        True(SupermodelProfile.GyroOptions("swtrilgy") == "--rumble 1" && SupermodelProfile.GyroOptions("lostwsga") == "");
+        var boards = "<games><game name=\"newrace\"><hardware><drive_board>Wheel</drive_board></hardware><inputs><input type=\"common\" /></inputs></game>"
+            + "<game name=\"newracej\" parent=\"newrace\"><inputs><input type=\"common\" /></inputs></game>"
+            + "<game name=\"fighter\"><hardware><drive_board>Billboard</drive_board></hardware><inputs><input type=\"common\" /></inputs></game></games>";
+        True(SupermodelProfile.HelperOptions(boards, "newrace") == "--rumble 1" && SupermodelProfile.HelperOptions(boards, "newracej") == "--rumble 1"
+            && SupermodelProfile.HelperOptions(boards, "fighter") == "");
+        // Scud Race's light knocks (0x50, 0x63) still rumble clearly; 0x67 is full.
+        var scudRace = new DriveRumble(DriveRumble.CommandSet.ScudRace);
+        scudRace.Feed(0x50, 0);
+        var lightKnock = scudRace.Motors(0).Low;
+        scudRace.Feed(0x67, 1000);
+        True(lightKnock >= (ushort)(0.35 * 0.75 * ushort.MaxValue) - 1 && scudRace.Motors(1000).Low == (ushort)Math.Round(0.75 * ushort.MaxValue));
+        // Sega Rally 2: 0x01-0x3F right, 0x41-0x7F left, strength in the low six bits; light pulls are ignored.
+        var rally = new DriveRumble(DriveRumble.CommandSet.Rally);
+        rally.Feed(0x03, 0);
+        True(rally.Motors(0) == (0, 0));
+        rally.Feed(0x3F, 100);
+        True(rally.Motors(100).Low > 45000 && rally.Motors(100).High == 0);
+        rally.Feed(0x7F, 200);
+        True(rally.Motors(200) == rally.Motors(100) && rally.Motors(800) == (0, 0));
+        rally.Feed(0x40, 900);
+        True(rally.Motors(900) == (0, 0));
+    }),
+    ("Zero Gunner gets only Shot and Bomb: its third and fourth inputs pause the game", () =>
+    {
+        var pad = Model2Input.Render("zerogun", 0)!;
+        True(pad[16] != 0 && pad[20] != 0 && pad.Skip(24).Take(8).All(value => value == 0));
+        var keyboard = Model2Input.RenderKeyboard("zerogunj")!;
+        True(keyboard[16] != 0 && keyboard[20] != 0 && keyboard[24] == 0 && keyboard[28] == 0);
+        True(Model2Input.Controls("zerogun").Count == Model2Input.Controls("vstriker").Count - 2);
+        True(Model2Input.Render("vstriker", 0)![24] != 0);
+    }),
+    ("Analog Model 2 games play on keys for SDL pads: digital records, analog flags off", () =>
+    {
+        // Wave Runner: handle and throttle on their digital records, the axes and analog flags cleared.
+        var keyboard = Model2Input.RenderKeyboard("waverunr")!;
+        True(keyboard[0] != 0 && keyboard[4] != 0 && keyboard[8] != 0 && keyboard[12] != 0 && keyboard[16] != 0);
+        True(keyboard.Skip(20).Take(12).All(value => value == 0));
+        True(keyboard.Skip(64).All(value => value == 0));
+        True(Model2PadKeys.For("waverunr") is null);
+        var keys = Model2PadKeys.For("waverunr", analog: true)!;
+        True(keys.ContainsKey("r_x_minus") && keys.ContainsKey("l_x_plus") && keys.ContainsKey("r2") && keys.ContainsKey("start"));
+        // Driving games keep their own keyboard layout (pedals on the analog triggers' keys).
+        var daytona = Model2PadKeys.For("daytona", analog: true)!;
+        True(daytona.ContainsKey("r2_axis") && daytona.ContainsKey("l_x_minus"));
+        // The SDL pad reports the right stick and the triggers as pedals too.
+        var pressed = Model2GunPad.Pressed(0, leftTrigger: false, rightTrigger: true, gyro: false, rightX: -30000);
+        True(pressed.SetEquals(["r2", "r2_axis", "r_x_minus"]));
+        True(Model2GunPad.Keys(keys, pressed, gyro: false).SetEquals([keys["r_x_minus"], keys["r2"]]));
+        // Button-only games keep their file.
+        True(Model2Input.RenderKeyboard("vf2")!.SequenceEqual(Model2Input.RenderKeyboard("vf2")!));
+    }),
+    ("Big Box navigation turns SDL pads into the frontend keys by physical position", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "bigbox-navigation")).FullName;
+        var json = Path.Combine(root, "unified-emulator-setup.json");
+        const string configuration = """{"Enabled":true,"EmulatorId":"ra","GenericXInput":true,"RetroArchSdlFallback":true}""";
+        File.WriteAllText(json, configuration);
+        True(BigBoxNavigation.ReadEmulatorId(root) == "ra");
+        File.WriteAllText(json, configuration.Replace("}", ",\"BigBoxSdlNavigation\":false}"));
+        True(BigBoxNavigation.ReadEmulatorId(root) is null);
+        File.WriteAllText(json, configuration.Replace("\"RetroArchSdlFallback\":true", "\"RetroArchSdlFallback\":false"));
+        True(BigBoxNavigation.ReadEmulatorId(root) is null);
+        File.WriteAllText(json, "{");
+        True(BigBoxNavigation.ReadEmulatorId(root) is null && BigBoxNavigation.ReadEmulatorId(Path.Combine(root, "x")) is null);
+
+        // Missing files fall back to Big Box defaults: arrows, Enter, Escape, PageUp/PageDown on A, B, LB, RB.
+        var defaults = BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), Path.Combine(root, "none.xml"), nintendoLabels: true);
+        True(defaults.Up == 0x26 && defaults.Down == 0x28 && defaults.Left == 0x25 && defaults.Right == 0x27);
+        True(defaults.Buttons.SequenceEqual(new[] { (1, 0x0Du), (0, 0x1Bu), (9, 0x21u), (10, 0x22u) }));
+        var xbox = BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), Path.Combine(root, "none.xml"), nintendoLabels: false);
+        True(xbox.Buttons[0] == (0, 0x0Du) && xbox.Buttons[1] == (1, 0x1Bu));
+
+        var settings = Path.Combine(root, "BigBoxSettings.xml");
+        var bindings = Path.Combine(root, "InputBindings.xml");
+        File.WriteAllText(settings, "<LaunchBox><BigBoxSettings><KeyboardSelect>18</KeyboardSelect><KeyboardPageUp>0</KeyboardPageUp></BigBoxSettings></LaunchBox>");
+        File.WriteAllText(bindings, """
+            <LaunchBox>
+              <InputBinding><InputAction>BigBoxSelect</InputAction><ControllerHoldBinding>None</ControllerHoldBinding><ControllerBinding>Button3</ControllerBinding></InputBinding>
+              <InputBinding><InputAction>BigBoxBack</InputAction><ControllerHoldBinding>Button7</ControllerHoldBinding><ControllerBinding>Button2</ControllerBinding></InputBinding>
+              <InputBinding><InputAction>BigBoxPageDown</InputAction><ControllerHoldBinding>None</ControllerHoldBinding><ControllerBinding>Button7</ControllerBinding></InputBinding>
+            </LaunchBox>
+            """);
+        var custom = BigBoxNavigation.ReadMap(settings, bindings, nintendoLabels: true);
+        // Select on the left button sends Space; held combos, Select itself and disabled keys are skipped.
+        True(custom.Buttons.SequenceEqual(new[] { (3, 0x20u) }));
+        File.WriteAllText(settings, "<LaunchBox>");
+        True(BigBoxNavigation.ReadMap(settings, bindings, true).Up == 0x26);
+
+        // LaunchBox's Pause Screen follows LaunchBoxSelect/LaunchBoxBack and default keys.
+        File.WriteAllText(bindings, """
+            <LaunchBox>
+              <InputBinding><InputAction>LaunchBoxSelect</InputAction><ControllerHoldBinding>None</ControllerHoldBinding><ControllerBinding>Button4</ControllerBinding></InputBinding>
+              <InputBinding><InputAction>BigBoxSelect</InputAction><ControllerHoldBinding>None</ControllerHoldBinding><ControllerBinding>Button3</ControllerBinding></InputBinding>
+            </LaunchBox>
+            """);
+        var launchBox = BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), bindings, nintendoLabels: false, "LaunchBox");
+        True(launchBox.Buttons.SequenceEqual(new[] { (3, 0x0Du), (1, 0x1Bu), (9, 0x21u), (10, 0x22u) }));
+
+        var repeater = new NavigationRepeater(defaults);
+        static SdlPadState Pad(params int[] buttons) => new(buttons.Sum(b => 1 << b), 0, 0);
+        True(repeater.Update(Pad(1), 0).Count == 0);                       // held when watching starts
+        True(repeater.Update(Pad(), 10).Count == 0);
+        True(repeater.Update(Pad(1), 20).SequenceEqual(new[] { 0x0Du }));
+        True(repeater.Update(Pad(1), 2000).Count == 0);                    // buttons do not repeat
+        True(repeater.Update(Pad(BigBoxNavigation.SdlDown), 2010).SequenceEqual(new[] { 0x28u }));
+        True(repeater.Update(Pad(BigBoxNavigation.SdlDown), 2010 + NavigationRepeater.RepeatDelay - 1).Count == 0);
+        True(repeater.Update(Pad(BigBoxNavigation.SdlDown), 2010 + NavigationRepeater.RepeatDelay).SequenceEqual(new[] { 0x28u }));
+        True(repeater.Update(Pad(BigBoxNavigation.SdlDown), 2010 + NavigationRepeater.RepeatDelay + NavigationRepeater.RepeatInterval).Count == 1);
+        True(repeater.Update(new SdlPadState(0, 0, short.MinValue), 3000).SequenceEqual(new[] { 0x26u })); // left stick up
+        True(repeater.Update(new SdlPadState(0, short.MaxValue, 0), 3010).SequenceEqual(new[] { 0x27u }));
+        True(repeater.Update(Pad(FrontendKeys.SdlBackButton, 0), 3020).Count == 0); // Select chords belong to hotkeys
+        True(repeater.Update(Pad(0), 3030).Count == 0);                             // released Select does not leak
+        True(repeater.Update(Pad(), 3040).Count == 0);
+        True(repeater.Update(Pad(0, 9), 3050).SequenceEqual(new[] { 0x1Bu, 0x21u }));
+        True(BigBoxNavigation.SdlButton(8, true) == 6 && BigBoxNavigation.SdlButton(11, true) == -1);
+    }),
+    ("RetroArch grants one credit on a solo Select release and consumes chords", () =>
+    {
+        const ushort select = 0x0020, south = 0x1000, east = 0x2000, start = 0x0010;
+        var tap = new ArcadeCoinTap();
+        True(!tap.Update(select)); // A game can gain focus while Select is held.
+        True(!tap.Update(0));
+        True(!tap.Update(select));
+        True(!tap.Update(select));
+        True(tap.Update(0));
+        True(!tap.Update(0));
+
+        foreach (var shortcut in new[] { south, east, start })
+        {
+            True(!tap.Update(select));
+            True(!tap.Update((ushort)(select | shortcut)));
+            True(!tap.Update(select)); // Releasing the second button first still consumes Select.
+            True(!tap.Update(0));
+            True(!tap.Update((ushort)(select | shortcut)));
+            True(!tap.Update(shortcut)); // So does releasing Select first.
+            True(!tap.Update(0));
+        }
+
+        True(!tap.Update(select));
+        True(!tap.Update(select, triggerPressed: true));
+        True(!tap.Update(0));
+        True(!tap.Update(select));
+        tap.Reset();
+        True(!tap.Update(0));
+        True(!tap.Update(select));
+        True(tap.Update(0));
+    }),
+    ("RetroArch uses the release-only coin binding only when the host can observe the pad", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "retroarch-coin")).FullName;
+        var settings = Path.Combine(root, "unified-emulator-setup.json");
+        var overlay = Path.Combine(root, LaunchPreparation.OverlayName);
+        File.WriteAllText(settings, """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroBatHotkeys":true,"RetroArchCoinOnSelectRelease":true}""");
+        var watchedSlot = -1;
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [3, 1],
+            observeRetroArchCoin: slot => watchedSlot = slot));
+        var lines = File.ReadAllLines(overlay);
+        True(watchedSlot == 1);
+        True(lines.Contains("input_player1_select_btn = \"nul\""));
+        True(lines.Contains("input_player1_select = \"f13\""));
+        True(lines.Contains("input_enable_hotkey_btn = \"7\""));
+        True(lines.Contains("input_hotkey_block_delay = \"0\""));
+        True(lines.Contains("input_menu_toggle_btn = \"0\""));
+
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [1]));
+        True(File.ReadAllLines(overlay).Contains("input_player1_select_btn = \"7\""));
+        True(!File.ReadAllText(overlay).Contains("input_hotkey_block_delay"));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [],
+            observeRetroArchCoin: _ => throw new Exception("No pad to observe")));
+    }),
+    ("Generic XInput selects the same physical layout for every emulator and preserves hotkeys", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "generic-xinput")).FullName;
+        const string settings = """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true}""";
+        foreach (var name in new[] { "unified-emulator-setup.json", "unified-emulator-setup.pcsx2.json", "unified-emulator-setup.dolphin-wii.json" })
+            File.WriteAllText(Path.Combine(root, name), settings);
+
+        var retroBase = Path.Combine(root, "retroarch.cfg");
+        const string retroHotkeys = "input_joypad_driver = \"xinput\"\ninput_enable_hotkey_btn = \"7\"\ninput_menu_toggle_btn = \"3\"\ninput_exit_emulator_btn = \"6\"\n";
+        File.WriteAllText(retroBase, retroHotkeys);
+        var retroOverlay = Path.Combine(root, LaunchPreparation.OverlayName);
+        var pcsx2Dir = Directory.CreateDirectory(Path.Combine(root, "pcsx2-data", "PCSX2", "inputprofiles")).FullName;
+        var pcsx2Profile = Path.Combine(pcsx2Dir, Pcsx2Profile.FileName);
+        const string pcsx2Hotkeys = "[Pad]\r\nUseProfileHotkeyBindings = true\r\n[Hotkeys]\r\nOpenPauseMenu = Keyboard/F1\r\nShutdownVM = Keyboard/Escape\r\n[Pad2]\r\nType = None\r\n";
+        File.WriteAllText(pcsx2Profile, "[Pad1]\r\nType = DualShock2\r\nCross = SDL-0/FaceSouth\r\nAxisScale = 1.25\r\n" + pcsx2Hotkeys);
+        var dolphinDir = Directory.CreateDirectory(Path.Combine(root, "dolphin-wii-user", "Config")).FullName;
+        var dolphinProfile = Path.Combine(dolphinDir, "WiimoteNew.ini");
+        var dolphinHotkeys = Path.Combine(dolphinDir, "Hotkeys.ini");
+        const string dolphinHotkeyConfig = "[Hotkeys]\nKeys/Stop = Escape\nKeys/Pause = F1\n";
+        File.WriteAllText(dolphinHotkeys, dolphinHotkeyConfig);
+
+        int[] slots = [3, 1];
+        foreach (var executable in new[] { "retroarch.exe", "pcsx2-qt.exe", "Dolphin.exe" })
+            True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => slots));
+
+        var retro = File.ReadAllText(retroOverlay);
+        True(retro.Contains("input_player1_joypad_index = \"1\"") && retro.Contains("input_player1_b_btn = \"0\""));
+        True(retro.Contains("input_player1_select_btn = \"7\"") && retro.Contains("input_player1_up_btn = \"h0up\""));
+        True(retro.Contains("input_player1_l_y_minus_axis = \"+1\"") && !retro.Contains("hotkey"));
+        var ps2 = File.ReadAllText(pcsx2Profile);
+        True(ps2.Contains("Cross = XInput-1/A\r\n") && ps2.Contains("LUp = XInput-1/-LeftY\r\n"));
+        True(ps2.Contains("L2 = XInput-1/+LeftTrigger\r\n") && ps2.Contains("AxisScale = 1.25\r\n"));
+        True(ps2.EndsWith(pcsx2Hotkeys) && !ps2.Contains("SDL-0/FaceSouth"));
+        var wii = File.ReadAllText(dolphinProfile);
+        True(wii.Contains("Device = XInput/1/Gamepad") && wii.Contains("Buttons/A = `Button A`"));
+        True(wii.Contains("Nunchuk/Stick/Up = `Left Y+`"));
+
+        File.Move(Path.Combine(root, "unified-emulator-setup.dolphin-wii.json"), Path.Combine(root, "unified-emulator-setup.dolphin.json"));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "Dolphin.exe", readSlots: () => [2]));
+        var gc = File.ReadAllText(Path.Combine(root, "dolphin-user", "Config", "GCPadNew.ini"));
+        True(gc.Contains("Device = XInput/2/Gamepad") && gc.Contains("Buttons/A = `Button A`"));
+        File.Move(Path.Combine(root, "unified-emulator-setup.dolphin.json"), Path.Combine(root, "unified-emulator-setup.dolphin-wii.json"));
+
+        foreach (var executable in new[] { "retroarch.exe", "pcsx2-qt.exe", "Dolphin.exe" })
+            True(!LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => []));
+        True(!File.ReadAllText(retroOverlay).Contains("joypad_index") && File.ReadAllText(retroBase) == retroHotkeys);
+        True(!File.ReadAllText(pcsx2Profile).Contains("XInput-1/") && File.ReadAllText(pcsx2Profile).EndsWith(pcsx2Hotkeys));
+        True(File.ReadAllText(dolphinProfile).Contains("Device = UnifiedEmulatorSetup/0/Unassigned"));
+        True(File.ReadAllText(dolphinHotkeys) == dolphinHotkeyConfig);
+    }),
+    ("RetroArch opt-in follows the current RetroBat controller hotkeys", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "retrobat-hotkeys")).FullName;
+        var settings = Path.Combine(root, "unified-emulator-setup.json");
+        var overlay = Path.Combine(root, LaunchPreparation.OverlayName);
+        var baseline = Path.Combine(root, "retroarch.cfg");
+        const string baseConfig = "video_vsync = \"false\"\ninput_screenshot = \"f8\"\ninput_hotkey_block_delay = \"5\"\nquit_press_twice = \"true\"\n";
+        File.WriteAllText(baseline, baseConfig);
+        const string optIn = """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroBatHotkeys":true}""";
+        File.WriteAllText(settings, optIn);
+
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [2]));
+        var lines = File.ReadAllLines(overlay);
+        foreach (var (key, value) in new (string, string)[]
+        {
+            ("input_player1_select_btn", "7"), ("input_player1_joypad_index", "2"),
+            ("input_enable_hotkey_btn", "7"), ("input_exit_emulator_btn", "6"),
+            ("input_menu_toggle_btn", "0"), ("input_save_state_btn", "2"),
+            ("input_load_state_btn", "3"), ("input_screenshot_btn", "9"),
+            ("input_pause_toggle_btn", "8"), ("input_rewind_btn", "h0left"),
+            ("input_hold_fast_forward_btn", "h0right"), ("input_state_slot_decrease_btn", "h0down"),
+            ("input_state_slot_increase_btn", "h0up"), ("input_disk_eject_toggle_btn", "4"),
+            ("input_disk_prev_btn", "nul"), ("input_disk_prev_axis", "+4"),
+            ("input_disk_next_btn", "nul"), ("input_disk_next_axis", "+5"),
+            ("input_ai_service_btn", "5"), ("input_menu_toggle_axis", "nul"),
+            ("input_menu_toggle_gamepad_combo", "0"), ("input_quit_gamepad_combo", "0"),
+            ("input_reset_btn", "nul"), ("input_reset_axis", "nul"),
+            ("input_toggle_fast_forward_btn", "nul"), ("input_toggle_fast_forward_axis", "nul")
+        })
+            True(lines.Contains($"{key} = \"{value}\""));
+        True(!lines.Any(line => line.StartsWith("quit_press_twice") || line.StartsWith("input_hotkey_block_delay")
+            || line.StartsWith("input_screenshot =") || line.StartsWith("video_")));
+        // Other players only get RetroArch's defaults back (undoing a gun game's saved port settings).
+        True(lines.Where(line => line.StartsWith("input_player2_")).All(line =>
+            line is "input_player2_joypad_index = \"1\"" or "input_player2_mouse_index = \"1\"" || line.EndsWith("= \"nul\"")));
+
+        File.WriteAllText(settings, optIn.Replace("\"RetroBatHotkeys\":true", "\"RetroBatHotkeys\":true,\"RetroArchDirectExit\":true"));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [2]));
+        True(File.ReadAllLines(overlay).Contains("quit_press_twice = \"false\""));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => []));
+        True(!File.ReadAllText(overlay).Contains("input_enable_hotkey"));
+
+        File.WriteAllText(settings, optIn.Replace("\"RetroBatHotkeys\":true", "\"RetroBatHotkeys\":false,\"RetroArchDirectExit\":true"));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "retroarch.exe", readSlots: () => [0]));
+        var disabled = File.ReadAllText(overlay);
+        True(!disabled.Contains("input_enable_hotkey") && !disabled.Contains("quit_press_twice"));
+        True(File.ReadAllText(baseline) == baseConfig);
+    }),
+    ("PCSX2 switches RetroBat shortcuts with the XInput slot and keeps keyboard and profile settings", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "pcsx2-hotkeys")).FullName;
+        var data = Directory.CreateDirectory(Path.Combine(root, "pcsx2-data", "PCSX2", "inputprofiles")).FullName;
+        var output = Path.Combine(data, Pcsx2Profile.FileName);
+        var source = Path.Combine(data, "UnifiedEmulatorSetup.base.ini");
+        var settings = Path.Combine(root, "unified-emulator-setup.pcsx2.json");
+        const string optIn = """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroBatHotkeys":true}""";
+        File.WriteAllText(settings, optIn);
+        const string baseline = """
+            [Pad]
+            UseProfileHotkeyBindings = false
+            [Hotkeys]
+            OpenPauseMenu = Keyboard/Escape
+            OpenPauseMenu = Keyboard/F1
+            Screenshot = Keyboard/F8
+            ToggleFullscreen = Keyboard/Alt & Keyboard/Return
+            [Pad1]
+            AxisScale = 1.25
+            [Pad2]
+            Type = None
+            """;
+        File.WriteAllText(source, baseline);
+
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "pcsx2-qt.exe", readSlots: () => [3, 1]));
+        var initial = File.ReadAllText(output);
+        var lines = File.ReadAllLines(output);
+        foreach (var expected in new[]
+        {
+            "Cross = XInput-1/A", "UseProfileHotkeyBindings = true", "OpenPauseMenu = XInput-1/Back & XInput-1/A",
+            "ShutdownVM = XInput-1/Back & XInput-1/Start", "SaveStateToSlot = XInput-1/Back & XInput-1/X",
+            "LoadStateFromSlot = XInput-1/Back & XInput-1/Y", "Screenshot = XInput-1/Back & XInput-1/RightStick",
+            "NextSaveStateSlot = XInput-1/Back & XInput-1/DPadUp", "PreviousSaveStateSlot = XInput-1/Back & XInput-1/DPadDown",
+            "HoldTurbo = XInput-1/Back & XInput-1/DPadRight", "ToggleSlowMotion = XInput-1/Back & XInput-1/DPadLeft",
+            "TogglePause = XInput-1/Back & XInput-1/LeftStick", "OpenPauseMenu = Keyboard/Escape",
+            "OpenPauseMenu = Keyboard/F1", "Screenshot = Keyboard/F8", "ToggleFullscreen = Keyboard/Alt & Keyboard/Return",
+            "AxisScale = 1.25", "[Pad2]"
+        })
+            True(lines.Count(line => line == expected) == 1);
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "pcsx2-qt.exe", readSlots: () => [1]));
+        True(File.ReadAllText(output) == initial);
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "pcsx2-qt.exe", readSlots: () => [3]));
+        var reassigned = File.ReadAllText(output);
+        True(!reassigned.Contains("XInput-1/") && reassigned.Contains("OpenPauseMenu = XInput-3/Back & XInput-3/A"));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, "pcsx2-qt.exe", readSlots: () => []));
+        var noPad = File.ReadAllText(output);
+        True(!noPad.Contains("XInput-") && noPad.Contains("UseProfileHotkeyBindings = false"));
+        True(noPad.Contains("OpenPauseMenu = Keyboard/Escape") && noPad.Contains("OpenPauseMenu = Keyboard/F1"));
+        File.WriteAllText(settings, optIn.Replace("\"RetroBatHotkeys\":true", "\"RetroBatHotkeys\":false"));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, "pcsx2-qt.exe", readSlots: () => [0]));
+        var optedOut = File.ReadAllText(output);
+        True(optedOut.Contains("Cross = XInput-0/A") && !optedOut.Contains("ShutdownVM = XInput-0/"));
+        True(File.ReadAllText(source) == baseline);
+    }),
+    ("Dolphin opt-in adds device-qualified hotkeys without changing keyboard or the other console", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-hotkeys")).FullName;
+        const string gcId = "gc";
+        const string wiiId = "wii";
+        var gc = Directory.CreateDirectory(Path.Combine(root, "dolphin-user", "Config")).FullName;
+        var wii = Directory.CreateDirectory(Path.Combine(root, "dolphin-wii-user", "Config")).FullName;
+        var gcBase = Path.Combine(gc, "Hotkeys.base.ini");
+        var wiiBase = Path.Combine(wii, "Hotkeys.base.ini");
+        var gcOutput = Path.Combine(gc, "Hotkeys.ini");
+        var wiiOutput = Path.Combine(wii, "Hotkeys.ini");
+        var wiiSettings = Path.Combine(root, "unified-emulator-setup.dolphin-wii.json");
+        const string optIn = """{"Enabled":true,"EmulatorId":"gc","GenericXInput":true,"RetroBatHotkeys":true}""";
+        File.WriteAllText(Path.Combine(root, "unified-emulator-setup.dolphin.json"), optIn);
+        File.WriteAllText(wiiSettings, optIn.Replace("\"gc\"", "\"wii\""));
+        const string baseline = "[Hotkeys]\nDevice = DInput/0/Keyboard Mouse\nGeneral/Toggle Pause = F10\nGeneral/Exit = Escape\nGeneral/Open = @(Ctrl+O)\n[Other]\nValue = 42\n";
+        File.WriteAllText(gcBase, baseline);
+        File.WriteAllText(wiiBase, baseline.Replace("F10", "F11"));
+
+        True(LaunchPreparation.TryPrepare(root, gcId, "Dolphin.exe", readSlots: () => [2]));
+        True(!File.Exists(wiiOutput));
+        var mapped = File.ReadAllText(gcOutput);
+        foreach (var expected in new[]
+        {
+            "Device = DInput/0/Keyboard Mouse", "General/Open = @(Ctrl+O)", "Value = 42",
+            "General/Toggle Pause = (F10) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Button A`)",
+            "General/Exit = (Escape) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Start`)",
+            "Save State/Save to Selected Slot = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Button X`",
+            "Load State/Load from Selected Slot = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Button Y`",
+            "General/Take Screenshot = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Thumb R`",
+            "General/Eject Disc = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Shoulder L`",
+            "General/Change Disc = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Trigger L`"
+        })
+            True(File.ReadAllLines(gcOutput).Contains(expected));
+        True(mapped.EndsWith("[Other]\nValue = 42\n") && !mapped.Contains(":Button B`"));
+        True(LaunchPreparation.TryPrepare(root, wiiId, "Dolphin.exe", readSlots: () => [3]));
+        True(File.ReadAllText(gcOutput) == mapped);
+        True(File.ReadAllText(wiiOutput).Contains("General/Toggle Pause = (F11) | (`XInput/3/Gamepad:Back`"));
+        True(LaunchPreparation.TryPrepare(root, wiiId, "Dolphin.exe", readSlots: () => [0]));
+        True(!File.ReadAllText(wiiOutput).Contains("XInput/3/"));
+        True(!LaunchPreparation.TryPrepare(root, wiiId, "Dolphin.exe", readSlots: () => []));
+        True(File.ReadAllText(wiiOutput) == File.ReadAllText(wiiBase));
+        File.WriteAllText(wiiSettings, optIn.Replace("\"gc\"", "\"wii\"").Replace("\"RetroBatHotkeys\":true", "\"RetroBatHotkeys\":false"));
+        True(LaunchPreparation.TryPrepare(root, wiiId, "Dolphin.exe", readSlots: () => [0]));
+        True(File.ReadAllText(wiiOutput) == File.ReadAllText(wiiBase));
+        True(File.ReadAllText(gcBase) == baseline && File.ReadAllText(gcOutput) == mapped);
+
+        var gcPad = Path.Combine(gc, "GCPadNew.ini");
+        var originalPad = File.ReadAllText(gcPad);
+        File.Delete(gcOutput);
+        Directory.CreateDirectory(gcOutput);
+        try
+        {
+            LaunchPreparation.TryPrepare(root, gcId, "Dolphin.exe", readSlots: () => [3]);
+            throw new InvalidOperationException("Expected the hotkey output path to reject the write.");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+        True(File.ReadAllText(gcPad) == originalPad);
+    }),
+    ("Supermodel generates an isolated input config with RetroArch's pad buttons and keys", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "supermodel")).FullName;
+        var data = Directory.CreateDirectory(Path.Combine(root, "supermodel-data", "Config")).FullName;
+        var executable = Path.Combine(root, "supermodel-data", "supermodel.exe");
+        var settings = Path.Combine(root, "unified-emulator-setup.supermodel.json");
+        const string optIn = """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroBatHotkeys":true}""";
+        File.WriteAllText(settings, optIn);
+        const string baseline = "; preferences\r\n[ Global ]\r\nFullScreen = 1\r\nInputCoin1 = \"KEY_7,JOY2_BUTTON9\"\r\nInputUIExit = \"KEY_Q\"\r\n[daytona2]\r\nForceFeedback = 1\r\n";
+        var source = Path.Combine(data, "Supermodel.base.ini");
+        var output = Path.Combine(data, "Supermodel.ini");
+        File.WriteAllText(source, baseline);
+
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, Path.Combine(root, "supermodel.exe"), readSlots: () => [0]));
+        True(!File.Exists(output));
+        var observed = 0;
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0],
+            observeSupermodelHotkeys: () => observed++));
+        True(observed == 1);
+        var mapped = File.ReadAllText(output);
+        foreach (var expected in new[]
+        {
+            "InputCoin1 = \"KEY_RIGHTSHIFT,KEY_F13\"",
+            "InputStart1 = \"KEY_RETURN,JOY1_BUTTON8+!JOY1_BUTTON7\"",
+            "InputJoyLeft = \"KEY_LEFT,JOY1_XAXIS_NEG,JOY1_POV1_LEFT\"",
+            "InputSteering = \"JOY1_XAXIS\"", "InputSteeringLeft = \"KEY_LEFT\"", "InputSteeringRight = \"KEY_RIGHT\"",
+            "InputAccelerator = \"KEY_UP,JOY1_RZAXIS_POS\"",
+            "InputBrake = \"KEY_DOWN,JOY1_ZAXIS_POS\"",
+            "InputPunch = \"KEY_A,JOY1_BUTTON3\"", "InputKick = \"KEY_Z,JOY1_BUTTON1\"",
+            "InputServiceA = \"KEY_9\"", "InputTestA = \"KEY_0\"",
+            "InputUIExit = \"KEY_Q\""
+        })
+            True(mapped.Contains(expected + "\r\n"));
+        True(mapped.Contains("FullScreen = 1\r\n") && mapped.EndsWith("[daytona2]\r\nForceFeedback = 1\r\n"));
+        True(!mapped.Contains("JOY2_BUTTON9") && !mapped.Contains("KEY_7") && !mapped.Contains("InputUIPause"));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0],
+            observeSupermodelHotkeys: () => observed++));
+        True(File.ReadAllText(output) == mapped);
+        True(observed == 2);
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0]));
+        True(File.ReadAllText(output).Contains("InputCoin1 = \"KEY_RIGHTSHIFT,JOY1_BUTTON7\""));
+        // Without an XInput pad the keys are the same and there are no pad bindings (no hotkeys to watch for).
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [],
+            observeSupermodelHotkeys: () => throw new Exception("No slot to observe")));
+        True(File.ReadAllText(output).Contains("InputCoin1 = \"KEY_RIGHTSHIFT\"\r\n") && File.ReadAllText(source) == baseline);
+        // Supermodel's XInput numbers connected pads from JOY1, so any slot works.
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [2]));
+        True(File.ReadAllText(output).Contains("InputSystem = xinput\r\n") && File.ReadAllText(output).Contains("InputGearShift1 = \"KEY_I,JOY1_RYAXIS_NEG\"\r\n"));
+        File.WriteAllText(settings, optIn.Replace("\"RetroBatHotkeys\":true", "\"RetroBatHotkeys\":false"));
+        File.WriteAllText(source, baseline.Replace("[ Global ]\r\n", ""));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0]));
+        var withoutHotkeys = File.ReadAllText(output);
+        True(withoutHotkeys.Contains("InputCoin1 = \"KEY_RIGHTSHIFT,JOY1_BUTTON7\"\r\n"));
+        True(withoutHotkeys.Contains("InputUIExit = \"KEY_Q\"\r\n") && !withoutHotkeys.Contains("InputUIPause"));
+        True(withoutHotkeys.EndsWith("[daytona2]\r\nForceFeedback = 1\r\n"));
+    }),
+    ("Supermodel anywhere maps every Model 3 control in its own Supermodel.ini and keeps the original once", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "supermodel-auto")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "Emulators", "Supermodel")).FullName;
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "Config")).FullName;
+        var executable = Path.Combine(emulator, "Supermodel.exe");
+        var ini = Path.Combine(config, "Supermodel.ini");
+        const string original = "[ Global ]\r\nInputSystem = dinput\r\nFullScreen = 1\r\nInputGearShift1 = \"KEY_Q,JOY1_BUTTON5\"\r\nInputGunX = \"MOUSE_XAXIS\"\r\nInputAnalogJoyTrigger = \"KEY_A,MOUSE_LEFT_BUTTON\"\r\n[ srally2 ]\r\nForceFeedback = 1\r\n";
+        File.WriteAllText(ini, original);
+
+        // Without a pad the keyboard is set up all the same.
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => []));
+        True(File.ReadAllText(ini).Contains("InputGearShift1 = \"KEY_I\"\r\n") && File.ReadAllText(ini + ".original") == original);
+        var observed = 0;
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [1], observeSupermodelHotkeys: () => observed++));
+        True(observed == 1);
+        var mapped = File.ReadAllText(ini);
+        foreach (var expected in new[]
+        {
+            "InputSystem = xinput", "FullScreen = 1", "InputGearShift1 = \"KEY_I,JOY1_RYAXIS_NEG\"",
+            "InputGunX = \"JOY1_XAXIS,MOUSE_XAXIS\"", "InputAccelerator = \"KEY_UP,JOY1_RZAXIS_POS\"", "InputBrake = \"KEY_DOWN,JOY1_ZAXIS_POS\"",
+            "InputTwinJoyShot1 = \"KEY_E,JOY1_ZAXIS_POS\"", "InputCoin1 = \"KEY_RIGHTSHIFT,KEY_F13\"",
+            "InputAnalogJoyTrigger = \"KEY_R,KEY_A,JOY1_RZAXIS_POS,JOY1_BUTTON3,MOUSE_LEFT_BUTTON\"",
+            "InputAnalogJoyY = \"JOY1_YAXIS_INV,MOUSE_YAXIS\""
+        })
+            True(mapped.Contains(expected + "\r\n"));
+        True(mapped.EndsWith("[ srally2 ]\r\nForceFeedback = 1\r\n"));
+        True(File.ReadAllText(ini + ".original") == original);
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], observeSupermodelHotkeys: () => observed++));
+        True(File.ReadAllText(ini) == mapped);
+        File.WriteAllText(Path.Combine(root, "unified-emulator-setup.supermodel.json"), """{"Enabled":false}""");
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0]));
+    }),
+    ("Supermodel has the plugin's keys and follows each game's own control changes", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "supermodel-keys")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "keys", "Supermodel")).FullName;
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "Config")).FullName;
+        var executable = Path.Combine(emulator, "supermodel.exe");
+        var ini = Path.Combine(config, "Supermodel.ini");
+        File.WriteAllText(ini, "; InputJoyUp = \"JOY1_UP\" in a comment\n[ Global ]\nInputStart1 = \"KEY_RETURN,JOY1_BUTTON8\"\n"
+            + "InputGunX = \"MOUSE_XAXIS,JOY1_XAXIS\"\n[ daytona2 ]\nInputJoyUp = \"JOY1_UP\"\n");
+        GameControls.WriteAll(Path.Combine(root, GameControls.FileName), new Dictionary<string, Dictionary<string, string>>
+        {
+            [GameControls.Key(GameControls.Supermodel, "SCUD")] = new() { ["r2_axis"] = "r_y", ["b"] = "x" }
+        });
+
+        var scud = GameControls.For(root, executable, @"Games\scud.zip");
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "scud.zip", controls: scud));
+        var mapped = File.ReadAllText(ini);
+        foreach (var expected in new[]
+        {
+            "InputStart1 = \"KEY_RETURN,JOY1_BUTTON8\"", "InputKick = \"KEY_S,JOY1_BUTTON4\"", "InputVR2 = \"KEY_S,JOY1_BUTTON4\"",
+            "InputAccelerator = \"JOY1_RYAXIS\"", "InputGunX = \"JOY1_XAXIS,MOUSE_XAXIS\"", "InputSteeringLeft = \"KEY_LEFT\""
+        })
+            True(mapped.Contains(expected + "\n"));
+        True(mapped.StartsWith("; InputJoyUp = \"JOY1_UP\" in a comment\n") && mapped.EndsWith("[ daytona2 ]\nInputJoyUp = \"JOY1_UP\"\n"));
+
+        // Another game has no changes: the plugin's keys, the pedals on Up/Down.
+        File.WriteAllText(Path.Combine(root, KeyboardKeys.FileName), """{"select":"num5"}""");
+        var rally = GameControls.For(root, executable, "srally2.zip");
+        True(rally.Remap.Count == 0 && rally.Keyboard["select"] == "num5");
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "srally2.zip", controls: rally));
+        True(File.ReadAllText(ini).Contains("InputKick = \"KEY_Z,JOY1_BUTTON1\"\n") && File.ReadAllText(ini).Contains("InputAccelerator = \"KEY_UP,JOY1_RZAXIS_POS\"\n")
+            && File.ReadAllText(ini).Contains("InputCoin1 = \"KEY_5,"));
+
+        // The game's controls come from Games.xml; a clone without a list takes its parent's.
+        const string games = "<games><game name=\"scud\"><identity/><inputs><input type=\"common\" /><input type=\"vehicle\" />"
+            + "<input type=\"vr4\" /></inputs></game><game name=\"scudplus\" parent=\"scud\"><identity/></game></games>";
+        var controls = SupermodelProfile.Controls(games, "SCUDPLUS");
+        True(controls.Count == 9 && controls.Any(c => c.Id == "r2_axis" && c.Names.SequenceEqual(["Accelerator"]))
+            && controls.Any(c => c.Id == "l_x" && c.Names.SequenceEqual(["Steering"])) && controls.Any(c => c.Id == "b" && c.Names.SequenceEqual(["VR2"])));
+        True(SupermodelProfile.Controls(games, "unknown").Count == 0);
+    }),
+    ("Known issues tell about Daytona USA 2's Link ID until its test menu has been saved", () =>
+    {
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "known-issues", "Supermodel")).FullName;
+        var nvram = Directory.CreateDirectory(Path.Combine(emulator, "NVRAM")).FullName;
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "known-issues", "plugin")).FullName;
+        var executable = Path.Combine(emulator, "supermodel.exe");
+        True(KnownIssues.Check(executable, @"Games\daytona2.zip").Count == 0); // not a Supermodel folder
+        Directory.CreateDirectory(Path.Combine(emulator, "Config"));
+        File.WriteAllText(Path.Combine(emulator, "Config", "Supermodel.ini"), "[ Global ]\r\nInputTestA = \"KEY_6,JOY1_BUTTON9\"\r\n");
+
+        var missing = KnownIssues.Check(executable, @"Games\Sega Model 3\daytona2.zip");
+        True(missing is [{ Key: "IssueDaytona2LinkId", Values: ["6"] }]);
+        True(KnownIssues.Check(executable, @"Games\srally2.zip").Count == 0);
+        // Limits nothing fixes are noted for their games, and every one has its text.
+        True(KnownIssues.Check(executable, "lamachin.zip") is [{ Key: "LimitLaMachineguns" }]
+            && KnownIssues.Check(executable, "bassdx.zip") is [{ Key: "LimitBassReel" }]
+            && KnownIssues.Limits.All(key => Texts.For("pt")[key] != Texts.For("en")[key] && Texts.For("de")[key] != Texts.For("en")[key]));
+
+        static byte[] Mark() => "M3\0\0SE\0\0GA"u8.ToArray();
+        var factory = new byte[0x200];
+        Mark().CopyTo(factory, 0x40);
+        File.WriteAllBytes(Path.Combine(nvram, "dayto2pe.nv"), factory);
+        True(KnownIssues.Check(executable, "dayto2pe.zip").Count == 1);
+        var saved = (byte[])factory.Clone();
+        Mark().CopyTo(saved, 0x60);
+        File.WriteAllBytes(Path.Combine(nvram, "dayto2pe.nv"), saved);
+        True(KnownIssues.Check(executable, "dayto2pe.zip").Count == 0);
+
+        var text = Texts.For("pt").Format(missing[0].Key, missing[0].Values.Cast<object>().ToArray());
+        True(text.Contains("tecla 6") && text.Contains("Link ID"));
+        KnownIssues.Remember(plugin, "Daytona USA 2", text, new DateTime(2026, 12, 3, 14, 0, 0));
+        KnownIssues.Remember(plugin, "Daytona USA 2", text, new DateTime(2026, 12, 3, 15, 0, 0));
+        var recent = KnownIssues.Recent(plugin);
+        True(recent.Count == 1 && recent[0].When.Hour == 15 && recent[0].Text == text);
+    }),
+    ("Supermodel shortcuts fire once when a Select chord is pressed", () =>
+    {
+        const ushort select = 0x20, start = 0x10, south = 0x1000, east = 0x2000;
+        var shortcuts = new SupermodelShortcuts();
+        True(shortcuts.Update(select | start) == null); // Let go after the game gains focus.
+        True(shortcuts.Update(0) == null);
+        True(shortcuts.Update(select) == null);
+        True(shortcuts.Update(select | south) == SupermodelShortcut.Pause);
+        True(shortcuts.Update(select | south) == null);
+        True(shortcuts.Update(select) == null);
+        True(shortcuts.Update(select | east) == null); // The frontend owns East.
+        True(shortcuts.Update(select | start) == SupermodelShortcut.Exit);
+        shortcuts.Reset();
+        True(shortcuts.Update(select | start) == null);
+        True(shortcuts.Update(0) == null);
+        True(shortcuts.Update(south) == null);
+        True(shortcuts.Update(select | south) == null); // A game button was already held.
+        True(shortcuts.Update(select) == null);
+        True(shortcuts.Update(select | south) == SupermodelShortcut.Pause);
+    }),
+    ("Model 2 provisions only a missing isolated per-game input file from an XInput template", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "model2")).FullName;
+        var isolated = Directory.CreateDirectory(Path.Combine(root, "model2-data")).FullName;
+        var templates = Directory.CreateDirectory(Path.Combine(isolated, "templates", "xinput")).FullName;
+        var executable = Path.Combine(isolated, "emulator_multicpu.exe");
+        var output = Path.Combine(isolated, "CFG", "mygame.input");
+        var settings = Path.Combine(root, "unified-emulator-setup.model2.json");
+        File.WriteAllText(settings, """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true}""");
+        File.WriteAllText(Path.Combine(isolated, "EMULATOR.INI"), "[Input]\r\nXInput=1\r\n[Video]\r\nWide=1\r\n");
+        byte[] fixture = [0, 255, 12, 90, 1];
+        File.WriteAllBytes(Path.Combine(templates, "mygame.input"), fixture);
+
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [2], readGamePath: () => "mygame.zip"));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, Path.Combine(root, "emulator_multicpu.exe"),
+            readSlots: () => [0], readGamePath: () => "mygame.zip"));
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0], readGamePath: () => "unknown.zip"));
+        True(!File.Exists(output));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable,
+            readSlots: () => [0], readGamePath: () => Path.Combine("roms", "MYGAME.ZIP")));
+        True(File.ReadAllBytes(output).SequenceEqual(fixture));
+        True(LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0], readGamePath: () => "mygame.zip"));
+
+        byte[] custom = [7, 2, 4];
+        File.WriteAllBytes(output, custom);
+        True(!LaunchPreparation.TryPrepare(root, emulatorId, executable, readSlots: () => [0], readGamePath: () => "mygame.zip"));
+        True(File.ReadAllBytes(output).SequenceEqual(custom));
+        True(File.ReadAllBytes(Path.Combine(templates, "mygame.input")).SequenceEqual(fixture));
+        True(File.ReadAllText(Path.Combine(isolated, "EMULATOR.INI")) == "[Input]\r\nXInput=1\r\n[Video]\r\nWide=1\r\n");
+        True(!Directory.EnumerateFiles(isolated, "*.tmp", SearchOption.AllDirectories).Any());
+    }),
+    ("Model 2 anywhere writes driving games with analog RT/LT pedals and keeps the rest of EMULATOR.INI", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "model2-auto")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "Emulators", "Model 2")).FullName;
+        var executable = Path.Combine(emulator, "emulator_multicpu.exe");
+        var ini = Path.Combine(emulator, "EMULATOR.INI");
+        File.WriteAllText(ini, "[Renderer]\r\nFullScreenWidth=1920\r\n[Input]\r\nXInput=0\t\t;comment\r\nEnableFF=1\r\n[Other]\r\nX=1\r\n");
+        var output = Path.Combine(emulator, "CFG", "daytona.input");
+
+        // No pad: the keyboard file, no settings file needed; other emulators called emulator.exe are left alone.
+        True(!LaunchPreparation.TryPrepare(root, "any-id", Path.Combine(root, "emulator.exe"), readSlots: () => [0], readGamePath: () => "daytona.zip"));
+        True(!File.Exists(output));
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "daytona.zip"));
+        True(File.ReadAllBytes(output).SequenceEqual(Model2Input.RenderKeyboard("daytona")!) && !File.Exists(output + ".original"));
+
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        File.WriteAllBytes(output, [1, 2, 3]);
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [1, 3], readGamePath: () => @"roms\DAYTONA.zip"));
+        var bytes = File.ReadAllBytes(output);
+        True(bytes.Length == 104);
+        True(bytes[16] == 0x02 && bytes[17] == 2 && bytes[19] == 0xFF); // left stick steers, pad 2 (XInput slot 1)
+        True(bytes[20] == 0x07 && bytes[23] == 0xFF && bytes[24] == 0x06 && bytes[27] == 0xFF); // RT gas, LT brake
+        True(bytes[64] == 0xB0 && bytes[68] == 0xC0 && bytes[76] == 0x0A);
+        True(File.ReadAllBytes(output + ".original").SequenceEqual(new byte[] { 1, 2, 3 }));
+        True(File.ReadAllText(ini) == "[Renderer]\r\nFullScreenWidth=1920\r\n[Input]\r\nXInput=1\t\t;comment\r\nEnableFF=1\r\n[Other]\r\nX=1\r\n");
+
+        // A clone uses its parent's layout; the first backup stays.
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "dayton93.zip"));
+        True(File.ReadAllBytes(Path.Combine(emulator, "CFG", "dayton93.input")).Length == 104);
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "daytona.zip"));
+        True(File.ReadAllBytes(output + ".original").SequenceEqual(new byte[] { 1, 2, 3 }));
+
+        // With no pad, a driving game gets the keyboard for its buttons; steering and pedals stay on the first pad,
+        // the only way the emulator takes them. The player's own file stays as .original.
+        var keyboardOwn = new byte[104];
+        keyboardOwn[0] = 0xC8;
+        File.WriteAllBytes(output, keyboardOwn);
+        File.Delete(output + ".original");
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "daytona.zip"));
+        var driveKeys = File.ReadAllBytes(output);
+        var drivePad = Model2Input.Render("daytona", 0)!;
+        True(driveKeys.SequenceEqual(Model2Input.RenderKeyboard("daytona")!) && File.ReadAllBytes(output + ".original").SequenceEqual(keyboardOwn));
+        True(driveKeys[0] == 0xC8 && driveKeys[4] == 0xD0 && driveKeys[8] == 0xCB && driveKeys[12] == 0xCD
+            && driveKeys[1] == 0 && driveKeys[13] == 0); // Up accelerates, Down brakes, Left/Right steer
+        True(drivePad[96] == 1 && driveKeys[96] == 0 && driveKeys[97] == 0 && driveKeys[98] == 0); // analog flags off
+        True(Enumerable.Range(0, 26).Any(record => drivePad[record * 4] == 0xB0 && driveKeys[record * 4] == 0x1C && driveKeys[record * 4 + 1] == 0)
+            && Enumerable.Range(0, 26).Any(record => drivePad[record * 4] == 0xC0 && driveKeys[record * 4] == 0x36)); // Enter, right Shift
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "daytona.zip"));
+        True(File.ReadAllBytes(output + ".original").SequenceEqual(keyboardOwn) && File.ReadAllBytes(output).SequenceEqual(drivePad));
+
+        // Games without analog controls get RetroArch's keys; a pad file from elsewhere is kept once as .original.
+        var vf2File = Path.Combine(emulator, "CFG", "vf2.input");
+        var packed = Model2Input.Render("vf2", 0)!;
+        packed[16] = 0x40;
+        File.WriteAllBytes(vf2File, packed);
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "vf2.zip"));
+        var vf2Keys = File.ReadAllBytes(vf2File);
+        True(vf2Keys.SequenceEqual(Model2Input.RenderKeyboard("vf2")!) && File.ReadAllBytes(vf2File + ".original").SequenceEqual(packed));
+        True(vf2Keys[0] == 0xC8 && vf2Keys[12] == 0xCD && vf2Keys[32] == 0x1C && vf2Keys[36] == 0x36); // arrows, Enter, right Shift
+        True(Enumerable.Range(0, 10).All(record => vf2Keys[record * 4 + 1] == 0)); // all on the keyboard
+
+        // With a pad, a game with only buttons keeps the keyboard file and the plugin presses its keys for the pad;
+        // a driving game still gets the pad file.
+        (int Slot, IReadOnlyDictionary<string, byte> Keys)? watched = null;
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [2], readGamePath: () => "vf2.zip",
+            observeModel2Pad: (slot, keys) => watched = (slot, keys)));
+        True(File.ReadAllBytes(vf2File).SequenceEqual(Model2Input.RenderKeyboard("vf2")!) && watched?.Slot == 2);
+        var map = watched!.Value.Keys;
+        True(map["up"] == 0xC8 && map["start"] == 0x1C && map["select"] == 0x36 && !map.ContainsKey("r_x_plus"));
+        // The left stick and the d-pad both press the arrows; Xbox A is RetroPad B.
+        True(Model2PadKeys.Keys(map, new PadState(0, 0, 0, 0, 30000, 0, 0)).SetEquals(new byte[] { 0xC8 }));
+        True(Model2PadKeys.Keys(map, new PadState(0x0001 | 0x1000, 0, 0, 0, 0, 0, 0)).SetEquals(new[] { (byte)0xC8, map["b"] }));
+        True(Model2PadKeys.Keys(map, new PadState(0, 0, 0, -10000, 0, 0, 0)).Count == 0); // inside the dead zone
+        watched = null;
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "daytona.zip",
+            observeModel2Pad: (slot, keys) => watched = (slot, keys)));
+        True(watched is null && File.ReadAllBytes(output).SequenceEqual(drivePad) && Model2PadKeys.For("daytona") is null);
+        True(vf2Keys[16] == 0x1F && vf2Keys[20] == 0x1E && vf2Keys[24] == 0x2C && vf2Keys[28] == 0x2D); // S, A, Z, X
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "vf2.zip"));
+        True(File.ReadAllBytes(vf2File + ".original").SequenceEqual(packed));
+        True(Model2Input.RenderKeyboard("mygame") is null);
+
+        // Light-gun games also start the gyro aim with the keyboard file's keys, pad or not; other games do not.
+        IReadOnlyDictionary<string, byte>? gunKeys = null;
+        // The bold sight for player 1, player 2's hidden, sights on; the style is added last to the list.
+        var sights = Path.Combine(emulator, "artwork", "crosshairs");
+        Directory.CreateDirectory(sights);
+        File.WriteAllText(Path.Combine(sights, "crosshairs.lst"), "cross\r\nlaser\r\nempty\r\n");
+        File.WriteAllText(Path.Combine(sights, "vcop.cfg"), "1\r\n1\r\n0");
+        File.WriteAllText(Path.Combine(sights, "bel.cfg"), "1\r\n1\r\n0\r\n1");
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "vcopa.zip",
+            observeModel2Gyro: keys => gunKeys = keys));
+        True(File.ReadAllText(Path.Combine(sights, "crosshairs.lst")) == "cross\r\nlaser\r\nempty\r\nunified\r\n");
+        True(File.ReadAllText(Path.Combine(sights, "vcop.cfg")) == "4\r\n3\r\n1"
+            && File.ReadAllText(Path.Combine(sights, "vcop.cfg.original")) == "1\r\n1\r\n0");
+        True(File.ReadAllBytes(Path.Combine(sights, "unified1.png")).Take(4).SequenceEqual(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }));
+        True(!Model2Crosshair.Apply(emulator, "bel") && File.ReadAllText(Path.Combine(sights, "bel.cfg")) == "1\r\n1\r\n0\r\n1");
+        True(Model2Crosshair.Apply(emulator, "vcop") && File.ReadAllText(Path.Combine(sights, "crosshairs.lst")).Split("unified").Length == 2);
+        True(Model2GunPad.IsExit(new HashSet<string> { "select", "start" }) && !Model2GunPad.IsExit(new HashSet<string> { "start" }));
+        True(gunKeys is not null && gunKeys["start"] == 0x1C && gunKeys["select"] == 0x36 && gunKeys.ContainsKey("b"));
+        True(File.ReadAllBytes(Path.Combine(emulator, "CFG", "vcopa.input")).SequenceEqual(Model2Input.RenderKeyboard("vcop")!));
+        gunKeys = null;
+        LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "vf2.zip",
+            observeModel2Gyro: keys => gunKeys = keys);
+        True(gunKeys is null && Model2Input.IsShooter("hotd") && !Model2Input.IsShooter("vf2"));
+        // SDL3 buttons by position: south is RetroPad B; ZR and R are the mouse buttons, not keys; R3 holds back the d-pad.
+        var gunMap = Model2GunPad.Parse(Model2GunPad.Format(new Dictionary<string, byte> { ["b"] = 0x1F, ["start"] = 0x1C, ["up"] = 0xC8, ["r"] = 0x10 }));
+        True(gunMap.Count == 4 && gunMap["up"] == 0xC8 && Model2GunPad.Parse("x=zz,=1C,y=00").Count == 0);
+        var held = Model2GunPad.Pressed((1 << 0) | (1 << 6) | (1 << 10) | (1 << 11), false, true);
+        True(held.SetEquals(["b", "start", "r", "up", "l_y_minus", "r2", "r2_axis"]));
+        True(Model2GunPad.Keys(gunMap, held).SetEquals(new byte[] { 0x1F, 0x1C, 0xC8 }));
+        True(!Model2GunPad.Pressed((1 << 8) | (1 << 11), false, false).Contains("up"));
+        // Without the gyro: R3 is a button, the stick presses the arrows, ZR and R are keys like the rest.
+        var plain = Model2GunPad.Pressed((1 << 8) | (1 << 10), false, true, gyro: false, leftX: -20000);
+        True(plain.SetEquals(["r3", "r", "r2", "r2_axis", "left", "l_x_minus"]));
+        True(Model2GunPad.Keys(new Dictionary<string, byte> { ["r2"] = 0x12, ["left"] = 0xCB }, plain, gyro: false).SetEquals(new byte[] { 0x12, 0xCB }));
+        // A button-only game with no XInput pad is handed to SDL3; with an XInput pad the plugin's own keys play it.
+        IReadOnlyDictionary<string, byte>? sdlKeys = null;
+        LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "vf2.zip",
+            observeModel2SdlPad: keys => sdlKeys = keys);
+        True(sdlKeys is not null && sdlKeys["start"] == 0x1C && sdlKeys.ContainsKey("b"));
+        sdlKeys = null;
+        LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "vf2.zip",
+            observeModel2SdlPad: keys => sdlKeys = keys);
+        True(sdlKeys is null);
+        // Analog games too, with digital steering and pedals.
+        LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "daytona.zip",
+            observeModel2SdlPad: keys => sdlKeys = keys);
+        True(sdlKeys is not null && sdlKeys.ContainsKey("r2_axis") && sdlKeys.ContainsKey("l_x_minus"));
+
+        var clone =Path.Combine(emulator, "CFG", "dayton93.input");
+        File.WriteAllBytes(clone, [9, 9]);
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [], readGamePath: () => "dayton93.zip"));
+        True(File.ReadAllBytes(clone).SequenceEqual(Model2Input.RenderKeyboard("dayton93")!));
+        True(LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "daytona.zip"));
+
+        var indy = Model2Input.Render("indy500", 0)!;
+        True(indy.Length == 80 && indy[20] == 0x07 && indy[21] == 1 && indy[24] == 0x06 && indy[25] == 1);
+        var overrev = Model2Input.Render("overrevb", 0)!;
+        True(overrev[21] == 17 && overrev[25] == 17);
+        True(Model2Input.Render("vf2b", 0) is { Length: 108 } vf2 && vf2[16] == 0x10 && vf2[28] == 0x40 && vf2[32] == 0xB0);
+        True(Model2Input.Render("mygame", 0) is null);
+
+        // A settings file turned off wins.
+        File.WriteAllText(Path.Combine(root, "unified-emulator-setup.model2.json"), """{"Enabled":false}""");
+        True(!LaunchPreparation.TryPrepare(root, "any-id", executable, readSlots: () => [0], readGamePath: () => "srallyc.zip"));
+        True(!File.Exists(Path.Combine(emulator, "CFG", "srallyc.input")));
+        True(!Directory.EnumerateFiles(emulator, "*.tmp", SearchOption.AllDirectories).Any());
+    }),
+    ("The plugin's keyboard is RetroArch's default keys, with keys for what RetroArch leaves without one", () =>
+    {
+        var keys = RetroPad.DefaultKeyboard;
+        True(keys["b"] == "z" && keys["a"] == "x" && keys["y"] == "a" && keys["x"] == "s" && keys["start"] == "enter"
+            && keys["select"] == "rshift" && keys["l2"] == "e" && keys["r2"] == "r" && keys["l_x_minus"] == "left"
+            && keys["r_y_minus"] == "i" && keys["r2_axis"] == "up" && keys["l2_axis"] == "down" && !keys.ContainsKey("l3"));
+        True(RetroPad.DirectInputCode("z") == 0x2C && RetroPad.DirectInputCode("num9") == 0x0A && RetroPad.DirectInputCode("enter") == 0x1C
+            && RetroPad.DirectInputCode("rshift") == 0x36 && RetroPad.DirectInputCode("nothing") is null);
+        // The player's own keys: only valid changes, "" for no key; writing keeps only what differs from the defaults.
+        var keyboardPath = Path.Combine(directory.FullName, KeyboardKeys.FileName);
+        File.WriteAllText(keyboardPath, """{"start":"NUM1","select":"num5","l2":"","b":"nokey","party":"x"}""");
+        var own = KeyboardKeys.Read(keyboardPath);
+        True(own["start"] == "num1" && own["select"] == "num5" && !own.ContainsKey("l2") && own["b"] == "z" && !own.ContainsKey("party"));
+        own["start"] = "enter";
+        KeyboardKeys.Write(keyboardPath, own);
+        True(File.ReadAllText(keyboardPath).Contains("\"select\": \"num5\"") && File.ReadAllText(keyboardPath).Contains("\"l2\": \"\"")
+            && !File.ReadAllText(keyboardPath).Contains("start"));
+        KeyboardKeys.Write(keyboardPath, RetroPad.DefaultKeyboard);
+        True(!File.Exists(keyboardPath) && KeyboardKeys.Read(keyboardPath)["start"] == "enter");
+        True(RetroPad.KeyLabel("rshift") == "Right Shift" && RetroPad.KeyLabel("num5") == "5" && RetroPad.KeyLabel("q") == "Q"
+            && RetroPad.KeyNames.Contains("enter") && RetroPad.KeyNames.All(RetroPad.IsKey));
+        True(RetroPad.SupermodelKey("enter") == "KEY_RETURN" && RetroPad.SupermodelKey("q") == "KEY_Q" && RetroPad.SupermodelKey(null) is null);
+        True(RetroPad.CanRemap("b", "l_y_minus") && RetroPad.CanRemap("r2_axis", "l_y") && !RetroPad.CanRemap("b", "l_x") && !RetroPad.CanRemap("l_x", "a"));
+
+        // Game changes: only valid moves are kept; a move to the same input is no change.
+        var path = Path.Combine(directory.FullName, GameControls.FileName);
+        GameControls.WriteAll(path, new Dictionary<string, Dictionary<string, string>>
+        {
+            ["model2/vf2"] = new() { ["b"] = "a", ["x"] = "x", ["y"] = "l_x" },
+            ["model2/daytona"] = new() { ["l"] = "l" }
+        });
+        var all = GameControls.ReadAll(path);
+        True(all.Count == 1 && all["model2/vf2"].Count == 1 && all["model2/vf2"]["b"] == "a");
+        True(GameControls.Read(path, GameControls.Model2, "VF2")["b"] == "a" && GameControls.Read(path, GameControls.Model2, null).Count == 0);
+        True(GameControls.EmulatorFor(@"C:\x\EMULATOR.EXE") == GameControls.Model2 && GameControls.EmulatorFor("supermodel.exe") == GameControls.Supermodel
+            && GameControls.EmulatorFor("retroarch.exe") is null);
+        var setup = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["b"] = "a", ["l_x"] = "b" });
+        True(setup.Input("b") == "a" && setup.Input("l_x") == "l_x" && setup.Input("y") == "y");
+    }),
+    ("Model 2 games follow the game's control changes and the plugin's keys", () =>
+    {
+        var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["b"] = "a", ["r2_axis"] = "r_y", ["start"] = "l_x" });
+        var vf2 = Model2Input.Render("vf2", 0, swap)!;
+        var plain = Model2Input.Render("vf2", 0)!;
+        True(plain[24] == 0x30 && vf2[24] == 0x40 && vf2[25] == 1 && vf2[32] == 0xB0); // B moved to A; Start cannot become an axis
+        var daytona = Model2Input.Render("daytona", 2, swap)!;
+        True(daytona[20] == 0x05 && daytona[21] == 3 && daytona[23] == 0xFF && daytona[24] == 0x06); // accelerator on the right stick
+        var keys = Model2Input.RenderKeyboard("vf2", swap)!;
+        True(keys[20] == 0x1E && keys[24] == 0x2D && keys[25] == 0); // Y is A; B (moved to A) is X
+        var daytonaKeys = Model2Input.RenderKeyboard("daytona", swap)!;
+        True(daytonaKeys[0] == 0x17 && daytonaKeys[4] == 0xD0); // the accelerator moved to the right stick: I
+
+        var controls = Model2Input.Controls("vf2b");
+        True(controls[0].Id == "up" && controls[0].Names.Length == 0
+            && controls.Any(c => c.Id == "x" && c.Names.SequenceEqual(["Punch"])) && controls.Any(c => c.Id == "select" && c.Names.SequenceEqual(["Coin"])));
+        var drive = Model2Input.Controls("daytona");
+        True(drive.Any(c => c.Id == "l_x" && c.Names.SequenceEqual(["Steering"])) && drive.Any(c => c.Id == "r2_axis" && c.Names.SequenceEqual(["Accelerate"]))
+            && drive.Any(c => c.Id == "l2_axis" && c.Names.SequenceEqual(["Brake"])) && drive.Any(c => c.Id == "r_y_minus" && c.Names.SequenceEqual(["Gear 1"])));
+        True(Model2Input.Controls("mygame").Count == 0);
+    }),
+    ("Dolphin detects a unique XInput gamepad across slots and does not bind an absent or ambiguous device", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-auto"));
+        var output = Path.Combine(root.FullName, "dolphin-wii-user", "Config", "WiimoteNew.ini");
+        var settingsPath = Path.Combine(root.FullName, "unified-emulator-setup.dolphin-wii.json");
+        const string settings = """{"Enabled":true,"EmulatorId":"test-emulator","DeviceGuid":"03000000aabb0000ccdd000000000000","DeviceName":"SDL Test Pad","InputEncoding":"SdlGamepad","Backend":"XInput","AutoDetectXInput":true}""";
+        File.Copy(Path.Combine(fixture, "pcsx2-sdl.cfg"), Path.Combine(root.FullName, "es_input.cfg"));
+        File.WriteAllText(settingsPath, settings);
+        var otherPad = new XInputGamepad(0, 0x045e, 0x028e);
+        var matchingPad = new XInputGamepad(3, 0xbbaa, 0xddcc);
+        True(!LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe", () => []));
+        True(!File.Exists(output));
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe", () => [otherPad, matchingPad]));
+        var first = File.ReadAllText(output);
+        True(first.Contains("Device = XInput/3/Gamepad"));
+        File.AppendAllText(output, "IR/Total Yaw = 40\n[Wiimote2]\nDevice = XInput/2/Gamepad\n");
+        True(!LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe", () => [otherPad]));
+        var absent = File.ReadAllText(output);
+        True(absent.Contains("Device = UnifiedEmulatorSetup/0/Unassigned"));
+        True(absent.Contains("Nunchuk/Buttons/Z = `Trigger L`") && absent.Contains("IR/Total Yaw = 40"));
+        True(absent.EndsWith("[Wiimote2]\nDevice = XInput/2/Gamepad\n"));
+        True(!LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe",
+            () => [matchingPad, matchingPad with { Slot = 1 }]));
+        True(File.ReadAllText(output) == absent);
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe", () => [matchingPad with { Slot = 1 }]));
+        True(File.ReadAllText(output).Contains("Device = XInput/1/Gamepad"));
+        True(!LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe", () => null));
+        var unavailable = File.ReadAllText(output);
+        True(unavailable.Contains("Device = UnifiedEmulatorSetup/0/Unassigned") && unavailable.Contains("IR/Total Yaw = 40"));
+        True(XInputGamepad.FindUniqueSlot(guid, [matchingPad, new XInputGamepad(0, 0, 0)]) is null);
+        True(XInputGamepad.FindUniqueSlot("030000004c6f67697465636800000000", [matchingPad]) is null);
+        File.WriteAllText(settingsPath, settings.Replace("\"AutoDetectXInput\":true", "\"JoypadIndex\":2"));
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe", () => throw new InvalidOperationException()));
+        True(File.ReadAllText(output).Contains("Device = XInput/2/Gamepad"));
+    }),
+    ("Dolphin maps emulated Wii Remote and Nunchuk on an independent opt-in profile", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin-wii"));
+        var config = Directory.CreateDirectory(Path.Combine(root.FullName, "dolphin-wii-user", "Config"));
+        var input = Path.Combine(config.FullName, "WiimoteNew.ini");
+        var baseConfig = Path.Combine(config.FullName, "Dolphin.ini");
+        const string otherRemote = "[Wiimote2]\r\nDevice = Other pad\r\n";
+        File.WriteAllText(input, "[Wiimote1]\r\nSource = 2\r\nButtons/A = old\r\nIR/Total Yaw = 40\r\n" + otherRemote);
+        File.WriteAllText(baseConfig, "[Core]\r\nWiimoteSource0 = 1\r\n");
+        File.Copy(Path.Combine(fixture, "pcsx2-sdl.cfg"), Path.Combine(root.FullName, "es_input.cfg"));
+        const string settings = """{"Enabled":true,"EmulatorId":"test-emulator","DeviceGuid":"03000000aabb0000ccdd000000000000","DeviceName":"SDL Test Pad","JoypadIndex":0,"InputEncoding":"SdlGamepad","Backend":"XInput"}""";
+        File.WriteAllText(Path.Combine(root.FullName, "unified-emulator-setup.dolphin.json"), settings);
+        File.WriteAllText(Path.Combine(root.FullName, "unified-emulator-setup.dolphin-wii.json"), settings.Replace(emulatorId, "wii-id"));
+        var original = File.ReadAllText(input);
+        True(!LaunchPreparation.TryPrepare(root.FullName, "wii-id", "retroarch.exe"));
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe"));
+        True(File.ReadAllText(input) == original);
+        var gc = Path.Combine(root.FullName, "dolphin-user", "Config", "GCPadNew.ini");
+        var gcContents = File.ReadAllText(gc);
+        True(LaunchPreparation.TryPrepare(root.FullName, "wii-id", "Dolphin.exe"));
+        var generated = File.ReadAllText(input);
+        foreach (var line in new[] { "Source = 1", "Extension = Nunchuk", "Buttons/A = `Button A`", "D-Pad/Up = `Pad N`",
+            "IR/Up = `Right Y-`", "Nunchuk/Stick/Up = `Left Y+`", "Nunchuk/Buttons/C = `Shoulder L`",
+            "Nunchuk/Buttons/Z = `Trigger L`", "Nunchuk/Shake/X = `Trigger R`", "IR/Total Yaw = 40" })
+            True(generated.Contains(line + "\r\n", StringComparison.Ordinal));
+        True(!generated.Contains("Source = 2") && !generated.Contains("Buttons/A = old") && generated.EndsWith(otherRemote));
+        True(LaunchPreparation.TryPrepare(root.FullName, "wii-id", "Dolphin.exe") && File.ReadAllText(input) == generated);
+        True(File.ReadAllText(gc) == gcContents && File.ReadAllText(baseConfig) == "[Core]\r\nWiimoteSource0 = 1\r\n");
+    }),
+    ("Dolphin maps XInput sticks with native Y polarity and both trigger stages", () =>
+    {
+        var map = DolphinProfile.Render(Path.Combine(fixture, "pcsx2-sdl.cfg"), guid, "SDL Test Pad", 2);
+        True(map["Device"] == "XInput/2/Gamepad");
+        True(map["Buttons/A"] == "`Button A`" && map["Buttons/B"] == "`Button B`");
+        True(map["D-Pad/Up"] == "`Pad N`");
+        True(map["Triggers/L"] == "`Trigger L`" && map["Triggers/L-Analog"] == "`Trigger L`");
+        True(map["Main Stick/Up"] == "`Left Y+`" && map["Main Stick/Down"] == "`Left Y-`");
+        True(map["C-Stick/Up"] == "`Right Y-`" && map["C-Stick/Down"] == "`Right Y+`");
+        Reject(() => DolphinProfile.Render(Path.Combine(fixture, "pcsx2-sdl.cfg"), guid, "SDL Test Pad", 4));
+    }),
+    ("Dolphin rewrites only its assigned port and leaves other emulators alone", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "dolphin"));
+        var config = Directory.CreateDirectory(Path.Combine(root.FullName, "dolphin-user", "Config"));
+        var input = Path.Combine(config.FullName, "GCPadNew.ini");
+        var settings = Path.Combine(root.FullName, "unified-emulator-setup.dolphin.json");
+        const string rest = "[GCPad2]\r\nDevice = Other device\r\nButtons/A = Other A\r\n";
+        File.WriteAllText(input, "[GCPad1]\r\n; Own comment\r\nButtons/A = old\r\nMain Stick/Dead Zone = 5\r\n" + rest);
+        File.Copy(Path.Combine(fixture, "pcsx2-sdl.cfg"), Path.Combine(root.FullName, "es_input.cfg"));
+        const string json = """{"Enabled":true,"EmulatorId":"test-emulator","DeviceGuid":"03000000aabb0000ccdd000000000000","DeviceName":"SDL Test Pad","JoypadIndex":0,"InputEncoding":"SdlGamepad","Backend":"XInput"}""";
+        File.WriteAllText(settings, json);
+        True(!LaunchPreparation.TryPrepare(root.FullName, "other", "Dolphin.exe"));
+        True(!LaunchPreparation.TryPrepare(root.FullName, emulatorId, "pcsx2-qt.exe"));
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe"));
+        var first = File.ReadAllText(input);
+        True(first.Contains("Buttons/A = `Button A`\r\n") && !first.Contains("Buttons/A = old"));
+        True(first.Contains("; Own comment\r\nMain Stick/Dead Zone = 5\r\n") && first.EndsWith(rest));
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe") && File.ReadAllText(input) == first);
+        File.WriteAllText(settings, json.Replace("XInput", "SDL"));
+        Reject(() => LaunchPreparation.TryPrepare(root.FullName, emulatorId, "Dolphin.exe"));
+        True(File.ReadAllText(input) == first);
+    }),
+    ("PCSX2 renders SDL gamepad buttons, triggers and both stick directions", () =>
+    {
+        var output = Pcsx2Profile.Render(Path.Combine(fixture, "pcsx2-sdl.cfg"), guid, "SDL Test Pad", 3);
+        var expected = new[]
+        {
+            "[Pad1]", "Type = DualShock2",
+            "Circle = SDL-3/FaceEast", "Cross = SDL-3/FaceSouth", "L1 = SDL-3/LeftShoulder",
+            "Up = SDL-3/DPadUp", "L2 = SDL-3/+LeftTrigger", "R2 = SDL-3/+RightTrigger",
+            "LLeft = SDL-3/-LeftX", "LRight = SDL-3/+LeftX",
+            "LUp = SDL-3/-LeftY", "LDown = SDL-3/+LeftY",
+            "RLeft = SDL-3/-RightX", "RRight = SDL-3/+RightX",
+            "RUp = SDL-3/+RightY", "RDown = SDL-3/-RightY"
+        };
+        True(output.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet().SetEquals(expected));
+        Reject(() => Pcsx2Profile.Render(Path.Combine(fixture, "es_input.cfg"), guid, "Test Pad", 0));
+    }),
+    ("PCSX2 uses a separate opt-in profile and leaves PCSX2.ini and selector intact", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "pcsx2"));
+        var data = Directory.CreateDirectory(Path.Combine(root.FullName, "pcsx2-data", "PCSX2"));
+        var iniDir = Directory.CreateDirectory(Path.Combine(data.FullName, "inis"));
+        var settings = Path.Combine(root.FullName, "unified-emulator-setup.pcsx2.json");
+        var baseline = Path.Combine(iniDir.FullName, "PCSX2.ini");
+        var selector = Path.Combine(root.FullName, "unified-emulator-setup.game.ini");
+        var profile = Path.Combine(data.FullName, "inputprofiles", Pcsx2Profile.FileName);
+        File.Copy(Path.Combine(fixture, "pcsx2-sdl.cfg"), Path.Combine(root.FullName, "es_input.cfg"));
+        File.WriteAllText(baseline, "[GPU]\nRenderer = 14\n[Pad2]\nType = None\n");
+        File.WriteAllText(selector, "[EmuCore]\nInputProfileName = UnifiedEmulatorSetup\n");
+        var before = File.ReadAllBytes(baseline);
+        var selectorBefore = File.ReadAllBytes(selector);
+        const string json = """{"Enabled":true,"EmulatorId":"test-emulator","DeviceGuid":"03000000aabb0000ccdd000000000000","DeviceName":"SDL Test Pad","JoypadIndex":0,"InputEncoding":"SdlGamepad"}""";
+        File.WriteAllText(settings, json.Replace("SdlGamepad", "RawJoystick"));
+        True(!LaunchPreparation.TryPrepare(root.FullName, emulatorId, "retroarch.exe"));
+        True(!LaunchPreparation.TryPrepare(root.FullName, "other", "pcsx2-qt.exe"));
+        Reject(() => LaunchPreparation.TryPrepare(root.FullName, emulatorId, "pcsx2-qt.exe"));
+        True(!File.Exists(profile));
+        File.WriteAllText(settings, json);
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "pcsx2-qt.exe"));
+        var generated = File.ReadAllText(profile);
+        True(generated.Contains("Cross = SDL-0/FaceSouth"));
+        True(LaunchPreparation.TryPrepare(root.FullName, emulatorId, "pcsx2-qt.exe"));
+        True(File.ReadAllText(profile) == generated);
+        File.WriteAllText(settings, json.Replace("SDL Test Pad", "Missing"));
+        Reject(() => LaunchPreparation.TryPrepare(root.FullName, emulatorId, "pcsx2-qt.exe"));
+        True(File.ReadAllText(profile) == generated);
+        True(File.ReadAllBytes(baseline).SequenceEqual(before));
+        True(File.ReadAllBytes(selector).SequenceEqual(selectorBefore));
+        True(!Directory.EnumerateFiles(data.FullName, "*.tmp", SearchOption.AllDirectories).Any());
+    }),
+    ("buttons, hat, axis and stick pair", () =>
+    {
+        var text = RetroArchOverlay.Render(Path.Combine(fixture, "es_input.cfg"), guid, "Test Pad", 1);
+        var expected = new[]
+        {
+            "input_player1_joypad_index = \"1\"",
+            "input_player1_a_btn = \"2\"", "input_player1_a_axis = \"nul\"",
+            "input_player1_b_btn = \"3\"", "input_player1_b_axis = \"nul\"",
+            "input_player1_l_btn = \"4\"", "input_player1_l_axis = \"nul\"",
+            "input_player1_up_btn = \"h0up\"", "input_player1_up_axis = \"nul\"",
+            "input_player1_left_btn = \"nul\"", "input_player1_left_axis = \"-1\"",
+            "input_player1_l_x_minus_axis = \"-0\"", "input_player1_l_x_plus_axis = \"+0\"",
+            "input_player1_l_x_minus_btn = \"nul\"", "input_player1_l_x_plus_btn = \"nul\""
+        };
+        True(text.Split('\n', StringSplitOptions.RemoveEmptyEntries).ToHashSet().SetEquals(expected));
+    }),
+    ("exact GUID and name disambiguate profiles", () =>
+    {
+        var path = Path.Combine(fixture, "es_input.cfg");
+        True(RetroArchOverlay.Render(path, guid.ToUpperInvariant(), "Other Pad", 0)
+            .Contains("input_player1_a_btn = \"9\""));
+        Reject(() => RetroArchOverlay.Render(path, guid, "Unknown Pad", 0));
+        Reject(() => RetroArchOverlay.Render(path, "-1", "Keyboard", 0));
+        Reject(() => RetroArchOverlay.Render(path, guid, "Test Pad", -1));
+    }),
+    ("invalid XML, duplicate profiles and bindings are rejected", () =>
+    {
+        var path = Path.Combine(directory.FullName, "invalid.cfg");
+        var profile = $"<inputConfig type='joystick' deviceGUID='{guid}' deviceName='Test Pad'>";
+        const string button = "<input name='a' type='button' id='2' value='1' />";
+        foreach (var xml in new[]
+        {
+            "<inputList>", "<!DOCTYPE inputList><inputList/>",
+            $"<inputList>{profile}{button}</inputConfig>{profile}{button}</inputConfig></inputList>",
+            $"<inputList>{profile}{button}{button}</inputConfig></inputList>",
+            $"<inputList>{profile}<input name='up' type='hat' id='0' value='3'/></inputConfig></inputList>",
+            $"<inputList>{profile}<input name='up' type='axis' id='1' value='0'/></inputConfig></inputList>",
+            $"<inputList>{profile}<input name='a' type='button' id='65535' value='1'/></inputConfig></inputList>",
+            $"<inputList>{profile}<input name='hotkey' type='button' id='2' value='1'/></inputConfig></inputList>"
+        })
+        {
+            File.WriteAllText(path, xml);
+            Reject(() => RetroArchOverlay.Render(path, guid, "Test Pad", 0));
+        }
+    }),
+    ("gates launch, keeps base and input intact, replaces only its own output", () =>
+    {
+        foreach (var name in new[] { "es_input.cfg", "retroarch.cfg", "unified-emulator-setup.json" })
+            File.Copy(Path.Combine(fixture, name), Path.Combine(directory.FullName, name));
+        var input = Path.Combine(directory.FullName, "es_input.cfg");
+        var baseline = Path.Combine(directory.FullName, "retroarch.cfg");
+        var output = Path.Combine(directory.FullName, LaunchPreparation.OverlayName);
+        var settings = Path.Combine(directory.FullName, "unified-emulator-setup.json");
+        var inputBytes = File.ReadAllBytes(input);
+        var baseBytes = File.ReadAllBytes(baseline);
+        True(!LaunchPreparation.TryPrepare(directory.FullName, emulatorId, "retroarch.exe"));
+        var template = File.ReadAllText(settings).Replace("REPLACE_WITH_TEST_EMULATOR_ID", emulatorId);
+        File.WriteAllText(settings, template.Replace("false", "true"));
+        True(!LaunchPreparation.TryPrepare(directory.FullName, "other", "retroarch.exe"));
+        True(!LaunchPreparation.TryPrepare(directory.FullName, emulatorId, "pcsx2-qt.exe"));
+        True(!File.Exists(output));
+        True(LaunchPreparation.TryPrepare(directory.FullName, emulatorId, Path.Combine(directory.FullName, "retroarch.exe")));
+        var first = File.ReadAllText(output);
+        True(first.Contains("input_player1_a_btn = \"2\""));
+        True(LaunchPreparation.TryPrepare(directory.FullName, emulatorId, "retroarch.exe"));
+        True(File.ReadAllText(output) == first);
+        File.WriteAllText(settings, template.Replace("false", "true").Replace("Test Pad", "Other Pad"));
+        True(LaunchPreparation.TryPrepare(directory.FullName, emulatorId, "retroarch.exe"));
+        var second = File.ReadAllText(output);
+        True(second.Contains("input_player1_a_btn = \"9\"") && !second.Contains("_up_btn"));
+        File.WriteAllText(settings, template.Replace("false", "true").Replace("Test Pad", "Missing Pad"));
+        Reject(() => LaunchPreparation.TryPrepare(directory.FullName, emulatorId, "retroarch.exe"));
+        True(File.ReadAllText(output) == second);
+        True(File.ReadAllBytes(baseline).SequenceEqual(baseBytes));
+        True(File.ReadAllBytes(input).SequenceEqual(inputBytes));
+        True(!Directory.EnumerateFiles(directory.FullName, "*.tmp").Any());
+    }),
+    ("Light guns come from RetroArch remaps and get gyro aiming only on SDL pads", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "lightgun")).FullName;
+        var retroArch = Directory.CreateDirectory(Path.Combine(root, "RetroArch")).FullName;
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "snes9x_libretro.info"), "corename = \"Snes9x\"\n");
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "input_remapping_directory = \":\\config\\remaps\"\n");
+        var remaps = Directory.CreateDirectory(Path.Combine(retroArch, "config", "remaps", "Snes9x")).FullName;
+        var games = Directory.CreateDirectory(Path.Combine(root, "Games", "SNES")).FullName;
+        var gun = Path.Combine(games, "Battle Clash (USA).zip");
+        var pad = Path.Combine(games, "Super Mario World (USA).zip");
+
+        var core = Lightgun.CorePath("-L \"cores\\snes9x_libretro.dll\" -f", retroArch)!;
+        True(core == Path.Combine(retroArch, "cores", "snes9x_libretro.dll"));
+        True(Lightgun.CorePath("--libretro=C:\\RA\\cores\\x.dll", retroArch) == "C:\\RA\\cores\\x.dll");
+        True(Lightgun.CorePath("-f", retroArch) is null);
+
+        True(Lightgun.FindPort(retroArch, core, gun) is null);
+        File.WriteAllText(Path.Combine(remaps, "Battle Clash (USA).rmp"), "input_libretro_device_p2 = \"260\"\n");
+        True(Lightgun.FindPort(retroArch, core, gun) == 2);
+        True(Lightgun.FindPort(retroArch, core, pad) is null);
+        File.WriteAllText(Path.Combine(remaps, "SNES.rmp"), "input_libretro_device_p1 = \"1\"\n");
+        True(Lightgun.FindPort(retroArch, core, pad) is null);
+        File.Delete(Path.Combine(remaps, "SNES.rmp"));
+        File.WriteAllText(Path.Combine(remaps, "Snes9x.rmp"), "input_libretro_device_p1 = \"4\"\n");
+        True(Lightgun.FindPort(retroArch, core, pad) == 1);
+        True(Lightgun.FindPort(retroArch, core, gun) == 2);
+
+        var bindings = Lightgun.RenderBindings(2, 0).Split('\n');
+        foreach (var line in new[] { "input_player2_joypad_index = \"0\"", "input_player2_mouse_index = \"0\"",
+            "input_player2_gun_trigger_axis = \"+5\"", "input_player2_gun_aux_a_btn = \"10\"",
+            "input_player2_gun_start_btn = \"6\"", "menu_mouse_enable = \"false\"" })
+            True(bindings.Contains(line));
+
+        var plugin = Directory.CreateDirectory(Path.Combine(root, "plugin")).FullName;
+        File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.json"),
+            """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroBatHotkeys":true,"RetroArchSdlFallback":true}""");
+        var overlay = Path.Combine(plugin, LaunchPreparation.OverlayName);
+        var aimed = 0;
+        True(LaunchPreparation.TryPrepare(plugin, emulatorId, "retroarch.exe", readSlots: () => [],
+            readSdlGamepad: () => new SdlGamepad(0, NintendoLabels: true), findLightgunPort: () => 2,
+            observeGyroAim: port => aimed = port));
+        var gunLines = File.ReadAllLines(overlay);
+        True(aimed == 2 && gunLines.Contains("input_player2_gun_trigger_axis = \"+5\"")
+            && gunLines.Contains("input_player2_joypad_index = \"0\"") && gunLines.Contains("input_player3_joypad_index = \"2\"")
+            && !gunLines.Contains("input_player2_joypad_index = \"1\"") && !gunLines.Contains("input_player2_gun_trigger_axis = \"nul\""));
+        aimed = 0;
+        True(LaunchPreparation.TryPrepare(plugin, emulatorId, "retroarch.exe", readSlots: () => [],
+            readSdlGamepad: () => new SdlGamepad(0, NintendoLabels: true), findLightgunPort: () => null,
+            observeGyroAim: port => aimed = port));
+        var plain = File.ReadAllLines(overlay);
+        True(aimed == 0 && plain.Contains("menu_mouse_enable = \"true\""));
+        // A previous gun game's port 2 settings are put back to RetroArch's defaults.
+        foreach (var line in new[] { "input_player2_joypad_index = \"1\"", "input_player2_mouse_index = \"1\"",
+            "input_player2_gun_trigger_axis = \"nul\"", "input_player1_gun_select_btn = \"nul\"",
+            "input_player4_joypad_index = \"3\"", "input_player1_joypad_index = \"0\"" })
+            True(plain.Contains(line));
+        True(plain.Count(line => line.StartsWith("input_player1_joypad_index")) == 1);
+        True(LaunchPreparation.TryPrepare(plugin, emulatorId, "retroarch.exe", readSlots: () => [0],
+            findLightgunPort: () => throw new Exception("XInput pads have no gyro"), observeGyroAim: _ => aimed = 9));
+        True(aimed == 0);
+
+        var aim = new GyroAim();
+        var moved = (X: 0, Y: 0);
+        for (var step = 0; step < 400; step++)
+        {
+            var (x, y) = aim.Update(0.02f, -0.015f, 0.005f);
+            moved = (moved.X + x, moved.Y + y);
+        }
+        True(Math.Abs(moved.X) <= 4 && Math.Abs(moved.Y) <= 4);
+        var turn = (X: 0, Y: 0);
+        for (var step = 0; step < 100; step++)
+        {
+            var (x, y) = aim.Update(0.02f, 0.5f + -0.015f, 0.005f);
+            turn = (turn.X + x, turn.Y + y);
+        }
+        True(turn.X is < -480 and > -520 && Math.Abs(turn.Y) <= 2);
+        aim.Faster();
+        True(Math.Abs(aim.Speed - GyroAim.DefaultSpeed * GyroAim.SpeedStep) < 0.5f);
+        for (var step = 0; step < 100; step++)
+            aim.Slower();
+        True(aim.Speed == GyroAim.MinSpeed);
+
+        var speeds = Path.Combine(root, "gyro-speeds.json");
+        True(GyroSpeeds.Read(speeds, "Arcade/Alien3") == GyroAim.DefaultSpeed);
+        GyroSpeeds.Write(speeds, "Arcade/Alien3", 3045.4f);
+        GyroSpeeds.Write(speeds, "SNES/Battle Clash", 1500f);
+        True(GyroSpeeds.Read(speeds, "Arcade/Alien3") == 3045f && GyroSpeeds.Read(speeds, "SNES/Battle Clash") == 1500f);
+        File.WriteAllText(speeds, "not json");
+        True(GyroSpeeds.Read(speeds, "Arcade/Alien3") == GyroAim.DefaultSpeed);
+        GyroSpeeds.WriteAll(speeds, new Dictionary<string, float> { [GyroSpeeds.DefaultKey] = 2500f, ["SNES/Battle Clash"] = 99999f });
+        True(GyroSpeeds.Read(speeds, "Arcade/Alien3") == 2500f && GyroSpeeds.Read(speeds, "SNES/Battle Clash") == GyroAim.MaxSpeed);
+        True(GyroSpeeds.ReadAll(speeds).Count == 2);
+        True(GyroAim.ToPercent(GyroAim.DefaultSpeed) == 100 && GyroAim.ToPercent(2300f) == 115
+            && GyroAim.ToPercent(GyroAim.MinSpeed) == 15 && GyroAim.ToPercent(GyroAim.MaxSpeed) == 600
+            && GyroAim.FromPercent(150) == 3000f);
+    }),
+    ("Texts follow LaunchBox's language and every language has every text", () =>
+    {
+        foreach (var language in Texts.Supported)
+        {
+            var texts = Texts.For(language);
+            foreach (var key in Texts.Keys)
+                True(!string.IsNullOrWhiteSpace(texts[key]));
+            True(texts.Format("OsdSpeed", 115).Contains("115"));
+        }
+        True(Texts.For("pt-BR").Language == "pt" && Texts.For("ja").Language == "en" && Texts.For(null).Language == "en");
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "launchbox-language")).FullName;
+        Directory.CreateDirectory(Path.Combine(root, "Data"));
+        var plugin = Directory.CreateDirectory(Path.Combine(root, "Plugins", "UnifiedEmulatorSetup")).FullName;
+        True(Texts.ForPluginDirectory(plugin).Language == "en");
+        File.WriteAllText(Path.Combine(root, "Data", "Settings.xml"), "<LaunchBox><Settings><Language>fr</Language></Settings></LaunchBox>");
+        True(Texts.ForPluginDirectory(plugin)["Save"] == "Enregistrer");
+        File.WriteAllText(Path.Combine(root, "Data", "Settings.xml"), "<LaunchBox><broken>");
+        True(Texts.ForPluginDirectory(plugin).Language == "en");
+    }),
+    ("Every button table points at buttons its drawing has", () =>
+    {
+        var art = new DirectoryInfo(AppContext.BaseDirectory);
+        while (art is not null && !Directory.Exists(Path.Combine(art.FullName, "src", "LaunchBox", "art")))
+            art = art.Parent;
+        True(art is not null);
+        HashSet<string> Ids(string name) => System.Xml.Linq.XDocument.Load(Path.Combine(art!.FullName, "src", "LaunchBox", "art", name + ".svg"))
+            .Descendants().Select(e => (string?)e.Attribute("data-btn")).OfType<string>().ToHashSet();
+        True(ButtonLayouts.Sources.ToHashSet().SetEquals(Ids(ButtonLayouts.SourceArt)));
+        foreach (var layout in ButtonLayouts.Consoles.Concat(ButtonLayouts.Arcade))
+        {
+            var ids = Ids(layout.Art);
+            True(layout.Map.Keys.All(ButtonLayouts.Sources.Contains));
+            True(layout.Map.Values.SelectMany(targets => targets).All(ids.Contains));
+            True(Texts.Keys.Contains(layout.NoteKey));
+        }
+        True(ButtonLayouts.Arcade.All(panel => Texts.Keys.Contains(panel.Name)));
+        var snes = ButtonLayouts.Consoles.Single(layout => layout.Art == "snes");
+        True(snes.Map["a"].Single() == "B" && ButtonLayouts.SourceFor(snes, "Y") == "x");
+    }),
+    ("The settings window changes only its switches in unified-emulator-setup.json", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "plugin-settings")).FullName;
+        True(!PluginSettings.Load(root).Get("Enabled") && PluginSettings.Load(root).Get("BigBoxSdlNavigation"));
+        File.WriteAllText(Path.Combine(root, PluginSettings.FileName),
+            """{"Enabled":true,"EmulatorId":"abc","GenericXInput":true,"Future":{"x":1},"RetroBatHotkeys":false}""");
+        var settings = PluginSettings.Load(root);
+        True(settings.EmulatorId == "abc" && settings.Get("Enabled") && !settings.Get("RetroBatHotkeys")
+            && settings.Get("RetroArchGyroAim"));
+        settings.Set("RetroBatHotkeys", true);
+        settings.Set("BigBoxSdlNavigation", false);
+        settings.Save(root);
+        var saved = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(Path.Combine(root, PluginSettings.FileName)))!;
+        True(saved["GenericXInput"]!.GetValue<bool>() && saved["Future"]!["x"]!.GetValue<int>() == 1
+            && saved["RetroBatHotkeys"]!.GetValue<bool>() && !saved["BigBoxSdlNavigation"]!.GetValue<bool>());
+        True(BigBoxNavigation.ReadEmulatorId(root) is null);
+        var refused = false;
+        try { PluginSettings.Load(root).Set("GenericXInput", false); }
+        catch (ArgumentOutOfRangeException) { refused = true; }
+        True(refused);
+    }),
+    ("Supermodel gets the desktop resolution in [ Global ] and full screen unless a window was chosen", () =>
+    {
+        const string defaults = "; XResolution = 496 is the default\n[ Global ]\n\n; Graphics\nWideScreen = false\nStretch = false\n\n[ scud ]\nXResolution = 640\n";
+        var set = DisplayResolution.Supermodel(defaults, 3840, 2160);
+        True(set == "; XResolution = 496 is the default\n[ Global ]\nXResolution = 3840\nYResolution = 2160\nFullScreen = 1\n\n; Graphics\nWideScreen = 0\nStretch = false\n\n[ scud ]\nXResolution = 640\n");
+        True(DisplayResolution.Supermodel(set, 3840, 2160) == set);
+
+        const string configured = "[ Global ]\r\nFullScreen = 0\r\nXResolution = 1280 ; mine\r\nYResolution=720\r\n";
+        True(DisplayResolution.Supermodel(configured, 1920, 1080) == "[ Global ]\r\nWideScreen = 0\r\nFullScreen = 0\r\nXResolution = 1920 ; mine\r\nYResolution=1080\r\n");
+        True(DisplayResolution.Supermodel("[ daytona2 ]\nMusicVolume = 120\n", 1920, 1080)
+            == "[ daytona2 ]\nMusicVolume = 120\n[ Global ]\nXResolution = 1920\nYResolution = 1080\nFullScreen = 1\nWideScreen = 0\n");
+    }),
+    ("Model 2 gets the desktop resolution in [Renderer] and keeps comments, other keys and other sections", () =>
+    {
+        const string ini = "[Renderer]\r\nForceSync=1\r\nFullScreenWidth=640\t\t;Width\r\nFullScreenHeight=480\r\nWideScreenWindow=1\r\nAutoFull=1\t;menu\r\n\r\n[Input]\r\nXInput=1\r\n";
+        True(DisplayResolution.Model2(ini, 2560, 1440)
+            == "[Renderer]\r\nForceSync=1\r\nFullScreenWidth=2560\t\t;Width\r\nFullScreenHeight=1440\r\nWideScreenWindow=0\r\nAutoFull=0\t;menu\r\n\r\n[Input]\r\nXInput=1\r\n");
+        True(DisplayResolution.Model2("[Renderer]\nForceSync=1\n[Input]\n", 1920, 1080)
+            == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nAutoFull=0\nWideScreenWindow=0\nForceSync=1\n[Input]\n");
+    }),
+    ("The Model 2 Emulator is told the folder of the game's ROM in [RomDirs], keeping the other folders", () =>
+    {
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "roms-model2")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(root, "Emulators", "m2emulator")).FullName;
+        var games = Directory.CreateDirectory(Path.Combine(root, "Games", "Sega Model 2")).FullName;
+        const string relative = @"..\..\Games\Sega Model 2";
+
+        // A folder from another PC is replaced, keeping the comment; the emulator's own roms folder needs nothing.
+        const string copied = "[RomDirs]\r\nDir1=..\\..\\roms\\model2\t;old\r\n[Renderer]\r\nAutoFull=0\r\n";
+        True(EmulatorRoms.Model2RomDirs(copied, emulator, games)
+            == $"[RomDirs]\r\nDir1={relative}\t;old\r\n[Renderer]\r\nAutoFull=0\r\n");
+        True(EmulatorRoms.Model2RomDirs(copied, emulator, Path.Combine(emulator, "roms")) == copied);
+
+        // An existing folder stays, and the game's goes to the next free DirN; one already listed is left alone.
+        var other = Directory.CreateDirectory(Path.Combine(root, "other")).FullName;
+        var kept = $"[RomDirs]\n;Dir1=c:\\roms\nDir1={other}\n[Input]\n";
+        var added = EmulatorRoms.Model2RomDirs(kept, emulator, games);
+        True(added == $"[RomDirs]\n;Dir1=c:\\roms\nDir1={other}\nDir2={relative}\n[Input]\n");
+        True(EmulatorRoms.Model2RomDirs(added, emulator, games) == added);
+        var listed = $"[RomDirs]\nDir1={games}\\\n";
+        True(EmulatorRoms.Model2RomDirs(listed, emulator, games) == listed);
+        True(EmulatorRoms.Model2RomDirs("[Input]\nXInput=1\n", emulator, games) == $"[Input]\nXInput=1\n[RomDirs]\nDir1={relative}\n");
+
+        // Only for the Model 2 Emulator, with the first file kept once as .original.
+        var ini = Path.Combine(emulator, "EMULATOR.INI");
+        File.WriteAllText(ini, copied + "[Input]\r\nXInput=1\r\n");
+        var rom = Path.Combine(games, "daytona.zip");
+        True(EmulatorRoms.Prepare(Path.Combine(emulator, "supermodel.exe"), rom) is null);
+        True(EmulatorRoms.Prepare(Path.Combine(emulator, "EMULATOR.EXE"), rom) == ini);
+        True(File.ReadAllText(ini).Contains($"Dir1={relative}\t;old")
+            && File.ReadAllText(ini + ".original") == copied + "[Input]\r\nXInput=1\r\n");
+        True(EmulatorRoms.Prepare(Path.Combine(emulator, "emulator_multicpu.exe"), rom) is null);
+        True(EmulatorRoms.Prepare(Path.Combine(emulator, "EMULATOR.EXE"), "daytona.zip") is null);
+        True(PluginSettings.EmulatorSwitches.Contains(("FindRoms", true)));
+        var far = Directory.CreateDirectory(Path.Combine(directory.FullName, "far-roms")).FullName;
+        True(EmulatorRoms.Model2RomDirs("[RomDirs]\n", emulator, far) == $"[RomDirs]\nDir1={far}\n");
+
+        // Files saved while the plugin was called Controller Manager get the new names; a new one already there wins.
+        var plugin = Directory.CreateDirectory(Path.Combine(root, "Plugins", "UnifiedEmulatorSetup")).FullName;
+        File.WriteAllText(Path.Combine(plugin, "controller-manager.json"), "{\"FindRoms\": false}");
+        File.WriteAllText(Path.Combine(plugin, "controller-manager.model2.json"), "{\"Enabled\": false}");
+        File.WriteAllText(Path.Combine(plugin, "controller-manager.log"), "old");
+        File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.log"), "new");
+        True(OldPluginNames.Migrate(plugin).Count == 2);
+        True(!PluginSettings.Load(plugin).Get("FindRoms") && PluginSettings.Load(plugin).Get("MatchDesktopResolution"));
+        True(File.Exists(Path.Combine(plugin, "unified-emulator-setup.model2.json")));
+        True(File.ReadAllText(Path.Combine(plugin, "unified-emulator-setup.log")) == "new");
+        True(OldPluginNames.Migrate(plugin).Count == 0);
+    }),
+    ("The resolution goes only to recognised emulator folders, keeping the first file once as .original", () =>
+    {
+        var supermodel = Directory.CreateDirectory(Path.Combine(directory.FullName, "resolution-supermodel", "Config")).Parent!.FullName;
+        var supermodelIni = Path.Combine(supermodel, "Config", "Supermodel.ini");
+        File.WriteAllText(supermodelIni, "[ Global ]\nXResolution = 496\nYResolution = 384\nFullScreen = 1\n");
+        var executable = Path.Combine(supermodel, "supermodel.exe");
+        True(DisplayResolution.Prepare(executable, 3840, 2160).SequenceEqual([supermodelIni]));
+        True(File.ReadAllText(supermodelIni) == "[ Global ]\nWideScreen = 0\nXResolution = 3840\nYResolution = 2160\nFullScreen = 1\n");
+        True(File.ReadAllText(supermodelIni + ".original").Contains("XResolution = 496"));
+        True(DisplayResolution.Prepare(executable, 3840, 2160).Count == 0);
+        True(DisplayResolution.Prepare(executable, 1920, 1080).SequenceEqual([supermodelIni]));
+        True(File.ReadAllText(supermodelIni + ".original").Contains("XResolution = 496"));
+        True(DisplayResolution.Prepare(executable, 0, 0).Count == 0);
+        True(DisplayResolution.Prepare("supermodel.exe", 1920, 1080).Count == 0);
+
+        // A base the input plugin rebuilds Supermodel.ini from gets the same keys, widescreen only when chosen.
+        var supermodelBase = Path.Combine(supermodel, "Config", "Supermodel.base.ini");
+        File.WriteAllText(supermodelBase, "[ Global ]\nWideScreen = 0\n");
+        True(DisplayResolution.Prepare(executable, 1920, 1080, widescreen: true).SequenceEqual([supermodelIni, supermodelBase]));
+        True(File.ReadAllText(supermodelBase) == "[ Global ]\nXResolution = 1920\nYResolution = 1080\nFullScreen = 1\nWideScreen = 1\n");
+        True(File.ReadAllText(supermodelIni).Contains("WideScreen = 1"));
+        True(File.ReadAllText(supermodelBase + ".original") == "[ Global ]\nWideScreen = 0\n");
+        True(DisplayResolution.Supermodel("[ Global ]\nWideScreen = 1\n", 1920, 1080, widescreen: false).Contains("WideScreen = 0"));
+
+        var model2 = Directory.CreateDirectory(Path.Combine(directory.FullName, "resolution-model2")).FullName;
+        var model2Ini = Path.Combine(model2, "EMULATOR.INI");
+        File.WriteAllText(model2Ini, "[Renderer]\r\nFullScreenWidth=640\r\nFullScreenHeight=480\r\n");
+        True(DisplayResolution.Prepare(Path.Combine(model2, "emulator_multicpu.exe"), 1920, 1080).Count == 0); // no [Input]
+        File.AppendAllText(model2Ini, "[Input]\r\n");
+        True(DisplayResolution.Prepare(Path.Combine(model2, "EMULATOR.EXE"), 1920, 1080).SequenceEqual([model2Ini]));
+        True(File.ReadAllText(model2Ini) == "[Renderer]\r\nAutoFull=0\r\nWideScreenWindow=0\r\nFullScreenWidth=1920\r\nFullScreenHeight=1080\r\n[Input]\r\n");
+        True(DisplayResolution.Prepare(Path.Combine(model2, "pcsx2-qt.exe"), 1920, 1080).Count == 0);
+        True(PluginSettings.EmulatorSwitches.Contains(("MatchDesktopResolution", true)) && PluginSettings.EmulatorSwitches.Contains(("SupermodelWidescreen", false))
+            && PluginSettings.EmulatorSwitches.Contains(("Model2Widescreen", false)));
+        True(DisplayResolution.Model2("[Renderer]\nAutoFull=0\nWideScreenWindow=0\n", 1920, 1080, stretch: true)
+            == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nAutoFull=1\nWideScreenWindow=0\n");
+        // Model 2 in 4:3: the 4:3 mode as tall as the desktop, else the tallest lower one, none on a 4:3 desktop.
+        (int, int)[] modes = [(1920, 1200), (1600, 1200), (1440, 1080), (1280, 960), (1024, 768), (800, 600)];
+        True(DisplayResolution.Model2FourThree(modes, 1920, 1200) == (1600, 1200));
+        True(DisplayResolution.Model2FourThree(modes, 1920, 1080) == (1440, 1080));
+        True(DisplayResolution.Model2FourThree([(2560, 1440), (1600, 1200), (1024, 768)], 2560, 1440) == (1600, 1200));
+        True(DisplayResolution.Model2FourThree([(1920, 1080), (1280, 720)], 1920, 1080) is null);
+        True(DisplayResolution.Model2FourThree(modes, 1600, 1200) is null);
+        // Widescreen comes from the game's LUA script: its first wide= line, only in scripts with widescreen.
+        const string luaWide = "function Init()\r\n\twide=true\r\nend\r\nfunction Frame()\r\n\tif wide==true then Model2_SetWideScreen(1) end\r\n\twide=true\r\nend\r\n";
+        True(DisplayResolution.Model2WideScript(luaWide, false) == luaWide.Replace("\twide=true\r\nend\r\nfunction", "\twide=false\r\nend\r\nfunction"));
+        True(DisplayResolution.Model2WideScript(luaWide, true) == luaWide);
+        True(DisplayResolution.Model2WideScript("\twide=false\r\nModel2_SetWideScreen(0)\r\n", true) == "\twide=false\r\nModel2_SetWideScreen(0)\r\n");
+        var luaFolder = Directory.CreateDirectory(Path.Combine(directory.FullName, "model2-lua", "scripts")).FullName;
+        File.WriteAllText(Path.Combine(luaFolder, "vf2.lua"), luaWide);
+        True(DisplayResolution.Model2Widescreen(Path.GetDirectoryName(luaFolder)!, "VF2", false) is { } luaChanged
+            && File.ReadAllText(luaChanged).Contains("\twide=false") && File.ReadAllText(luaChanged + ".original") == luaWide);
+        True(DisplayResolution.Model2Widescreen(Path.GetDirectoryName(luaFolder)!, "vf2", false) is null
+            && DisplayResolution.Model2Widescreen(Path.GetDirectoryName(luaFolder)!, "..\\vf2", true) is null);
+        True(EmulatorOptions.For(GameControls.Model2)!.Options.Any(option => option.Key == "Model2Widescreen" && option.PerGame && !option.Default));
+        // Supermodel's vibration: ForceFeedback in [ Global ], on by default.
+        var vibration = Directory.CreateDirectory(Path.Combine(directory.FullName, "supermodel-vibration", "Config")).FullName;
+        File.WriteAllText(Path.Combine(vibration, "Supermodel.ini"), "[ Global ]\r\nForceFeedback = 0 ; off\r\nInputSystem = xinput\r\n");
+        var vibrationExe = Path.Combine(Path.GetDirectoryName(vibration)!, "supermodel.exe");
+        True(DisplayResolution.SupermodelVibration(vibrationExe, true).Count == 1
+            && File.ReadAllText(Path.Combine(vibration, "Supermodel.ini")) == "[ Global ]\r\nForceFeedback = 1 ; off\r\nInputSystem = xinput\r\n");
+        True(DisplayResolution.SupermodelVibration(vibrationExe, true).Count == 0 && DisplayResolution.SupermodelVibration(null, true).Count == 0);
+        True(PluginSettings.EmulatorSwitches.Contains(("SupermodelVibration", true)));
+        var allOptions = EmulatorOptions.General.Concat(EmulatorOptions.Emulators.SelectMany(emulator => emulator.Options)).ToList();
+        True(allOptions.All(option => Texts.Supported.All(language =>
+            Texts.For(language)[option.Text] != option.Text && Texts.For(language)[option.Text + ".Detail"] != option.Text + ".Detail"
+            && (!option.PerGame || Texts.For(language)[option.Text + ".Column"] != option.Text + ".Column"))));
+        True(allOptions.Select(option => option.Key).Distinct().Count() == allOptions.Count
+            && PluginSettings.EmulatorSwitches.Count == allOptions.Count);
+    }),
+    ("A game's own emulator options win over the emulator's defaults; only per-game options are kept", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "game-options")).FullName;
+        var path = Path.Combine(plugin, GameOptions.FileName);
+        GameOptions.WriteAll(path, new Dictionary<string, Dictionary<string, bool>>
+        {
+            ["pcsx2/gt4"] = new() { ["Pcsx2Widescreen"] = true, ["Pcsx2Fullscreen"] = false },
+            ["dolphin/empty"] = new()
+        });
+        var all = GameOptions.ReadAll(path);
+        True(all.Count == 1 && all["pcsx2/gt4"].Count == 1 && all["pcsx2/gt4"]["Pcsx2Widescreen"]);
+        var own = GameOptions.Read(plugin, @"C:\x\pcsx2-qt.exe", @"D:\PS2\GT4.iso");
+        var settings = PluginSettings.Load(plugin);
+        var display = EmulatorOptions.Display(settings, own, GameControls.Pcsx2);
+        True(display.Widescreen && display.Fullscreen && display.VSync);
+        True(!EmulatorOptions.Display(settings, GameOptions.Read(plugin, @"C:\x\pcsx2-qt.exe", @"D:\PS2\Other.iso"), GameControls.Pcsx2).Widescreen);
+        True(GameOptions.Read(plugin, @"C:\x\retroarch.exe", @"D:\PS2\GT4.iso").Count == 0);
+        GameOptions.WriteAll(path, new Dictionary<string, Dictionary<string, bool>>());
+        True(!File.Exists(path));
+    }),
+    ("Flycast in RetroArch gets the sharpest 4:3 internal resolution that fits the screen, in its own core options", () =>
+    {
+        True(DisplayResolution.FlycastResolution(3840, 2160) == "2880x2160");
+        True(DisplayResolution.FlycastResolution(1920, 1080) == "1440x1080");
+        True(DisplayResolution.FlycastResolution(1920, 1200) == "1600x1200");
+        True(DisplayResolution.FlycastResolution(2560, 1440) == "1920x1440");
+        True(DisplayResolution.FlycastResolution(800, 480) == "640x480");
+        True(DisplayResolution.IsFlycast(@"-L ""cores\flycast_libretro.dll"" -f --appendconfig ""x.cfg"""));
+        True(!DisplayResolution.IsFlycast(@"-L ""cores\fbneo_libretro.dll"" -f") && !DisplayResolution.IsFlycast(null));
+        True(DisplayResolution.Flycast("reicast_widescreen_hack = \"disabled\"\r\nreicast_internal_resolution = \"640x480\"\r\n", 1920, 1080)
+            == "reicast_widescreen_hack = \"disabled\"\r\nreicast_internal_resolution = \"1440x1080\"\r\n");
+        True(DisplayResolution.Flycast("reicast_widescreen_hack = \"disabled\"\n", 1920, 1080)
+            == "reicast_widescreen_hack = \"disabled\"\nreicast_internal_resolution = \"1440x1080\"\n");
+
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "resolution-retroarch")).FullName;
+        var executable = Path.Combine(retroArch, "retroarch.exe");
+        const string line = @"-L ""cores\flycast_libretro.dll"" -f";
+        True(DisplayResolution.Prepare(executable, 3840, 2160, commandLine: line).Count == 0); // no retroarch.cfg
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "global_core_options = \"false\"\nrgui_config_directory = \":\\config\"\n");
+        var options = Path.Combine(retroArch, "config", "Flycast", "Flycast.opt");
+        True(DisplayResolution.Prepare(executable, 3840, 2160, commandLine: @"-L ""cores\snes9x_libretro.dll""").Count == 0);
+        True(DisplayResolution.Prepare(executable, 3840, 2160, commandLine: line).SequenceEqual([options]));
+        True(File.ReadAllText(options) == "reicast_internal_resolution = \"2880x2160\"\n" && !File.Exists(options + ".original"));
+        True(DisplayResolution.Prepare(executable, 3840, 2160, commandLine: line).Count == 0);
+        File.WriteAllText(options, "reicast_internal_resolution = \"640x480\"\nreicast_region = \"Default\"\n");
+        True(DisplayResolution.Prepare(executable, 1920, 1080, commandLine: line).SequenceEqual([options]));
+        True(File.ReadAllText(options) == "reicast_internal_resolution = \"1440x1080\"\nreicast_region = \"Default\"\n");
+        True(File.ReadAllText(options + ".original").Contains("640x480"));
+
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "global_core_options = \"true\"\n");
+        True(DisplayResolution.FlycastOptionsPath(retroArch) == Path.Combine(retroArch, "retroarch-core-options.cfg"));
+    })
+};
+
+var failures = 0;
+try
+{
+    foreach (var (name, run) in cases)
+    {
+        try { run(); Console.WriteLine($"PASS {name}"); }
+        catch (Exception ex) { failures++; Console.Error.WriteLine($"FAIL {name}: {ex}"); }
+    }
+}
+finally
+{
+    directory.Delete(recursive: true);
+}
+Console.WriteLine($"{cases.Length - failures}/{cases.Length} passed");
+return failures == 0 ? 0 : 1;
+
+static void True(bool condition)
+{
+    if (!condition) throw new InvalidOperationException("Assertion failed.");
+}
+
+static void Reject(Action action)
+{
+    try { action(); }
+    catch (InvalidDataException) { return; }
+    throw new InvalidOperationException("Expected InvalidDataException.");
+}
+

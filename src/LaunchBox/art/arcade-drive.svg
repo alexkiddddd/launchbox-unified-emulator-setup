@@ -1,0 +1,11 @@
+<svg viewBox="0 40 600 335">
+<path class="o" d="M30 60H570Q580 60 582 70L596 350Q597 365 582 365H18Q3 365 4 350L18 70Q20 60 30 60Z"/>
+<g data-btn="wheel" data-name="@wheel"><circle class="f" cx="165" cy="205" r="112"/><circle class="d" cx="165" cy="205" r="90"/><path class="f" d="M75 198H255V214H75Z M157 214H173V295H157Z"/><circle class="f" cx="165" cy="206" r="30"/></g>
+<g data-btn="coin" data-name="Coin"><rect class="f" x="300" y="82" width="74" height="26" rx="8"/><text x="337" y="95">Coin</text></g>
+<g data-btn="start" data-name="Start"><rect class="f" x="300" y="118" width="74" height="26" rx="8"/><text x="337" y="131">Start</text></g>
+<g data-btn="v1" data-name="VR1"><circle class="f" cx="410" cy="95" r="15"/></g><g data-btn="v2" data-name="VR2"><circle class="f" cx="450" cy="95" r="15"/></g><g data-btn="v3" data-name="VR3"><circle class="f" cx="490" cy="95" r="15"/></g><g data-btn="v4" data-name="VR4"><circle class="f" cx="530" cy="95" r="15"/></g>
+<path class="l" d="M420 150V220M470 150V220M520 150V220M420 185H520"/>
+<g data-btn="gear" data-name="@gear"><circle class="f" cx="420" cy="150" r="16"/></g>
+<g data-btn="brake" data-name="@brake"><rect class="f" x="380" y="250" width="60" height="100" rx="8"/><path class="l" d="M392 270H428M392 290H428M392 310H428M392 330H428"/></g>
+<g data-btn="gas" data-name="@gas"><rect class="f" x="470" y="240" width="56" height="110" rx="8"/><path class="l" d="M482 262H514M482 282H514M482 302H514M482 322H514"/></g>
+</svg>

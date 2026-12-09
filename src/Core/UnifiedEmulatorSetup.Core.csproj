@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- A bold, high-contrast sight for the Model 2 light-gun scripts (see Model2Crosshair). -->
+    <EmbeddedResource Include="Assets\model2-crosshair.png" LogicalName="model2-crosshair.png" />
+  </ItemGroup>
+</Project>

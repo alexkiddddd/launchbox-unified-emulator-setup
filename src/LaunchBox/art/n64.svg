@@ -1,0 +1,20 @@
+<svg viewBox="5 -25 590 615">
+<g data-btn="L" data-name="L"><rect class="f" x="60" y="-20" width="80" height="24" rx="8"/><text x="100" y="-8">L</text></g>
+<g data-btn="R" data-name="R"><rect class="f" x="460" y="-20" width="80" height="24" rx="8"/><text x="500" y="-8">R</text></g>
+<path class="o" d="M280 25L334 26L379 35L405 44L409 48L417 66L486 76L506 82L530 95L532 98L532 105L548 120L558 134L565 148L571 168L573 207L583 256L586 286L586 339L582 376L571 427L561 449L552 458L546 461L524 461L512 452L489 389L476 339L472 315L467 307L459 303L444 303L408 309L401 313L385 331L359 477L349 516L339 544L330 562L323 572L317 577L311 580L289 580L280 575L271 564L264 550L254 522L238 453L218 337L213 326L200 313L186 307L161 304L139 304L135 306L126 316L124 331L109 387L95 429L84 454L72 463L50 463L36 453L26 430L17 384L13 344L13 290L17 252L27 203L29 166L39 138L51 120L66 105L66 96L90 82L118 74L184 65L191 49L199 42L236 31L259 27L279 26Z"/>
+<path class="l" d="M66 105Q120 82 191 78M532 105Q480 82 409 78M191 78L199 42M409 78L401 42"/>
+<rect class="l" x="239" y="78" width="125" height="22" rx="11"/>
+<circle class="d" cx="123" cy="191" r="60"/>
+<g data-btn="dpad" data-name="+"><path class="f" d="M108 142h30v34h34v30h-34v34h-30v-34h-34v-30h34z"/><circle class="l" cx="123" cy="191" r="6"/></g>
+<g data-btn="start" data-name="Start"><circle class="f" cx="299" cy="209" r="18"/></g>
+<g transform="rotate(44 431 227)"><rect class="l" x="393" y="204" width="76" height="46" rx="23"/></g>
+<g data-btn="B" data-name="B"><circle class="f" cx="411" cy="207" r="21"/><text x="411" y="207">B</text></g>
+<g data-btn="A" data-name="A"><circle class="f" cx="451" cy="246" r="21"/><text x="451" y="246">A</text></g>
+<circle class="d" cx="494" cy="175" r="48"/>
+<g data-btn="cu" data-name="C▲"><circle class="f" cx="499" cy="146" r="14"/><path class="l" d="M495 149l4-6 4 6z"/></g>
+<g data-btn="cl" data-name="C◀"><circle class="f" cx="460" cy="172" r="14"/><path class="l" d="M457 172l6-4v8z"/></g>
+<g data-btn="cr" data-name="C▶"><circle class="f" cx="529" cy="178" r="14"/><path class="l" d="M532 178l-6-4v8z"/></g>
+<g data-btn="cd" data-name="C▼"><circle class="f" cx="494" cy="205" r="14"/><path class="l" d="M490 202l4 6 4-6z"/></g>
+<g data-btn="stick" data-name="Stick"><circle class="d" cx="305" cy="316" r="52"/><path class="f" d="M305 284l23 9 9 23-9 23-23 9-23-9-9-23 9-23z"/><circle class="f" cx="305" cy="316" r="21"/><circle class="l" cx="305" cy="316" r="13"/><circle class="l" cx="305" cy="316" r="5"/></g>
+<g data-btn="Z" data-name="Z"><rect class="f" x="250" y="420" width="110" height="26" rx="8"/><text x="305" y="433">Z</text></g>
+</svg>

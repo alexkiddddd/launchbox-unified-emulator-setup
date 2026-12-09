@@ -1,0 +1,35 @@
+# Build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+.vscode/
+*.binlog
+
+# LaunchBox's own plugin API: comes from your LaunchBox install, never committed
+Unbroken.LaunchBox.Plugins.dll
+
+# Runtime files the plugin writes in its folder
+unified-emulator-setup*.log
+known-issues.json
+*.original
+*.tmp
+*.bak*
+
+# Never commit emulator system files or games
+*.bin
+*.rom
+*.iso
+*.rvz
+*.gcm
+*.wbfs
+*.chd
+*.zip
+*.7z
+*.nv
+*.keys
+*.nca
+*.nsp
+*.xci
+segaboot*

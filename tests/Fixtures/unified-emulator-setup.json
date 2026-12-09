@@ -1,0 +1,7 @@
+{
+  "Enabled": false,
+  "EmulatorId": "REPLACE_WITH_TEST_EMULATOR_ID",
+  "DeviceGuid": "03000000aabb0000ccdd000000000000",
+  "DeviceName": "Test Pad",
+  "JoypadIndex": 0
+}

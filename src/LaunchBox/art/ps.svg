@@ -1,0 +1,20 @@
+<svg viewBox="20 120 560 455">
+<g data-btn="L2" data-name="L2"><rect class="f" x="100" y="128" width="80" height="24" rx="8"/><text x="140" y="140">L2</text></g>
+<g data-btn="R2" data-name="R2"><rect class="f" x="420" y="128" width="80" height="24" rx="8"/><text x="460" y="140">R2</text></g>
+<g data-btn="L1" data-name="L1"><rect class="f" x="100" y="160" width="80" height="24" rx="8"/><text x="140" y="172">L1</text></g>
+<g data-btn="R1" data-name="R1"><rect class="f" x="420" y="160" width="80" height="24" rx="8"/><text x="460" y="172">R1</text></g>
+<path class="o" d="M129 196L158 196L173 200L176 209L183 212L188 219L191 239L194 246L283 246L287 249L310 249L316 246L404 246L407 241L411 219L416 212L423 209L423 203L427 199L441 196L469 196L482 199L485 202L485 208L489 210L496 219L501 249L508 253L523 268L534 287L540 307L570 487L569 520L552 550L544 558L529 565L503 565L492 560L483 553L474 539L471 527L419 438L408 447L393 454L362 455L354 453L338 444L328 433L320 418L279 418L268 436L258 446L247 452L236 455L206 454L195 449L180 437L122 536L118 547L106 560L91 567L68 567L50 558L38 542L36 531L30 518L29 488L59 304L65 286L74 270L98 247L102 222L105 214L109 210L113 209L113 202L116 199L128 197Z"/>
+<path class="l" d="M113 209H183M423 209H489M102 232Q145 222 190 232M498 232Q455 222 410 232"/>
+<circle class="l" cx="142" cy="319" r="66"/>
+<g data-btn="dpad" data-name="+"><rect class="d" x="126" y="273" width="32" height="34" rx="4"/><rect class="d" x="126" y="331" width="32" height="34" rx="4"/><rect class="d" x="96" y="303" width="34" height="32" rx="4"/><rect class="d" x="154" y="303" width="34" height="32" rx="4"/></g>
+<circle class="l" cx="457" cy="319" r="66"/>
+<g data-btn="tri" data-name="△"><circle class="d" cx="455" cy="281" r="21"/><text x="455" y="281">△</text></g>
+<g data-btn="sq" data-name="□"><circle class="d" cx="416" cy="319" r="21"/><text x="416" y="319">□</text></g>
+<g data-btn="cir" data-name="○"><circle class="d" cx="499" cy="319" r="21"/><text x="499" y="319">○</text></g>
+<g data-btn="cro" data-name="✕"><circle class="d" cx="458" cy="359" r="21"/><text x="458" y="359">✕</text></g>
+<g data-btn="select" data-name="Select"><rect class="d" x="239" y="314" width="26" height="14" rx="3"/></g>
+<g data-btn="start" data-name="Start"><path class="d" d="M334 313l28 8-28 8z"/></g>
+<rect class="d" x="288" y="362" width="22" height="12" rx="3"/><rect class="l" x="293" y="386" width="12" height="4"/>
+<g data-btn="l3" data-name="L3"><circle class="l" cx="222" cy="401" r="47"/><circle class="d" cx="222" cy="401" r="37"/><circle class="l" cx="222" cy="401" r="26"/></g>
+<g data-btn="r3" data-name="R3"><circle class="l" cx="378" cy="401" r="47"/><circle class="d" cx="378" cy="401" r="37"/><circle class="l" cx="378" cy="401" r="26"/></g>
+</svg>

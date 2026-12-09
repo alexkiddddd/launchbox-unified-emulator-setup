@@ -1,0 +1,982 @@
+﻿using System.Collections.ObjectModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using UnifiedEmulatorSetup.Core;
+using Unbroken.LaunchBox.Plugins;
+using Unbroken.LaunchBox.Plugins.Data;
+
+namespace UnifiedEmulatorSetup.LaunchBox;
+
+/// <summary>The Unified Emulator Setup settings window opened from LaunchBox's Tools menu.</summary>
+internal sealed class SettingsWindow : Window
+{
+    private readonly string directory;
+    private readonly Texts t;
+    private readonly PluginSettings settings;
+    private readonly Dictionary<string, CheckBox> switches = [];
+    private readonly ObservableCollection<SpeedRow> speeds = [];
+    private readonly ObservableCollection<ControlRow> controlRows = [];
+    private Dictionary<string, Dictionary<string, string>>? gameControls;
+    private Dictionary<string, string>? keyboardKeys;
+    private readonly TextBox defaultSpeed = new() { Width = 90, Margin = new Thickness(8, 0, 0, 0) };
+    private readonly TextBlock probeResult = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 0) };
+
+    internal SettingsWindow(string directory)
+    {
+        this.directory = directory;
+        t = Texts.ForPluginDirectory(directory);
+        OldPluginNames.Migrate(directory);
+        settings = PluginSettings.Load(directory);
+        Title = t["Title"];
+        Width = 1000;
+        Height = 640;
+        WindowStartupLocation = WindowStartupLocation.CenterScreen;
+
+        var tabs = new TabControl { Margin = new Thickness(10) };
+        tabs.Items.Add(new TabItem { Header = t["TabFeatures"], Content = Scroll(BuildSwitches(PluginSettings.Switches)) });
+        tabs.Items.Add(new TabItem { Header = t["TabEmulators"], Content = BuildEmulators() });
+        tabs.Items.Add(new TabItem { Header = t["TabButtons"], Content = BuildButtons() });
+        tabs.Items.Add(new TabItem { Header = t["TabKeyboard"], Content = BuildKeyboard() });
+        tabs.Items.Add(new TabItem { Header = t["TabSpeeds"], Content = BuildSpeeds() });
+        tabs.Items.Add(new TabItem { Header = t["TabStatus"], Content = Scroll(BuildStatus()) });
+
+        var save = new Button { Content = t["Save"], Width = 100, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        save.Click += (_, _) => Save();
+        var close = new Button { Content = t["Close"], Width = 100, IsCancel = true };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(10, 0, 10, 10)
+        };
+        buttons.Children.Add(save);
+        buttons.Children.Add(close);
+
+        var layout = new DockPanel();
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        layout.Children.Add(buttons);
+        layout.Children.Add(tabs);
+        Content = layout;
+        // The theme styles the tabs but not the window itself, which otherwise stays white around them. Notes take a
+        // softer shade of the text colour that reads on that background: light on a dark theme, dark on a light one.
+        Resources[NoteBrushKey] = Brushes.DimGray;
+        Loaded += (_, _) =>
+        {
+            if (tabs.Background is SolidColorBrush { Color.A: > 0 } themed)
+                Background = themed;
+            var dark = (tabs.Background ?? Background) is SolidColorBrush { Color: var c }
+                && 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B < 128;
+            Resources[NoteBrushKey] = new SolidColorBrush(dark ? Color.FromRgb(0xCC, 0xCC, 0xCC) : Color.FromRgb(0x50, 0x50, 0x50));
+        };
+    }
+
+    private const string NoteBrushKey = "UnifiedEmulatorSetup.NoteBrush";
+
+    private StackPanel BuildSwitches(IReadOnlyList<(string Key, bool Default)> list)
+    {
+        var panel = new StackPanel { Margin = new Thickness(12) };
+        foreach (var (key, _) in list)
+        {
+            var box = new CheckBox { Content = t[key], IsChecked = settings.Get(key), FontWeight = FontWeights.SemiBold };
+            switches[key] = box;
+            panel.Children.Add(box);
+            panel.Children.Add(Note(t[key + ".Detail"], new Thickness(22, 2, 0, 12)));
+        }
+        panel.Children.Add(Note(t["AppliesNextGame"], new Thickness(0, 4, 0, 0)));
+        return panel;
+    }
+
+    /// <summary>Shows which console button each button on the player's pad drives, with both controllers drawn.</summary>
+    private DockPanel BuildButtons()
+    {
+        var root = new DockPanel { Margin = new Thickness(12) };
+        // Built on first show so the drawings pick up the theme's text colour.
+        root.Loaded += (_, _) =>
+        {
+            if (root.Tag is not null)
+                return;
+            root.Tag = true;
+            try
+            {
+                FillButtons(root);
+            }
+            catch (Exception ex) when (ex is IOException or System.Xml.XmlException or FormatException or InvalidOperationException)
+            {
+                root.Children.Add(new TextBlock { Text = t.Format("Failed", ex.Message), TextWrapping = TextWrapping.Wrap });
+            }
+        };
+        return root;
+    }
+
+    private void FillButtons(DockPanel root)
+    {
+        var foreground = (Brush)root.GetValue(System.Windows.Documents.TextElement.ForegroundProperty);
+        var art = Path.Combine(directory, "art");
+
+        var consoles = new ComboBox { MinWidth = 170, Margin = new Thickness(6, 0, 16, 0) };
+        foreach (var console in ButtonLayouts.Consoles)
+            consoles.Items.Add(console.Name);
+        consoles.Items.Add("Arcade");
+        var panels = new ComboBox { MinWidth = 220, Margin = new Thickness(6, 0, 0, 0) };
+        foreach (var panel in ButtonLayouts.Arcade)
+            panels.Items.Add(t[panel.Name]);
+        var panelLabel = new TextBlock { Text = t["ButtonsPanel"], VerticalAlignment = VerticalAlignment.Center };
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        bar.Children.Add(new TextBlock { Text = t["ButtonsConsole"], VerticalAlignment = VerticalAlignment.Center });
+        bar.Children.Add(consoles);
+        bar.Children.Add(panelLabel);
+        bar.Children.Add(panels);
+        DockPanel.SetDock(bar, Dock.Top);
+        root.Children.Add(bar);
+
+        var info = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 10, 0, 4), TextWrapping = TextWrapping.Wrap };
+        var note = Note("", new Thickness(0, 0, 0, 0));
+        var bottom = new StackPanel();
+        bottom.Children.Add(info);
+        bottom.Children.Add(note);
+        DockPanel.SetDock(bottom, Dock.Bottom);
+        root.Children.Add(bottom);
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition());
+        var leftTitle = new TextBlock { Text = t["ButtonsYours"], Margin = new Thickness(0, 0, 0, 6), Opacity = 0.8 };
+        var rightTitle = new TextBlock { Margin = new Thickness(0, 0, 0, 6), Opacity = 0.8 };
+        var source = new ControllerArt(Path.Combine(art, ButtonLayouts.SourceArt + ".svg"), foreground, t);
+        var right = new ContentControl();
+        Grid.SetColumn(rightTitle, 2);
+        Grid.SetRow(source.View, 1);
+        Grid.SetRow(right, 1);
+        Grid.SetColumn(right, 2);
+        grid.Children.Add(leftTitle);
+        grid.Children.Add(rightTitle);
+        grid.Children.Add(source.View);
+        grid.Children.Add(right);
+        root.Children.Add(grid);
+
+        ButtonLayout layout = ButtonLayouts.Consoles[0];
+        ControllerArt? target = null;
+        string? selected = null;
+        source.ButtonClicked += id => { selected = id; Refresh(); };
+        consoles.SelectionChanged += (_, _) => Load();
+        panels.SelectionChanged += (_, _) => Load();
+        panels.SelectedIndex = 0;
+        consoles.SelectedIndex = 2; // SNES: the most familiar layout to start from.
+
+        void Load()
+        {
+            var arcade = consoles.SelectedIndex >= ButtonLayouts.Consoles.Count;
+            panelLabel.Visibility = panels.Visibility = arcade ? Visibility.Visible : Visibility.Collapsed;
+            if (consoles.SelectedIndex < 0 || panels.SelectedIndex < 0)
+                return;
+            layout = arcade ? ButtonLayouts.Arcade[panels.SelectedIndex] : ButtonLayouts.Consoles[consoles.SelectedIndex];
+            target = new ControllerArt(Path.Combine(art, layout.Art + ".svg"), foreground, t);
+            target.ButtonClicked += id => { selected = ButtonLayouts.SourceFor(layout, id); Refresh(); };
+            right.Content = target.View;
+            rightTitle.Text = arcade ? "Arcade · " + t[layout.Name] : layout.Name;
+            selected = null;
+            Refresh();
+        }
+
+        void Refresh()
+        {
+            if (target is null)
+                return;
+            var targets = selected is not null && layout.Map.TryGetValue(selected, out var found) ? found : [];
+            source.Show(selected is null ? [] : [selected], ButtonLayouts.Sources.Where(layout.Map.ContainsKey).ToHashSet());
+            target.Show(targets, layout.Map.Values.SelectMany(ids => ids).ToHashSet());
+            info.Text = selected is null ? t["ButtonsHint"]
+                : targets.Length == 0 ? t.Format("ButtonsUnused", source.NameOf(selected))
+                : $"{source.NameOf(selected)}   →   {string.Join(" · ", targets.Select(target.NameOf).Distinct())}";
+            note.Text = t[layout.NoteKey];
+        }
+    }
+
+    private DockPanel BuildSpeeds()
+    {
+        var stored = GyroSpeeds.ReadAll(SpeedsPath);
+        defaultSpeed.Text = GyroAim.ToPercent(stored.TryGetValue(GyroSpeeds.DefaultKey, out var fallback)
+            ? fallback : GyroAim.DefaultSpeed).ToString(CultureInfo.CurrentCulture);
+        foreach (var (game, speed) in stored.Where(entry => entry.Key != GyroSpeeds.DefaultKey).OrderBy(entry => entry.Key))
+            speeds.Add(new SpeedRow { Game = game, Speed = speed, Percent = GyroAim.ToPercent(speed) });
+
+        var top = new StackPanel { Margin = new Thickness(12, 12, 12, 6) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal };
+        row.Children.Add(new TextBlock { Text = t["DefaultSpeed"], VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(defaultSpeed);
+        row.Children.Add(new TextBlock { Text = " %", VerticalAlignment = VerticalAlignment.Center });
+        top.Children.Add(row);
+        top.Children.Add(Note(t.Format("SpeedRange", MinPercent, MaxPercent),
+            new Thickness(0, 4, 0, 8)));
+        top.Children.Add(Note(t["SpeedHelp"], new Thickness(0, 0, 0, 0)));
+
+        var grid = new DataGrid
+        {
+            ItemsSource = speeds,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            Margin = new Thickness(12, 0, 12, 6)
+        };
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = t["ColumnGame"],
+            Binding = new System.Windows.Data.Binding(nameof(SpeedRow.Game)),
+            IsReadOnly = true,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+        });
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = t["ColumnSpeed"],
+            Binding = new System.Windows.Data.Binding(nameof(SpeedRow.Percent)),
+            Width = 110
+        });
+
+        var remove = new Button { Content = t["Remove"], Margin = new Thickness(12, 0, 12, 12), HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2) };
+        remove.Click += (_, _) =>
+        {
+            if (grid.SelectedItem is SpeedRow selected)
+                speeds.Remove(selected);
+        };
+
+        var panel = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(remove, Dock.Bottom);
+        panel.Children.Add(top);
+        panel.Children.Add(remove);
+        panel.Children.Add(grid);
+        return panel;
+    }
+
+    private static readonly (string Name, string File, string[] Executables)[] EmulatorConfigs =
+    [
+        ("RetroArch", "unified-emulator-setup.json", ["retroarch.exe"]),
+        ("PCSX2", "unified-emulator-setup.pcsx2.json", ["pcsx2-qt.exe"]),
+        ("Dolphin (GameCube)", "unified-emulator-setup.dolphin.json", ["dolphin.exe"]),
+        ("Dolphin (Wii)", "unified-emulator-setup.dolphin-wii.json", ["dolphin.exe"]),
+        ("Model 2", "unified-emulator-setup.model2.json", ["emulator.exe", "emulator_multicpu.exe"]),
+        ("Supermodel", "unified-emulator-setup.supermodel.json", ["supermodel.exe"]),
+    ];
+
+    private StackPanel BuildStatus()
+    {
+        var panel = new StackPanel { Margin = new Thickness(12) };
+        panel.Children.Add(new TextBlock { Text = t["Emulator"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        foreach (var (name, file, executables) in EmulatorConfigs)
+            AddLine("   " + name, DescribeEmulator(file, executables));
+
+        var missing = new[] { PadHelper.FileName, "SDL3.dll" }.Where(file => !File.Exists(Path.Combine(directory, file))).ToList();
+        AddLine(t["Helper"], missing.Count == 0 ? t["Sdl3"] : $"{t["Missing"]}: {string.Join(", ", missing)}");
+
+        var notices = KnownIssues.Recent(directory);
+        panel.Children.Add(new TextBlock { Text = t["KnownIssues"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        if (notices.Count == 0)
+            panel.Children.Add(new TextBlock { Text = "   " + t["KnownIssuesNone"], Margin = new Thickness(0, 0, 0, 6) });
+        foreach (var notice in notices)
+            AddLine($"   {notice.When:dd/MM HH:mm} · {notice.Game}", notice.Text);
+
+        panel.Children.Add(new TextBlock { Text = t["KnownLimits"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        foreach (var limit in KnownIssues.Limits)
+            panel.Children.Add(new TextBlock { Text = "   " + t[limit], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+
+        var probe = new Button { Content = t["Detect"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
+        async void RunProbe()
+        {
+            probe.IsEnabled = false;
+            probeResult.Text = t["Searching"];
+            probeResult.Text = await Task.Run(Probe);
+            probe.IsEnabled = true;
+        }
+        probe.Click += (_, _) => RunProbe();
+        panel.Loaded += (_, _) => { if (probe.IsEnabled && probeResult.Text.Length == 0) RunProbe(); };
+        panel.Children.Add(probe);
+        panel.Children.Add(probeResult);
+
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
+        var log = new Button { Content = t["OpenLog"], Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
+        log.Click += (_, _) => Open(Path.Combine(directory, "unified-emulator-setup.log"));
+        var folder = new Button { Content = t["OpenFolder"], Padding = new Thickness(8, 2, 8, 2) };
+        folder.Click += (_, _) => Open(directory);
+        tools.Children.Add(log);
+        tools.Children.Add(folder);
+        panel.Children.Add(tools);
+        return panel;
+
+        void AddLine(string label, string value)
+        {
+            var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+            line.Inlines.Add(new System.Windows.Documents.Run(label + ": ") { FontWeight = FontWeights.SemiBold });
+            line.Inlines.Add(new System.Windows.Documents.Run(value));
+            panel.Children.Add(line);
+        }
+    }
+
+    /// <summary>Says whether the plugin is set up for one emulator config and which LaunchBox emulator that is.</summary>
+    private string DescribeEmulator(string file, string[] executables)
+    {
+        try
+        {
+            var path = Path.Combine(directory, file);
+            // Model 2 and Supermodel need no settings file: the plugin knows them by EMULATOR.INI or Config\Supermodel.ini.
+            if (file is "unified-emulator-setup.model2.json" or "unified-emulator-setup.supermodel.json" && !File.Exists(path))
+                return AutoInLaunchBox() is { } title ? t.Format("EmulatorAuto", title) : t["EmulatorAbsent"];
+            if (!File.Exists(path))
+                return InLaunchBox() ? t["NoEmulator"] : t["EmulatorAbsent"];
+            using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            var root = document.RootElement;
+            if (!root.TryGetProperty("Enabled", out var enabled) || enabled.ValueKind != System.Text.Json.JsonValueKind.True
+                || !root.TryGetProperty("EmulatorId", out var id) || id.GetString() is not { Length: > 0 } emulatorId)
+                return InLaunchBox() ? t["NoEmulator"] : t["EmulatorAbsent"];
+            var emulator = PluginHelper.DataManager?.GetEmulatorById(emulatorId);
+            return t.Format("EmulatorOn", emulator?.Title ?? emulatorId);
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            return t.Format("Failed", ex.Message);
+        }
+
+        // Whether LaunchBox has an emulator with one of these executables (it could then be set up for the plugin).
+        bool InLaunchBox() => PluginHelper.DataManager?.GetAllEmulators()?.Any(emulator =>
+            executables.Contains(Path.GetFileName(emulator.ApplicationPath ?? ""), StringComparer.OrdinalIgnoreCase)) == true;
+
+        // The title of a LaunchBox emulator the plugin recognises by itself (LaunchBox keeps paths relative to its folder).
+        string? AutoInLaunchBox() => PluginHelper.DataManager?.GetAllEmulators()?.FirstOrDefault(emulator =>
+        {
+            var application = emulator.ApplicationPath ?? "";
+            if (!executables.Contains(Path.GetFileName(application), StringComparer.OrdinalIgnoreCase))
+                return false;
+            var full = Path.IsPathRooted(application) ? application : Path.GetFullPath(Path.Combine(directory, "..", "..", application));
+            return Path.GetDirectoryName(full) is { } folder && (Model2Input.IsEmulatorFolder(folder)
+                || File.Exists(Path.Combine(folder, "Config", "Supermodel.ini")) || File.Exists(Path.Combine(folder, "Config", "Supermodel.base.ini")));
+        })?.Title;
+    }
+
+    /// <summary>Asks the pad helper which pads SDL3 sees; SDL never loads into the frontend itself.</summary>
+    private string Probe()
+    {
+        var path = Path.Combine(directory, PadHelper.FileName);
+        if (!File.Exists(path))
+            return t.Format("HelperMissing", PadHelper.FileName);
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(path, "--probe")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                WorkingDirectory = directory
+            })!;
+            var output = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(10000))
+            {
+                process.Kill();
+                return t["HelperTimeout"];
+            }
+            var pads = output.Result.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(line => line.Split('\t'))
+                .ToList();
+            if (pads.Count == 1 && pads[0][0] == "error")
+                return t.Format("SdlFailed", pads[0].ElementAtOrDefault(1) ?? "");
+            if (pads.Count == 0)
+                return t["NoPads"];
+
+            // The plugin prefers an XInput pad and otherwise takes the first other pad SDL knows as a gamepad.
+            var described = pads.Select(pad => (Name: pad[0], XInput: pad.ElementAtOrDefault(1) == "xinput",
+                Gamepad: pad.ElementAtOrDefault(2) == "gamepad", Gyro: pad.ElementAtOrDefault(3) == "gyro")).ToList();
+            var used = WindowsXInput.ReadSlots() is { Count: > 0 }
+                ? described.FindIndex(pad => pad.XInput)
+                : described.FindIndex(pad => !pad.XInput && pad.Gamepad);
+            return string.Join(Environment.NewLine, described.Select((pad, index) =>
+            {
+                var parts = new List<string> { pad.XInput ? t["KindXInput"] : t["KindOther"] };
+                if (!pad.Gamepad)
+                    parts.Add(t["NotGamepad"]);
+                else if (!pad.XInput)
+                    parts.Add(pad.Gyro ? t["WithGyro"] : t["WithoutGyro"]);
+                if (index == used)
+                    parts.Add(t["InUse"]);
+                return $"• {pad.Name}: {string.Join(", ", parts)}";
+            }));
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        {
+            return t.Format("Failed", ex.Message);
+        }
+    }
+
+    private void Save()
+    {
+        if (!int.TryParse(defaultSpeed.Text.Trim().TrimEnd('%'), NumberStyles.Integer, CultureInfo.CurrentCulture, out var fallback)
+            || fallback is < MinPercent or > MaxPercent)
+        {
+            MessageBox.Show(this, t.Format("InvalidDefault", MinPercent, MaxPercent),
+                Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (speeds.FirstOrDefault(row => row.Percent is < MinPercent or > MaxPercent) is { } bad)
+        {
+            MessageBox.Show(this, t.Format("InvalidGame", bad.Game, MinPercent, MaxPercent),
+                Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+
+        try
+        {
+            foreach (var (key, box) in switches)
+                settings.Set(key, box.IsChecked == true);
+            settings.Save(directory);
+            var entries = speeds.ToDictionary(row => row.Game, row => row.Value);
+            var stored = GyroSpeeds.ReadAll(SpeedsPath);
+            entries[GyroSpeeds.DefaultKey] = stored.TryGetValue(GyroSpeeds.DefaultKey, out var previous)
+                && GyroAim.ToPercent(previous) == fallback ? previous : GyroAim.FromPercent(fallback);
+            GyroSpeeds.WriteAll(SpeedsPath, entries);
+            if (gameControls is not null)
+                GameControls.WriteAll(Path.Combine(directory, GameControls.FileName), gameControls);
+            // Games no longer in LaunchBox keep their choices; the others take the table's.
+            var options = gameOptions.Where(entry => gameRows.All(row => row.Game.Key != entry.Key))
+                .ToDictionary(entry => entry.Key, entry => entry.Value);
+            foreach (var row in gameRows)
+                if (row.Values.Where(pair => pair.Value is "1" or "0").ToDictionary(pair => pair.Key, pair => pair.Value == "1") is { Count: > 0 } own)
+                    options[row.Game.Key] = own;
+            GameOptions.WriteAll(Path.Combine(directory, GameOptions.FileName), options);
+            if (keyboardKeys is not null)
+                KeyboardKeys.Write(Path.Combine(directory, KeyboardKeys.FileName), keyboardKeys);
+            DiagnosticLog.Write("Settings saved from the settings window.");
+            MessageBox.Show(this, t["Saved"], Title,
+                MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, t.Format("SaveFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    // GyroAim.MinSpeed and MaxSpeed as percentages (a test checks they match).
+    private const int MinPercent = 15, MaxPercent = 600;
+
+    private string SpeedsPath => Path.Combine(directory, GyroSpeeds.FileName);
+
+    private static void Open(string path)
+    {
+        if (File.Exists(path) || Directory.Exists(path))
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+    }
+
+    private static TextBlock Note(string text, Thickness margin)
+    {
+        var note = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = margin };
+        note.SetResourceReference(TextBlock.ForegroundProperty, NoteBrushKey);
+        return note;
+    }
+
+    private static ScrollViewer Scroll(UIElement content) =>
+        new() { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+
+    /// <summary>A LaunchBox game that runs on an emulator the plugin sets up, with the controls it has.</summary>
+    private sealed record EmulatorGame(string Key, string Kind, string Rom, string Label, IReadOnlyList<(string Id, string[] Names)> Controls);
+
+    /// <summary>A row of an emulator's game table: the game's own choice for each option ("" default, "1" yes, "0" no).</summary>
+    private sealed class GameRow
+    {
+        public EmulatorGame Game { get; init; } = null!;
+        public string Label => Game.Label;
+        public bool HasControls => Game.Controls.Count > 0;
+        public Dictionary<string, string> Values { get; } = [];
+        /// <summary>Per option: false when the game cannot change it (see <see cref="EmulatorOptions.Fixed"/>).</summary>
+        public Dictionary<string, bool> Editable { get; } = [];
+        /// <summary>Per option: why the game cannot change it, shown as the cell's tooltip.</summary>
+        public Dictionary<string, string?> Why { get; } = [];
+    }
+
+    private Dictionary<string, Dictionary<string, bool>> gameOptions = [];
+    private readonly List<GameRow> gameRows = [];
+
+    /// <summary>
+    /// The Emulators tab: the emulators on the left; on the right the chosen one's defaults and a table of its games,
+    /// where each game can keep the default or say yes or no to an option, and open its own controls.
+    /// </summary>
+    private Grid BuildEmulators()
+    {
+        gameOptions = GameOptions.ReadAll(Path.Combine(directory, GameOptions.FileName));
+        gameControls = GameControls.ReadAll(Path.Combine(directory, GameControls.FileName));
+        foreach (var game in FindEmulatorGames())
+        {
+            var row = new GameRow { Game = game };
+            foreach (var option in EmulatorOptions.For(game.Kind)?.Options.Where(option => option.PerGame) ?? [])
+                row.Values[option.Key] = "";
+            foreach (var (key, value) in gameOptions.GetValueOrDefault(game.Key) ?? [])
+                row.Values[key] = value ? "1" : "0";
+            foreach (var key in row.Values.Keys.ToList())
+            {
+                var reason = EmulatorOptions.Fixed(game.Kind, game.Rom, key);
+                row.Editable[key] = reason is null;
+                row.Why[key] = reason is null ? null : t[reason];
+                if (reason is not null)
+                    row.Values[key] = FixedValue;
+            }
+            gameRows.Add(row);
+        }
+
+        var grid = new Grid { Margin = new Thickness(12) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        // ListBoxItems: the theme gives plain items its own template, which shows the record's ToString.
+        var list = new ListBox();
+        list.Items.Add(new ListBoxItem { Content = t["EmulatorsGeneral"], Tag = "", Padding = new Thickness(6, 4, 6, 4) });
+        foreach (var emulator in EmulatorOptions.Emulators)
+            list.Items.Add(new ListBoxItem { Content = emulator.Name, Tag = emulator.Kind, Padding = new Thickness(6, 4, 6, 4) });
+        var page = new ContentControl();
+        Grid.SetColumn(page, 2);
+        grid.Children.Add(list);
+        grid.Children.Add(page);
+        list.SelectionChanged += (_, _) => Show();
+        list.SelectedIndex = 0;
+        return grid;
+
+        void Show()
+        {
+            if (list.SelectedItem is ListBoxItem { Tag: string kind })
+                page.Content = EmulatorPage(kind, Show);
+        }
+    }
+
+    private CheckBox OptionBox(string key, string text)
+    {
+        if (!switches.TryGetValue(key, out var box))
+            switches[key] = box = new CheckBox { Content = t[text], IsChecked = settings.Get(key), FontWeight = FontWeights.SemiBold };
+        if (box.Parent is Panel parent)
+            parent.Children.Remove(box);
+        return box;
+    }
+
+    private UIElement EmulatorPage(string kind, Action refresh)
+    {
+        var top = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        var options = kind.Length == 0 ? EmulatorOptions.General : EmulatorOptions.For(kind)!.Options;
+        foreach (var option in options)
+        {
+            var box = OptionBox(option.Key, option.Text);
+            top.Children.Add(box);
+            top.Children.Add(Note(t[option.Text + ".Detail"], new Thickness(22, 2, 0, 10)));
+        }
+        if (kind == GameControls.Model2)
+            top.Children.Add(Note(t["Model2SdlDigital"], new Thickness(0, 0, 0, 10)));
+        if (kind == GameControls.Supermodel)
+            top.Children.Add(Note(t["SupermodelSdlDigital"], new Thickness(0, 0, 0, 10)));
+        top.Children.Add(Note(t["AppliesNextGame"], new Thickness(0, 0, 0, 10)));
+        if (kind.Length == 0)
+            return Scroll(top);
+
+        var perGame = options.Where(option => option.PerGame).ToList();
+        // The default's label follows the box above.
+        foreach (var option in perGame)
+        {
+            var box = switches[option.Key];
+            box.Checked -= Refresh;
+            box.Unchecked -= Refresh;
+            box.Checked += Refresh;
+            box.Unchecked += Refresh;
+        }
+        var head = new StackPanel();
+        head.Children.Add(Note(t["EmulatorPerGameHelp"], new Thickness(0, 0, 0, 6)));
+        var search = new TextBox { Margin = new Thickness(0, 0, 0, 6), MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        var searchBar = new StackPanel { Orientation = Orientation.Horizontal };
+        searchBar.Children.Add(new TextBlock { Text = t["Search"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 6) });
+        searchBar.Children.Add(search);
+        head.Children.Add(searchBar);
+
+        var rows = new ObservableCollection<GameRow>(gameRows.Where(row => row.Game.Kind == kind));
+        var table = new DataGrid
+        {
+            ItemsSource = rows,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column
+        };
+        table.Columns.Add(new DataGridTextColumn
+        {
+            Header = t["ColumnGame"], Binding = new System.Windows.Data.Binding(nameof(GameRow.Label)), IsReadOnly = true,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 240
+        });
+        foreach (var option in perGame)
+        {
+            var choices = new List<ComboItem>
+            {
+                new("", t.Format("OptionDefault", switches[option.Key].IsChecked == true ? t[option.On] : t[option.Off])),
+                new("1", t[option.On]), new("0", t[option.Off]),
+                // Shown only by games that cannot change the option; never offered in the list.
+                new(FixedValue, t["Model2GunFourThree.Short"], Hidden: true)
+            };
+            var itemStyle = new Style(typeof(ComboBoxItem));
+            var hidden = new DataTrigger { Binding = new System.Windows.Data.Binding(nameof(ComboItem.Hidden)), Value = true };
+            hidden.Setters.Add(new Setter(VisibilityProperty, Visibility.Collapsed));
+            itemStyle.Triggers.Add(hidden);
+            var combo = new FrameworkElementFactory(typeof(ComboBox));
+            combo.SetValue(ItemsControl.ItemsSourceProperty, choices);
+            combo.SetValue(ItemsControl.DisplayMemberPathProperty, nameof(ComboItem.Label));
+            combo.SetValue(ItemsControl.ItemContainerStyleProperty, itemStyle);
+            combo.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding($"Editable[{option.Key}]") { FallbackValue = true });
+            combo.SetBinding(ToolTipProperty, new System.Windows.Data.Binding($"Why[{option.Key}]"));
+            combo.SetValue(ToolTipService.ShowOnDisabledProperty, true);
+            combo.SetValue(System.Windows.Controls.Primitives.Selector.SelectedValuePathProperty, nameof(ComboItem.Value));
+            combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedValueProperty,
+                new System.Windows.Data.Binding($"Values[{option.Key}]")
+                {
+                    Mode = System.Windows.Data.BindingMode.TwoWay,
+                    UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged,
+                    TargetNullValue = "",
+                    FallbackValue = ""
+                });
+            table.Columns.Add(new DataGridTemplateColumn
+            {
+                Header = t[option.Text + ".Column"], CellTemplate = new DataTemplate { VisualTree = combo }, Width = 130
+            });
+        }
+        var button = new FrameworkElementFactory(typeof(Button));
+        button.SetValue(ContentControl.ContentProperty, t["ControlsButton"]);
+        button.SetBinding(IsEnabledProperty, new System.Windows.Data.Binding(nameof(GameRow.HasControls)));
+        button.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((sender, _) =>
+        {
+            if (sender is FrameworkElement { DataContext: GameRow row })
+                EditControls(row.Game);
+        }));
+        table.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = t["ColumnControls"], CellTemplate = new DataTemplate { VisualTree = button }, Width = 110
+        });
+
+        var view = System.Windows.Data.CollectionViewSource.GetDefaultView(rows);
+        search.TextChanged += (_, _) => view.Filter = search.Text.Trim() is { Length: > 0 } text
+            ? entry => ((GameRow)entry).Label.Contains(text, StringComparison.CurrentCultureIgnoreCase) : null;
+
+        var panel = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+        DockPanel.SetDock(head, Dock.Top);
+        panel.Children.Add(head);
+        if (rows.Count == 0)
+        {
+            var empty = Note(t["EmulatorNoGames"], new Thickness(0, 4, 0, 0));
+            DockPanel.SetDock(empty, Dock.Top);
+            panel.Children.Add(empty);
+        }
+        panel.Children.Add(table);
+        var tabs = new TabControl();
+        tabs.Items.Add(new TabItem { Header = t["EmulatorDefaults"], Content = Scroll(top) });
+        tabs.Items.Add(new TabItem { Header = t["EmulatorPerGame"], Content = panel });
+        return tabs;
+
+        void Refresh(object sender, RoutedEventArgs e) => refresh();
+    }
+
+    /// <summary>LaunchBox's games on the emulators the plugin sets up, with the controls each game has.</summary>
+    private List<EmulatorGame> FindEmulatorGames()
+    {
+        var root = Path.GetFullPath(Path.Combine(directory, "..", ".."));
+        var emulators = PluginHelper.DataManager?.GetAllEmulators() ?? [];
+        string Full(string path) => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path));
+        // The emulator each platform uses by default, for games that name none.
+        var defaults = new Dictionary<string, IEmulator>(StringComparer.OrdinalIgnoreCase);
+        foreach (var emulator in emulators)
+            foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
+                if (platform.IsDefault && platform.Platform is { } name && !defaults.ContainsKey(name))
+                    defaults[name] = emulator;
+
+        var games = new List<EmulatorGame>();
+        var seen = new HashSet<string>();
+        var gamesXml = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var game in (PluginHelper.DataManager?.GetAllGames() ?? []).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var emulator = (string.IsNullOrEmpty(game.EmulatorId) ? null : PluginHelper.DataManager?.GetEmulatorById(game.EmulatorId))
+                ?? (game.Platform is { } platform ? defaults.GetValueOrDefault(platform) : null);
+            if (emulator?.ApplicationPath is not { Length: > 0 } application || GameControls.EmulatorFor(application) is not { } kind
+                || Path.GetFileNameWithoutExtension(game.ApplicationPath) is not { Length: > 0 } rom
+                || !seen.Add(GameControls.Key(kind, rom)))
+                continue;
+            IReadOnlyList<(string Id, string[] Names)> controls;
+            if (kind == GameControls.Model2)
+                controls = Model2Input.Controls(rom);
+            else if (kind == GameControls.Pcsx2)
+                controls = Pcsx2Input.Controls();
+            else if (kind == GameControls.Ryujinx)
+                controls = RyujinxInput.Controls();
+            else if (kind == GameControls.Dolphin)
+                controls = DolphinInput.Controls(game.Platform?.Contains("Wii", StringComparison.OrdinalIgnoreCase) == true);
+            else
+            {
+                var folder = Path.GetDirectoryName(Full(application))!;
+                if (!gamesXml.TryGetValue(folder, out var xml))
+                    gamesXml[folder] = xml = ReadText(Path.Combine(folder, "Config", "Games.xml"));
+                controls = xml is null ? [] : SupermodelProfile.Controls(xml, rom);
+            }
+            games.Add(new EmulatorGame(GameControls.Key(kind, rom), kind, rom, $"{game.Title}  ({game.Platform})", controls));
+        }
+        return games;
+    }
+
+    /// <summary>
+    /// A game's controls, like RetroArch's game remaps: each control the game has, on the RetroPad input RetroArch's
+    /// layout gives it, can be moved to another input. The pad button and the keyboard key follow.
+    /// </summary>
+    private void EditControls(EmulatorGame game)
+    {
+        var keyboard = keyboardKeys ?? RetroPad.DefaultKeyboard;
+        var rows = new ObservableCollection<ControlRow>();
+        var top = new StackPanel { Margin = new Thickness(12, 12, 12, 8) };
+        top.Children.Add(new TextBlock { Text = game.Label, FontSize = 15, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 6) });
+        top.Children.Add(Note(t["GameControlsHelp"], new Thickness(0, 0, 0, 8)));
+        var reset = new Button { Content = t["GameControlsReset"], Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left };
+        top.Children.Add(reset);
+        var grid = new DataGrid
+        {
+            ItemsSource = rows,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            CanUserSortColumns = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            Margin = new Thickness(12, 0, 12, 6)
+        };
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = t["ColumnControl"], Binding = new System.Windows.Data.Binding(nameof(ControlRow.Control)), IsReadOnly = true,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+        });
+        grid.Columns.Add(Choice(t["ColumnPressWith"], nameof(ControlRow.Options), nameof(ControlRow.Input), 260));
+        var close = new Button { Content = t["Close"], Width = 100, IsCancel = true, IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(12, 0, 12, 12) };
+        var panel = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(close, Dock.Bottom);
+        panel.Children.Add(top);
+        panel.Children.Add(close);
+        panel.Children.Add(grid);
+        var dialog = new Window
+        {
+            Title = Title, Owner = this, Width = 640, Height = 560, Content = panel, Background = Background,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner
+        };
+        dialog.Resources[NoteBrushKey] = Resources[NoteBrushKey];
+        reset.Click += (_, _) =>
+        {
+            gameControls!.Remove(game.Key);
+            Fill();
+        };
+        Fill();
+        dialog.ShowDialog();
+
+        void Fill()
+        {
+            rows.Clear();
+            var map = gameControls!.GetValueOrDefault(game.Key) ?? [];
+            foreach (var (id, names) in game.Controls)
+            {
+                var options = (RetroPad.IsAxis(id) ? RetroPad.Axes : RetroPad.Buttons.Concat(RetroPad.StickDirections))
+                    .Select(option => new ComboItem(option, PadLabel(option, keyboard))).ToList();
+                var row = new ControlRow
+                {
+                    Id = id,
+                    Control = PadLabel(id, null) + (names.Length > 0 ? "  —  " + string.Join(", ", names) : ""),
+                    Options = options,
+                    Changed = value =>
+                    {
+                        var changes = gameControls!.TryGetValue(game.Key, out var existing) ? existing : gameControls[game.Key] = [];
+                        if (value == id)
+                            changes.Remove(id);
+                        else
+                            changes[id] = value;
+                    }
+                };
+                row.Load(map.GetValueOrDefault(id) ?? id);
+                rows.Add(row);
+            }
+        }
+    }
+
+    /// <summary>
+    /// The keyboard for the emulators that copy RetroArch's controls (Model 2, Supermodel): one key per pad button,
+    /// RetroArch's default keys unless changed here. A game's control changes move the key with the button.
+    /// </summary>
+    private DockPanel BuildKeyboard()
+    {
+        keyboardKeys = KeyboardKeys.Read(Path.Combine(directory, KeyboardKeys.FileName));
+        var rows = new ObservableCollection<ControlRow>();
+        var options = new[] { new ComboItem("", t["KeyNone"]) }
+            .Concat(RetroPad.KeyNames.Select(key => new ComboItem(key, RetroPad.KeyLabel(key)))).ToList();
+
+        var top = new StackPanel { Margin = new Thickness(12, 12, 12, 8) };
+        top.Children.Add(Note(t["KeyboardHelp"], new Thickness(0, 0, 0, 8)));
+        var reset = new Button { Content = t["KeyboardReset"], Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left };
+        top.Children.Add(reset);
+        var grid = new DataGrid
+        {
+            ItemsSource = rows,
+            AutoGenerateColumns = false,
+            CanUserAddRows = false,
+            CanUserSortColumns = false,
+            HeadersVisibility = DataGridHeadersVisibility.Column,
+            Margin = new Thickness(12, 0, 12, 6)
+        };
+        grid.Columns.Add(new DataGridTextColumn
+        {
+            Header = t["ColumnPadButton"], Binding = new System.Windows.Data.Binding(nameof(ControlRow.Control)), IsReadOnly = true,
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star)
+        });
+        grid.Columns.Add(Choice(t["ColumnKey"], nameof(ControlRow.Options), nameof(ControlRow.Input), 220));
+        var panel = new DockPanel();
+        DockPanel.SetDock(top, Dock.Top);
+        panel.Children.Add(top);
+        panel.Children.Add(grid);
+
+        reset.Click += (_, _) =>
+        {
+            keyboardKeys = RetroPad.DefaultKeyboard.ToDictionary(entry => entry.Key, entry => entry.Value);
+            Fill();
+        };
+        Fill();
+        return panel;
+
+        void Fill()
+        {
+            rows.Clear();
+            foreach (var id in KeyboardKeys.Inputs)
+            {
+                var row = new ControlRow
+                {
+                    Id = id,
+                    Control = PadLabel(id, null),
+                    Options = options,
+                    Changed = value =>
+                    {
+                        if (value.Length == 0)
+                            keyboardKeys!.Remove(id);
+                        else
+                            keyboardKeys![id] = value;
+                    }
+                };
+                row.Load(keyboardKeys!.GetValueOrDefault(id) ?? "");
+                rows.Add(row);
+            }
+        }
+    }
+
+    /// <summary>A RetroPad input as the window shows it, with its key in the plugin's keyboard when given.</summary>
+    private string PadLabel(string id, IReadOnlyDictionary<string, string>? keyboard)
+    {
+        var label = id switch
+        {
+            "b" => "B (↓)", "a" => "A (→)", "y" => "Y (←)", "x" => "X (↑)",
+            "l" => "L", "r" => "R", "l2" => "L2", "r2" => "R2", "l3" => "L3", "r3" => "R3",
+            "select" => "Select", "start" => "Start",
+            "up" => t["PadDpad"] + " ↑", "down" => t["PadDpad"] + " ↓", "left" => t["PadDpad"] + " ←", "right" => t["PadDpad"] + " →",
+            "l_x_minus" => t["PadLeftStick"] + " ←", "l_x_plus" => t["PadLeftStick"] + " →",
+            "l_y_minus" => t["PadLeftStick"] + " ↑", "l_y_plus" => t["PadLeftStick"] + " ↓",
+            "r_x_minus" => t["PadRightStick"] + " ←", "r_x_plus" => t["PadRightStick"] + " →",
+            "r_y_minus" => t["PadRightStick"] + " ↑", "r_y_plus" => t["PadRightStick"] + " ↓",
+            "l_x" => t["PadLeftStick"] + " ↔", "l_y" => t["PadLeftStick"] + " ↕",
+            "r_x" => t["PadRightStick"] + " ↔", "r_y" => t["PadRightStick"] + " ↕",
+            "l2_axis" => "L2 " + t["PadAnalog"], "r2_axis" => "R2 " + t["PadAnalog"],
+            _ => id
+        };
+        return keyboard is not null && keyboard.TryGetValue(id, out var key) ? $"{label}   [{RetroPad.KeyLabel(key)}]" : label;
+    }
+
+    private static string? ReadText(string path)
+    {
+        try
+        {
+            return File.Exists(path) ? File.ReadAllText(path) : null;
+        }
+        catch (IOException)
+        {
+            return null;
+        }
+    }
+
+    private static DataGridTemplateColumn Choice(string header, string items, string value, double width)
+    {
+        var combo = new FrameworkElementFactory(typeof(ComboBox));
+        combo.SetBinding(ItemsControl.ItemsSourceProperty, new System.Windows.Data.Binding(items));
+        combo.SetValue(ItemsControl.DisplayMemberPathProperty, nameof(ComboItem.Label));
+        combo.SetValue(System.Windows.Controls.Primitives.Selector.SelectedValuePathProperty, nameof(ComboItem.Value));
+        combo.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedValueProperty, new System.Windows.Data.Binding(value)
+        {
+            Mode = System.Windows.Data.BindingMode.TwoWay,
+            UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged
+        });
+        return new DataGridTemplateColumn { Header = header, CellTemplate = new DataTemplate { VisualTree = combo }, Width = width };
+    }
+
+    private sealed record ComboItem(string Value, string Label, bool Hidden = false);
+
+    /// <summary>The table value of an option a game cannot change; saved as no choice.</summary>
+    private const string FixedValue = "fixed";
+
+    private sealed class ControlRow
+    {
+        private string input = "";
+
+        public string Id { get; init; } = "";
+        public string Control { get; init; } = "";
+        public List<ComboItem> Options { get; init; } = [];
+        public Action<string>? Changed { get; init; }
+
+        public string Input
+        {
+            get => input;
+            set
+            {
+                if (value is null || value == input)
+                    return;
+                input = value;
+                Changed?.Invoke(value);
+            }
+        }
+
+        public void Load(string value) => input = value;
+    }
+
+    private sealed class SpeedRow
+    {
+        public string Game { get; set; } = "";
+        public float Speed { get; init; }
+        public int Percent { get; set; }
+
+        public float Value => Percent == GyroAim.ToPercent(Speed) ? Speed : GyroAim.FromPercent(Percent);
+    }
+}
+
+/// <summary>Adds the plugin window, named in LaunchBox's language, to the Tools menu.</summary>
+public sealed class SettingsMenuPlugin : ISystemMenuItemPlugin
+{
+    public string Caption => (Path.GetDirectoryName(typeof(SettingsMenuPlugin).Assembly.Location) is { Length: > 0 } dir
+        ? Texts.ForPluginDirectory(dir)["Title"] : "Unified Emulator Setup") + "…";
+
+    // LaunchBox shows the caption alone when there is no icon.
+    public System.Drawing.Image IconImage => null!;
+
+    public bool ShowInLaunchBox => true;
+
+    public bool ShowInBigBox => false;
+
+    public bool AllowInBigBoxWhenLocked => false;
+
+    public void OnSelected()
+    {
+        var directory = Path.GetDirectoryName(typeof(SettingsMenuPlugin).Assembly.Location);
+        if (string.IsNullOrEmpty(directory))
+            return;
+        try
+        {
+            new SettingsWindow(directory) { Owner = Application.Current?.MainWindow }.ShowDialog();
+        }
+        catch (Exception ex) when (ex is IOException or System.Text.Json.JsonException or InvalidDataException)
+        {
+            MessageBox.Show(Texts.ForPluginDirectory(directory).Format("OpenFailed", ex.Message),
+                "Unified Emulator Setup", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+}

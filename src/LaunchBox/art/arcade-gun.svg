@@ -1,0 +1,11 @@
+<svg viewBox="0 40 600 335">
+<path class="o" d="M60 100H480Q505 100 505 125V170H400Q385 260 430 350H340Q315 270 330 170H215Q205 205 180 205H90Q55 205 55 170V115Q55 100 70 100Z"/>
+<path class="l" d="M70 125H490M330 170Q300 235 360 250H392"/>
+<rect class="d" x="480" y="86" width="18" height="14" rx="2"/>
+<g data-btn="trigger" data-name="@trigger"><path class="f" d="M352 176Q344 212 366 232L376 226Q362 206 368 178Z"/></g>
+<g data-btn="auxa" data-name="Aux A"><rect class="f" x="230" y="120" width="70" height="26" rx="8"/><text x="265" y="133">Aux A</text></g>
+<g data-btn="auxb" data-name="Aux B"><rect class="f" x="140" y="120" width="70" height="26" rx="8"/><text x="175" y="133">Aux B</text></g>
+<g data-btn="aim" data-name="@aim"><circle class="l" cx="100" cy="300" r="34"/><circle class="f" cx="100" cy="300" r="22"/><path class="l" d="M100 256V344M56 300H144"/></g>
+<g data-btn="coin" data-name="Coin"><rect class="f" x="170" y="276" width="74" height="26" rx="8"/><text x="207" y="289">Coin</text></g>
+<g data-btn="start" data-name="Start"><rect class="f" x="170" y="312" width="74" height="26" rx="8"/><text x="207" y="325">Start</text></g>
+</svg>

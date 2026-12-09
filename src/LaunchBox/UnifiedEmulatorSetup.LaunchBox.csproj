@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <!-- The settings window (Tools menu) is WPF; LaunchBox's menu API returns a System.Drawing image. -->
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- WPF projects drop System.IO from the implicit usings; the plugin code relies on it. -->
+    <Using Include="System.IO" />
+    <ProjectReference Include="../Core/UnifiedEmulatorSetup.Core.csproj" />
+    <!-- Controller line art for the Buttons tab, deployed to Plugins\UnifiedEmulatorSetup\art. -->
+    <Content Include="art\*.svg" CopyToOutputDirectory="PreserveNewest" />
+    <Reference Include="Unbroken.LaunchBox.Plugins">
+      <HintPath>$(LaunchBoxSdk)</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+  <Target Name="RequireLaunchBoxSdk" BeforeTargets="ResolveAssemblyReferences"
+          Condition="'$(LaunchBoxSdk)' == '' or !Exists('$(LaunchBoxSdk)')">
+    <Error Text="Pass -p:LaunchBoxSdk=&quot;C:\path\to\Unbroken.LaunchBox.Plugins.dll&quot; from LaunchBox 14.1." />
+  </Target>
+</Project>

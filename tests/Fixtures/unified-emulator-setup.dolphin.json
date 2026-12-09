@@ -1,0 +1,9 @@
+{
+  "Enabled": false,
+  "EmulatorId": "REPLACE_WITH_TEST_EMULATOR_ID",
+  "DeviceGuid": "03000000aabb0000ccdd000000000000",
+  "DeviceName": "SDL Test Pad",
+  "JoypadIndex": 0,
+  "InputEncoding": "SdlGamepad",
+  "Backend": "XInput"
+}

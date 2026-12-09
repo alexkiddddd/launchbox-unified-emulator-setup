@@ -1,0 +1,15 @@
+<svg viewBox="5 25 590 270">
+<path class="o" d="M22 39L578 39L582 43L581 280L576 284L21 283L17 278L16 124L16 45L18 41L21 40Z"/>
+<rect class="d" x="35" y="80" width="531" height="186" rx="4"/>
+<rect class="f" x="199" y="80" width="158" height="26" rx="6"/><rect class="f" x="199" y="116" width="158" height="24" rx="6"/><rect class="f" x="199" y="151" width="158" height="26" rx="6"/>
+<rect class="f" x="199" y="186" width="158" height="54" rx="6"/><rect class="l" x="207" y="193" width="142" height="40" rx="4"/>
+<g data-btn="select" data-name="Select"><rect class="d" x="219" y="204" width="46" height="18" rx="9"/></g>
+<g data-btn="start" data-name="Start"><rect class="d" x="293" y="204" width="46" height="18" rx="9"/></g>
+<rect class="f" x="199" y="254" width="158" height="12" rx="4"/>
+<path class="f" d="M92 128h48v32h33v48h-33v33h-48v-33h-32v-48h32z"/>
+<g data-btn="dpad" data-name="+"><path class="d" d="M99 135h34v32h32v34h-32v33h-34v-33h-32v-34h32z"/><circle class="l" cx="116" cy="184" r="7"/></g>
+<rect class="f" x="384" y="181" width="62" height="61" rx="3"/><rect class="f" x="458" y="181" width="61" height="61" rx="3"/>
+<g data-btn="B" data-name="B"><circle class="f" cx="415" cy="211" r="24"/></g>
+<g data-btn="A" data-name="A"><circle class="f" cx="489" cy="211" r="24"/></g>
+<text x="436" y="257">B</text><text x="511" y="257">A</text>
+</svg>

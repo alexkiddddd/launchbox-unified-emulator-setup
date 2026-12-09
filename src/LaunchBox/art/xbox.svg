@@ -1,0 +1,20 @@
+<svg viewBox="0 30 600 480">
+<g data-btn="lt" data-name="LT"><rect class="f" x="110" y="40" width="80" height="26" rx="8"/><text x="150" y="53">LT</text></g>
+<g data-btn="rt" data-name="RT"><rect class="f" x="410" y="40" width="80" height="26" rx="8"/><text x="450" y="53">RT</text></g>
+<g data-btn="lb" data-name="LB"><rect class="f" x="120" y="72" width="80" height="24" rx="8"/><text x="160" y="84">LB</text></g>
+<g data-btn="rb" data-name="RB"><rect class="f" x="400" y="72" width="80" height="24" rx="8"/><text x="440" y="84">RB</text></g>
+<path class="o" d="M176 97L194 98L202 105L210 109L388 109L396 106L408 97L423 97L458 104L485 118L497 130L512 152L525 180L564 287L582 352L590 395L591 425L585 457L572 480L563 488L551 495L539 500L528 500L508 483L493 467L444 405L431 395L411 387L195 386L178 390L160 401L146 415L101 473L71 500L60 501L36 488L24 476L13 455L8 431L8 406L12 376L19 343L46 254L82 162L103 129L113 119L131 108L156 100L175 98Z"/>
+<path class="l" d="M106 128 Q150 108 205 112 L210 118 Q300 112 390 118 L395 112 Q450 108 494 128"/>
+<path class="l" d="M188 394 Q150 412 108 464 L76 494 M412 394 Q450 412 492 464 L524 494"/>
+<circle class="f" cx="293" cy="139" r="20"/><path class="l" d="M281 127 L305 151 M305 127 L281 151"/>
+<g data-btn="ls" data-name="L3"><circle class="d" cx="146" cy="201" r="47"/><circle class="f" cx="146" cy="201" r="36"/><circle class="l" cx="146" cy="201" r="25"/></g>
+<g data-btn="rs" data-name="R3"><circle class="d" cx="377" cy="291" r="47"/><circle class="f" cx="377" cy="291" r="36"/><circle class="l" cx="377" cy="291" r="25"/></g>
+<g data-btn="dpad" data-name="+"><circle class="d" cx="212" cy="298" r="50"/><path class="f" d="M199 262h26v23h23v26h-23v23h-26v-23h-23v-26h23z"/></g>
+<g data-btn="view" data-name="View"><circle class="f" cx="257" cy="207" r="14"/><rect class="l" x="250" y="202" width="9" height="7" rx="1"/><rect class="l" x="255" y="206" width="9" height="7" rx="1"/></g>
+<g data-btn="menu" data-name="Menu"><circle class="f" cx="344" cy="207" r="14"/><path class="l" d="M337 202h14M337 207h14M337 212h14"/></g>
+<rect class="f" x="282" y="230" width="36" height="18" rx="9"/><path class="l" d="M293 240v3h14v-3M300 243v-8M296 238l4-4 4 4"/>
+<g data-btn="y" data-name="Y"><circle class="f" cx="449" cy="173" r="23"/><text x="449" y="173">Y</text></g>
+<g data-btn="x" data-name="X"><circle class="f" cx="413" cy="207" r="23"/><text x="413" y="207">X</text></g>
+<g data-btn="b" data-name="B"><circle class="f" cx="487" cy="207" r="23"/><text x="487" y="207">B</text></g>
+<g data-btn="a" data-name="A"><circle class="f" cx="451" cy="242" r="23"/><text x="451" y="242">A</text></g>
+</svg>

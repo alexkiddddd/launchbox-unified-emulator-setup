@@ -1,0 +1,15 @@
+<svg viewBox="0 40 600 335">
+<path class="o" d="M30 60H570Q580 60 582 70L596 350Q597 365 582 365H18Q3 365 4 350L18 70Q20 60 30 60Z"/>
+<path class="l" d="M10 300H590"/>
+<g data-btn="stick" data-name="Stick"><circle class="d" cx="120" cy="200" r="56"/><circle class="l" cx="120" cy="200" r="40"/><circle class="f" cx="120" cy="200" r="30"/><circle class="l" cx="112" cy="192" r="10"/></g>
+<g data-btn="coin" data-name="Coin"><rect class="f" x="250" y="82" width="74" height="26" rx="8"/><text x="287" y="95">Coin</text></g>
+<g data-btn="start" data-name="Start"><rect class="f" x="340" y="82" width="74" height="26" rx="8"/><text x="377" y="95">Start</text></g>
+<circle class="l" cx="275" cy="175" r="32"/><circle class="l" cx="350" cy="158" r="32"/><circle class="l" cx="425" cy="158" r="32"/>
+<circle class="l" cx="275" cy="248" r="32"/><circle class="l" cx="350" cy="231" r="32"/><circle class="l" cx="425" cy="231" r="32"/>
+<g data-btn="lp" data-name="LP"><circle class="f" cx="275" cy="175" r="25"/><text x="275" y="175">LP</text></g>
+<g data-btn="mp" data-name="MP"><circle class="f" cx="350" cy="158" r="25"/><text x="350" y="158">MP</text></g>
+<g data-btn="hp" data-name="HP"><circle class="f" cx="425" cy="158" r="25"/><text x="425" y="158">HP</text></g>
+<g data-btn="lk" data-name="LK"><circle class="f" cx="275" cy="248" r="25"/><text x="275" y="248">LK</text></g>
+<g data-btn="mk" data-name="MK"><circle class="f" cx="350" cy="231" r="25"/><text x="350" y="231">MK</text></g>
+<g data-btn="hk" data-name="HK"><circle class="f" cx="425" cy="231" r="25"/><text x="425" y="231">HK</text></g>
+</svg>

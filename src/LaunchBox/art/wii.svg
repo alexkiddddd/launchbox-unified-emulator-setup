@@ -1,0 +1,25 @@
+<svg viewBox="120 15 470 530">
+<path class="l" d="M205 355C200 520 300 560 360 520C420 480 420 440 419 420" style="stroke-width:3"/>
+<path class="o" d="M390 30L453 31L459 35L462 42L461 365L459 370L453 374L438 375L437 415L435 418L431 420L408 420L404 418L401 413L401 375L387 374L381 370L378 364L378 45L381 36L386 31L389 31ZM184 87L200 87L206 89L230 113L238 116L244 122L246 126L246 147L252 166L255 189L255 232L251 264L245 290L233 327L227 338L220 345L215 346L213 355L197 355L197 345L189 341L182 334L170 312L166 291L166 271L171 199L167 183L148 158L146 154L146 146L144 144L144 126L149 116L160 111L160 103L164 99L183 88Z"/>
+<path class="l" d="M381 374H459M207 340Q252 245 234 128"/>
+<g data-btn="ir" data-name="IR"><rect class="d" x="396" y="31" width="51" height="8" rx="2"/></g>
+<circle class="f" cx="400" cy="51" r="7"/>
+<rect class="l" x="393" y="64" width="56" height="56" rx="10"/>
+<g data-btn="dpad" data-name="+"><path class="f" d="M413 70h16v14h14v16h-14v14h-16v-14h-14v-16h14z"/></g>
+<circle class="l" cx="421" cy="142" r="21"/>
+<g data-btn="A" data-name="A"><circle class="f" cx="421" cy="142" r="16"/><text x="421" y="142">A</text></g>
+<g data-btn="minus" data-name="−"><circle class="f" cx="398" cy="199" r="9"/><path class="l" d="M394 199h8"/></g>
+<g data-btn="home" data-name="Home"><circle class="f" cx="421" cy="199" r="9"/></g>
+<g data-btn="plus" data-name="+"><circle class="f" cx="444" cy="199" r="9"/><path class="l" d="M440 199h8M444 195v8"/></g>
+<g class="k"><circle cx="414" cy="228" r="2"/><circle cx="421" cy="228" r="2"/><circle cx="428" cy="228" r="2"/><circle cx="414" cy="235" r="2"/><circle cx="421" cy="235" r="2"/><circle cx="428" cy="235" r="2"/><circle cx="414" cy="242" r="2"/><circle cx="421" cy="242" r="2"/><circle cx="428" cy="242" r="2"/><circle cx="414" cy="249" r="2"/><circle cx="421" cy="249" r="2"/><circle cx="428" cy="249" r="2"/><circle cx="414" cy="256" r="2"/><circle cx="421" cy="256" r="2"/><circle cx="428" cy="256" r="2"/></g>
+<g data-btn="one" data-name="1"><circle class="f" cx="421" cy="287" r="13"/><text x="421" y="287">1</text></g>
+<g data-btn="two" data-name="2"><circle class="f" cx="421" cy="317" r="13"/><text x="421" y="317">2</text></g>
+<g class="k"><rect x="395" y="337" width="5" height="5"/><rect x="410" y="337" width="5" height="5"/><rect x="426" y="337" width="5" height="5"/><rect x="441" y="337" width="5" height="5"/></g>
+<g data-btn="B" data-name="B"><rect class="f" x="478" y="130" width="70" height="26" rx="8"/><text x="513" y="143">B</text></g>
+<g data-btn="shake" data-name="@shake"><rect class="f" x="478" y="250" width="100" height="26" rx="8"/><text x="528" y="263">@shake</text></g>
+<circle class="l" cx="222" cy="130" r="30"/>
+<g data-btn="nstick" data-name="Stick"><circle class="d" cx="222" cy="130" r="24"/><circle class="f" cx="222" cy="130" r="16"/></g>
+<g data-btn="C" data-name="C"><circle class="f" cx="150" cy="114" r="9"/></g>
+<g data-btn="Z" data-name="Z"><rect class="f" x="136" y="128" width="18" height="24" rx="4"/></g>
+<text x="128" y="112">C</text><text x="126" y="142">Z</text>
+</svg>

@@ -1,0 +1,17 @@
+<svg viewBox="5 -5 590 293">
+<g data-btn="L" data-name="L"><rect class="f" x="100" y="0" width="80" height="24" rx="8"/><text x="140" y="12">L</text></g>
+<g data-btn="R" data-name="R"><rect class="f" x="420" y="0" width="80" height="24" rx="8"/><text x="460" y="12">R</text></g>
+<path class="o" d="M122 33L196 33L199 38L398 38L399 33L470 33L490 36L508 42L516 46L519 49L520 54L538 66L559 89L572 113L579 137L580 175L576 193L566 217L546 244L518 265L503 272L476 279L440 279L426 276L409 270L387 257L373 252L218 252L205 257L185 269L154 278L116 278L102 275L81 267L67 259L50 245L40 234L28 216L20 198L15 178L15 138L22 114L28 101L40 83L51 71L63 61L75 54L77 47L80 45L104 36L121 34Z"/>
+<path class="l" d="M77 47 Q100 40 122 40 L196 40 M398 40 L470 40 Q500 42 520 54"/>
+<circle class="l" cx="134" cy="158" r="62"/>
+<g data-btn="dpad" data-name="+"><path class="d" d="M121 117h26v28h28v26h-28v28h-26v-28h-28v-26h28z"/><circle class="l" cx="134" cy="158" r="6"/></g>
+<circle class="d" cx="462" cy="160" r="104"/>
+<g transform="rotate(-42 434 137)"><rect class="f" x="372" y="110" width="124" height="54" rx="27"/></g>
+<g transform="rotate(-42 488 182)"><rect class="f" x="426" y="155" width="124" height="54" rx="27"/></g>
+<g data-btn="X" data-name="X"><circle class="f" cx="461" cy="114" r="21"/><text x="461" y="114">X</text></g>
+<g data-btn="Y" data-name="Y"><circle class="f" cx="407" cy="159" r="21"/><text x="407" y="159">Y</text></g>
+<g data-btn="A" data-name="A"><circle class="f" cx="515" cy="159" r="21"/><text x="515" y="159">A</text></g>
+<g data-btn="B" data-name="B"><circle class="f" cx="461" cy="204" r="21"/><text x="461" y="204">B</text></g>
+<g data-btn="select" data-name="Select"><g transform="rotate(-40 243 176)"><rect class="d" x="215" y="167" width="56" height="18" rx="9"/></g></g>
+<g data-btn="start" data-name="Start"><g transform="rotate(-40 306 176)"><rect class="d" x="278" y="167" width="56" height="18" rx="9"/></g></g>
+</svg>

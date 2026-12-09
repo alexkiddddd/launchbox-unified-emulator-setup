@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- Runs outside LaunchBox/Big Box so SDL3 never loads into the frontend process. -->
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>UnifiedEmulatorSetup.PadHelper</AssemblyName>
+    <RootNamespace>UnifiedEmulatorSetup.PadHelper</RootNamespace>
+    <!-- The on-screen notice (gyro speed) is a small Windows Forms window. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Core/UnifiedEmulatorSetup.Core.csproj" />
+    <!-- The SDL2 reader shared with the plugin, which still uses it while games run. -->
+    <Compile Include="../LaunchBox/WindowsSdl2.cs" Link="WindowsSdl2.cs" />
+    <!-- SDL3 (zlib licence) reads the gyro of pads whose emulator SDL2 is too old to expose it. -->
+    <None Include="native/SDL3.dll" Link="SDL3.dll" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

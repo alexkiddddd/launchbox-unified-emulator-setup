@@ -1,0 +1,273 @@
+using System.Diagnostics;
+using System.Text.Json;
+using UnifiedEmulatorSetup.Core;
+using Unbroken.LaunchBox.Plugins;
+using Unbroken.LaunchBox.Plugins.Data;
+
+namespace UnifiedEmulatorSetup.LaunchBox;
+
+public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
+{
+    private int inputSession;
+    private int gyroSession;
+
+    public void OnBeforeGameLaunching(IGame? game, IAdditionalApplication? app, IEmulator? emulator)
+    {
+        if (game is null || app is not null || emulator is null)
+            return;
+
+        var directory = Path.GetDirectoryName(typeof(UnifiedEmulatorSetupPlugin).Assembly.Location);
+        if (string.IsNullOrEmpty(directory))
+            return;
+
+        OldPluginNames.Migrate(directory);
+        PrepareEmulator(directory, game, emulator);
+        try
+        {
+            // LaunchBox stores paths under its own folder relative to that folder (the plugin's grandparent).
+            var executable = string.IsNullOrWhiteSpace(emulator.ApplicationPath) || Path.IsPathRooted(emulator.ApplicationPath)
+                ? emulator.ApplicationPath
+                : Path.GetFullPath(Path.Combine(directory, "..", "..", emulator.ApplicationPath));
+            var launchTime = DateTime.UtcNow;
+            var canObserve = Path.IsPathFullyQualified(executable) && File.Exists(executable);
+            Action<int>? observeCoin = canObserve ? slot => StartInputSession(executable, slot, launchTime, false) : null;
+            Action? observeSupermodel = canObserve ? () => StartInputSession(executable, 0, launchTime, true) : null;
+            Func<SdlGamepad?>? readSdl = canObserve ? () => WindowsSdl2.ReadGamepad(executable) : null;
+            Func<SdlGamepad?>? readSdlLogged = readSdl is null ? null : () =>
+            {
+                var pad = readSdl();
+                DiagnosticLog.Write($"Launch: SDL pad {(pad is SdlGamepad p ? $"index={p.Index}, nintendo={p.NintendoLabels}" : "none")}.");
+                return pad;
+            };
+            Func<int?>? findLightgun = canObserve ? () => FindLightgunPort(directory, executable, game, emulator) : null;
+            Action<int>? observeGyro = canObserve ? _ => StartGyroAim(directory, executable, launchTime, game) : null;
+            var prepared = LaunchPreparation.TryPrepare(directory, emulator.Id, executable,
+                WindowsXInput.ReadGamepads, WindowsXInput.ReadSlots, () => game.ApplicationPath,
+                observeCoin, observeSupermodel, readSdlLogged, findLightgun, observeGyro,
+                ReadControls(directory, executable, game), CommandLine(game, emulator),
+                canObserve ? (slot, keys) => StartModel2Pad(executable, slot, keys, launchTime) : null,
+                sdl =>
+                {
+                    var lines = PadHelper.Ask(directory, "--sdl-pads " + PadHelper.Quote(sdl));
+                    DiagnosticLog.Write($"Launch: SDL3 pads {(lines is null ? "unknown" : lines.Count == 0 ? "none" : string.Join(" | ", lines))}.");
+                    return lines;
+                },
+                canObserve ? keys => StartGyroAim(directory, executable, launchTime, game,
+                    "--keys " + Model2GunPad.Format(keys)) : null,
+                canObserve ? keys => StartGyroAim(directory, executable, launchTime, game,
+                    "--keys " + Model2GunPad.Format(keys) + " --gyro off") : null,
+                canObserve ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
+                    ("--keys " + Model2GunPad.Format(keys) + " --gyro off " + options).TrimEnd()) : null,
+                canObserve ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
+                    ("--keys " + Model2GunPad.Format(keys) + " " + options).TrimEnd()) : null);
+            DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}.");
+            if (canObserve)
+                RecordKnownIssues(directory, Path.GetFullPath(executable), game);
+            if (canObserve && Path.GetFileName(executable).Equals("ryujinx.exe", StringComparison.OrdinalIgnoreCase))
+                StartEscapeExit(executable, launchTime);
+            if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
+                && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
+            {
+                StartEscapeExit(executable, launchTime);
+                if (PluginSettings.Load(directory) is var display && display.Get("MatchDesktopResolution")
+                    && GameOptions.Read(directory, executable, game.ApplicationPath) is var gameOptions
+                    && !Model2Wide(display, gameOptions, game)
+                    && Model2FullScreen() is null)
+                    StartModel2Window(executable, launchTime);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
+        {
+            DiagnosticLog.Write($"Launch: could not prepare the emulator input configuration: {ex.Message}");
+        }
+    }
+
+    /// <summary>The platform's own command line when it has one, else the emulator's.</summary>
+    private static string? CommandLine(IGame game, IEmulator emulator) =>
+        emulator.GetAllEmulatorPlatforms()?
+            .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
+            .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
+
+    /// <summary>The game's own control changes, for the emulators that copy RetroArch's controls; null for the others.</summary>
+    private static ControlSetup? ReadControls(string directory, string executable, IGame game)
+    {
+        if (GameControls.EmulatorFor(executable) is null)
+            return null;
+        var controls = GameControls.For(directory, executable, game.ApplicationPath);
+        if (controls.Remap.Count > 0)
+            DiagnosticLog.Write($"Launch: game control changes {string.Join(", ", controls.Remap.Select(entry => entry.Key + "→" + entry.Value))}.");
+        return controls;
+    }
+
+    /// <summary>
+    /// Sets up the emulator itself so the game runs with no manual configuration: where its ROMs are (see
+    /// <see cref="EmulatorRoms"/>) and the desktop resolution (see <see cref="DisplayResolution"/>). Independent of
+    /// the controller part's switch.
+    /// </summary>
+    private static void PrepareEmulator(string directory, IGame game, IEmulator emulator)
+    {
+        if (string.IsNullOrWhiteSpace(emulator.ApplicationPath))
+            return;
+        try
+        {
+            var settings = PluginSettings.Load(directory);
+            var root = Path.GetFullPath(Path.Combine(directory, "..", ".."));
+            var executable = Path.IsPathRooted(emulator.ApplicationPath) ? emulator.ApplicationPath
+                : Path.GetFullPath(Path.Combine(root, emulator.ApplicationPath));
+            if (settings.Get("FindRoms") && !string.IsNullOrWhiteSpace(game.ApplicationPath))
+            {
+                var rom = Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath) ? game.ApplicationPath
+                    : Path.Combine(root, game.ApplicationPath));
+                if (EmulatorRoms.Prepare(executable, rom) is { } changed)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": ROM folder {Path.GetDirectoryName(rom)} added to {changed}.");
+            }
+            // The game's own choices in the Emulators tab, else the emulator's defaults.
+            var own = GameOptions.Read(directory, executable, game.ApplicationPath);
+            if (own.Count > 0)
+                DiagnosticLog.Write($"Setup: \"{game.Title}\": game options {string.Join(", ", own.Select(entry => entry.Key + "=" + entry.Value))}.");
+            // Dolphin and PCSX2: their own switches, whatever the resolution switch says.
+            var choices = EmulatorOptions.Display(settings, own, GameControls.EmulatorFor(executable) ?? "");
+            var screenHeight = WindowsDisplay.ReadPrimary() is var (_, lines) ? lines : 0;
+            foreach (var changed in DisplayResolution.PrepareConsole(executable, screenHeight, CommandLine(game, emulator), choices,
+                string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath) ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath))))
+                DiagnosticLog.Write($"Setup: \"{game.Title}\": {choices} in {changed}.");
+            foreach (var changed in DisplayResolution.SupermodelVibration(executable, settings.Get("SupermodelVibration")))
+                DiagnosticLog.Write($"Setup: \"{game.Title}\": vibration {(settings.Get("SupermodelVibration") ? "on" : "off")} in {changed}.");
+            if (!settings.Get("MatchDesktopResolution"))
+                return;
+            if (WindowsDisplay.ReadPrimary() is not var (width, height))
+            {
+                DiagnosticLog.Write("Setup: could not read the primary screen's display mode.");
+                return;
+            }
+            // The platform's own command line when it has one (RetroArch names its core there).
+            var commandLine = emulator.GetAllEmulatorPlatforms()?
+                .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
+                .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
+            // Model 2: widescreen (the game's LUA script) in its own full screen at the desktop's size;
+            // in 4:3, its full screen in a 4:3 display mode when the monitor has one, else its window.
+            var wide = Model2Wide(settings, own, game);
+            var stretch = wide;
+            var model2Folder = Path.GetDirectoryName(executable) ?? "";
+            if (Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
+                && DisplayResolution.IsModel2Folder(model2Folder))
+            {
+                // Gun games' scripts turn widescreen on by themselves, but the gun still aims in 4:3: always off there.
+                var rom = Path.GetFileNameWithoutExtension(game.ApplicationPath ?? "");
+                if ((wide || Model2Input.IsShooter(rom)) && DisplayResolution.Model2Widescreen(model2Folder, rom, wide) is { } script)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": widescreen {(wide ? "on" : "off")} in {script}.");
+                if (!stretch && Model2FullScreen() is (int fourWidth, int fourHeight))
+                    (width, height, stretch) = (fourWidth, fourHeight, true);
+            }
+            // Supermodel's widescreen hack: never for gun games, which aim in 4:3.
+            var supermodelWide = EmulatorOptions.Value(settings, own, "SupermodelWidescreen")
+                && EmulatorOptions.Fixed(GameControls.Supermodel, Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""), "SupermodelWidescreen") is null;
+            foreach (var changed in DisplayResolution.Prepare(executable, width, height, supermodelWide, commandLine,
+                stretch))
+                DiagnosticLog.Write($"Setup: \"{game.Title}\": full screen {width}x{height} in {changed}.");
+        }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or JsonException)
+        {
+            DiagnosticLog.Write($"Setup: \"{game.Title}\": could not prepare the emulator: {ex.Message}");
+        }
+    }
+
+    public void OnAfterGameLaunched(IGame game, IAdditionalApplication? app, IEmulator? emulator) { }
+
+    public void OnGameExited() { }
+
+    /// <summary>
+    /// Notes a known problem with this game's emulator settings in the log and in the settings window's status tab.
+    /// </summary>
+    private static void RecordKnownIssues(string pluginDirectory, string executable, IGame game)
+    {
+        var issues = KnownIssues.Check(executable, game.ApplicationPath);
+        if (issues.Count == 0)
+            return;
+        var texts = Texts.ForPluginDirectory(pluginDirectory);
+        var text = string.Join(" ", issues.Select(issue => texts.Format(issue.Key, issue.Values.Cast<object>().ToArray())));
+        DiagnosticLog.Write($"Notice: \"{game.Title}\": {text}");
+        KnownIssues.Remember(pluginDirectory, game.Title, text, DateTime.Now);
+    }
+
+    private static int? FindLightgunPort(string pluginDirectory, string executable, IGame game, IEmulator emulator)
+    {
+        var root = Path.GetFullPath(Path.Combine(pluginDirectory, "..", ".."));
+        var retroArch = Path.GetDirectoryName(Path.GetFullPath(executable))!;
+        var commandLine = emulator.GetAllEmulatorPlatforms()?
+            .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
+            .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
+        var core = Lightgun.CorePath(commandLine, retroArch);
+        var content = string.IsNullOrWhiteSpace(game.ApplicationPath) ? null
+            : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath) ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath));
+        var port = core is null || content is null ? null : Lightgun.FindPort(retroArch, core, content);
+        DiagnosticLog.Write($"Light gun: core={core ?? "none"}, port={(port?.ToString() ?? "none")}.");
+        return port;
+    }
+
+    private void StartGyroAim(string pluginDirectory, string executable, DateTime launchTime, IGame game,
+        string extraArguments = "")
+    {
+        var session = Interlocked.Increment(ref gyroSession);
+        var path = Path.GetFullPath(executable);
+        var key = $"{game.Platform}/{game.Title}";
+        new Thread(() => GyroAimSession.Run(pluginDirectory, path, launchTime, key,
+            () => Volatile.Read(ref gyroSession) == session, extraArguments))
+        { IsBackground = true, Name = "Unified Emulator Setup gyro aim" }.Start();
+    }
+
+    private int escapeSession;
+    private int model2WindowSession;
+
+    private void StartEscapeExit(string executable, DateTime launchTime)
+    {
+        var session = Interlocked.Increment(ref escapeSession);
+        var path = Path.GetFullPath(executable);
+        new Thread(() => EmulatorInputSession.RunEscapeExit(path, launchTime, () => Volatile.Read(ref escapeSession) == session))
+        { IsBackground = true, Name = "Unified Emulator Setup Esc exit" }.Start();
+    }
+
+    /// <summary>The game's Model 2 widescreen choice; never for gun games, whose gun aims in 4:3.</summary>
+    private static bool Model2Wide(PluginSettings settings, IReadOnlyDictionary<string, bool> own, IGame game) =>
+        EmulatorOptions.Value(settings, own, "Model2Widescreen")
+        && EmulatorOptions.Fixed(GameControls.Model2, Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""), "Model2Widescreen") is null;
+
+    /// <summary>
+    /// The 4:3 display mode the Model 2 Emulator's own full screen uses for a 4:3 picture (see
+    /// <see cref="DisplayResolution.Model2FourThree"/>); on a 4:3 desktop the desktop itself. Null: the 4:3 window.
+    /// </summary>
+    private static (int Width, int Height)? Model2FullScreen()
+    {
+        if (WindowsDisplay.ReadPrimary() is not var (width, height))
+            return null;
+        return width * 3 == height * 4 ? (width, height) : DisplayResolution.Model2FourThree(WindowsDisplay.ReadModes(), width, height);
+    }
+
+    private int model2PadSession;
+
+    private void StartModel2Pad(string executable, int slot, IReadOnlyDictionary<string, byte> keys, DateTime launchTime)
+    {
+        var session = Interlocked.Increment(ref model2PadSession);
+        var path = Path.GetFullPath(executable);
+        new Thread(() => EmulatorInputSession.RunModel2Pad(path, slot, keys, launchTime, () => Volatile.Read(ref model2PadSession) == session))
+        { IsBackground = true, Name = "Unified Emulator Setup Model 2 pad" }.Start();
+    }
+
+    private void StartModel2Window(string executable, DateTime launchTime)
+    {
+        var session = Interlocked.Increment(ref model2WindowSession);
+        var path = Path.GetFullPath(executable);
+        var thread = new Thread(() => Model2Window.RunBorderless(path, launchTime, () => Volatile.Read(ref model2WindowSession) == session))
+        { IsBackground = true, Name = "Unified Emulator Setup Model 2 window" };
+        thread.SetApartmentState(ApartmentState.STA); // the taskbar's COM object
+        thread.Start();
+    }
+
+    private void StartInputSession(string executable, int slot, DateTime launchTime, bool supermodel)
+    {
+        var session = Interlocked.Increment(ref inputSession);
+        _ = Task.Run(() => EmulatorInputSession.RunAsync(Path.GetFullPath(executable), slot, launchTime, supermodel,
+            () => Volatile.Read(ref inputSession) == session));
+    }
+
+}
