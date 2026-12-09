@@ -10,7 +10,7 @@ with every change that lands on `main`.
 | Emulator | State |
 | --- | --- |
 | RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution. |
-| Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads, hotkeys, display options. |
+| Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
 | Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
 | Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen. |
