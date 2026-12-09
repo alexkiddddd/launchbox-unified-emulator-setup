@@ -17,14 +17,13 @@ public static class EmulatorOptions
     /// <summary>Options for every emulator the plugin sets up.</summary>
     public static readonly IReadOnlyList<EmulatorOption> General =
     [
-        new("FindRoms", "FindRoms", true, false),
         new("MatchDesktopResolution", "MatchDesktopResolution", true, false)
     ];
 
     public static readonly IReadOnlyList<EmulatorEntry> Emulators =
     [
         new(GameControls.Model2, "Model 2 Emulator",
-            [new("Model2Widescreen", "Model2Widescreen", false, true)]),
+            [new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true)]),
         new(GameControls.Supermodel, "Supermodel",
             [new("SupermodelWidescreen", "SupermodelWidescreen", false, true), new("SupermodelVibration", "SupermodelVibration", true, false)]),
         new(GameControls.Dolphin, "Dolphin", Console("Dolphin")),
