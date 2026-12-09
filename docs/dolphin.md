@@ -52,4 +52,4 @@ Dolphin's own defaults):
 | Resolution matching the screen | Internal resolution that fits the screen (3× on 1080p, 4× on 1440p, 6× on 4K), or native. Per game. |
 | VSync | Per game. |
 | Stop without asking | No confirmation when stopping a game. |
-| Widescreen | GameCube and Triforce games in 16:9: the game's own widescreen code from Dolphin's game settings when there is one, otherwise Dolphin's Widescreen Hack. Wii games choose for themselves. Per game; off by default. |
+| Widescreen (hack) | GameCube and Triforce games in 16:9: the game's own widescreen code from Dolphin's game settings when there is one, otherwise Dolphin's Widescreen Hack. Menus, text and videos can be stretched. Wii games choose for themselves. Per game; off by default. |

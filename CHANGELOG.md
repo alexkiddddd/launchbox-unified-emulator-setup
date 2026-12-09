@@ -2,6 +2,12 @@
 
 All notable changes to this project. Dates are when the change was first used in a real LaunchBox install.
 
+## [Unreleased]
+
+### Display
+- Dolphin and PCSX2 widescreen options are now labelled "Widescreen (hack)" in every language, and their details
+  say menus, text and videos can be stretched (PCSX2 wrongly said "without stretching").
+
 ## [1.0.0] — 2026-12-09 — first public version
 
 ### Controllers

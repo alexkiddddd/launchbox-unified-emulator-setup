@@ -33,4 +33,4 @@ its own (and set up your BIOS there; it is not part of this project).
 | Resolution matching the screen | Upscale that fits the screen, or native. Per game. |
 | VSync | Per game. |
 | Stop without asking | No confirmation when the game is stopped (otherwise PCSX2's dialog needs a keyboard or mouse). |
-| Widescreen | Games with a PCSX2 widescreen patch are drawn in 16:9 without stretching; the others stay 4:3. Per game; off by default. |
+| Widescreen (hack) | Games with a PCSX2 widescreen patch are drawn in 16:9; the others stay 4:3. The patches widen the 3D scene, but menus, text and videos can be stretched. Per game; off by default. |
