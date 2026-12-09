@@ -46,8 +46,11 @@ Detailed behaviour, the files each emulator gets and known limits are in [`docs/
 ## Install
 
 1. Close LaunchBox and Big Box (they lock the plugin DLLs).
-2. Create the folder `<LaunchBox>\Plugins\UnifiedEmulatorSetup`.
-3. Copy into it (from a release zip, or from your own build, see below):
+2. Download `UnifiedEmulatorSetup-vX.Y.Z.zip` from the [Releases](../../releases) page and extract it into
+   `<LaunchBox>\Plugins`, so the files end up in `<LaunchBox>\Plugins\UnifiedEmulatorSetup`. (Windows may block
+   files downloaded from the internet: if the plugin does not load, right-click the zip → *Properties* → *Unblock*
+   before extracting.)
+3. Or, from your own build (see below), create `<LaunchBox>\Plugins\UnifiedEmulatorSetup` and copy into it:
    - `UnifiedEmulatorSetup.LaunchBox.dll`, `UnifiedEmulatorSetup.Core.dll` and the `art` folder;
    - `UnifiedEmulatorSetup.PadHelper.exe`, `UnifiedEmulatorSetup.PadHelper.dll`,
      `UnifiedEmulatorSetup.PadHelper.runtimeconfig.json`, `UnifiedEmulatorSetup.PadHelper.deps.json` and `SDL3.dll`.

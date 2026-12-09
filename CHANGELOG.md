@@ -2,7 +2,7 @@
 
 All notable changes to this project. Dates are when the change was first used in a real LaunchBox install.
 
-## [Unreleased] — first public version
+## [1.0.0] — 2026-12-09 — first public version
 
 ### Controllers
 - One position-based layout (RetroArch's RetroPad) for RetroArch, Dolphin, PCSX2, Model 2 Emulator, Supermodel and
