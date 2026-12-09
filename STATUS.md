@@ -1,0 +1,36 @@
+# Project status
+
+Last updated: 2026-12-09 · Current release: **1.0.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+
+This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
+with every change that lands on `main`.
+
+## Works (tested with real games and pads)
+
+| Emulator | State |
+| --- | --- |
+| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution. |
+| Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads, hotkeys, display options. |
+| Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
+| PCSX2 | DualShock 2 by position, hotkeys, display options. |
+| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen. |
+| Supermodel | All 25 tested Model 3 games except L.A. Machineguns; analog steering and rumble with Switch-mode pads; gyro guns and Star Wars Trilogy. |
+| Big Box | Menu and Pause Screen navigation with Switch-mode pads. |
+
+## Partly tested
+
+- **Ryujinx**: set up and installed in a test LaunchBox, not yet played with a game.
+- **Release zip 1.0.0**: installs and loads in LaunchBox / Big Box, and the pad helper starts; a game launch from the
+  zip install has not been tried yet.
+
+## To do
+
+- Supermodel: gear shift and view-change buttons in driving games are not assigned yet.
+- Triforce: document the per-game settings some games need in the Triforce test menu (camera off in Mario Kart
+  Arcade GP, firmware check in Virtua Striker 4, handle calibration in F-Zero AX). The Triforce system software is
+  not part of this project.
+- Make the repository public once the release has been checked with a game launch.
+
+## Known problems (not fixable in the plugin)
+
+See [README.md → Known issues](README.md#known-issues).

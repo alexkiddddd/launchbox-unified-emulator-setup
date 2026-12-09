@@ -125,6 +125,7 @@ both into `Plugins\UnifiedEmulatorSetup` as described under *Install*.
 | `src/GyroHelper` | `UnifiedEmulatorSetup.PadHelper.exe`: the SDL3 process (pad detection, gyro aiming, Switch-mode pads as keys, rumble, on-screen notices). Kept out of the LaunchBox process on purpose. |
 | `src/GyroHelper/native/SDL3.dll` | SDL 3.4.12, x64, unmodified ([zlib licence](THIRD-PARTY-NOTICES.md)). |
 | `tests` | Console test runner and fixtures. |
+| `STATUS.md` | What works, what is in progress and what is still to do. |
 | `docs` | Per-emulator documentation; `docs/dev-notes-pt` holds the original development notes (Portuguese). |
 
 ## Known issues
