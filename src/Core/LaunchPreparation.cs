@@ -136,6 +136,20 @@ public static class LaunchPreparation
             return PrepareRyujinx(ryujinxDirectory, RyujinxInput.Choose(pads, ryujinxSlot), controls);
         }
 
+        // Cemu anywhere, like Ryujinx: an XInput pad by its slot, else a pad SDL3 names (see CemuInput).
+        if (string.Equals(executable, "cemu.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Path.IsPathFullyQualified(executablePath!)
+                || Path.GetDirectoryName(Path.GetFullPath(executablePath!)) is not { } cemuDirectory || !IsLocalDirectory(cemuDirectory)
+                || ReadOptional("unified-emulator-setup.cemu.json") is { Enabled: false } or { GenericXInput: false })
+                return false;
+            var cemuSlot = readSlots?.Invoke()?.Where(slot => slot is >= 0 and < 4).Select(slot => (int?)slot).Min();
+            var cemuSdl = Path.Combine(directory, "SDL3.dll");
+            var sdlPad = cemuSlot is null && readSdlPads is not null && File.Exists(cemuSdl)
+                ? CemuInput.SdlPad(readSdlPads(cemuSdl) ?? []) : null;
+            return PrepareCemu(cemuDirectory, cemuSlot, sdlPad, controls);
+        }
+
         if (!isRetroArch && !isPcsx2 && !isDolphin)
             return false;
 
@@ -349,6 +363,23 @@ public static class LaunchPreparation
             Update(Path.Combine(profiles, RyujinxInput.ProfileName + ".json"), _ => RyujinxInput.KeyboardProfile(controls));
         Update(config, text => RyujinxInput.Render(text, pad, controls));
         return pad is not null;
+    }
+
+    /// <summary>
+    /// Cemu's first GamePad profile (see <see cref="CemuInput"/>), on the keyboard without a pad; nothing until Cemu
+    /// has made its settings folder. True when a pad was set.
+    /// </summary>
+    internal static bool PrepareCemu(string directory, int? slot, (string Uuid, string Name)? sdl, ControlSetup? controls, string? appData = null)
+    {
+        var data = CemuInput.DataDirectory(directory, appData);
+        if (!File.Exists(Path.Combine(data, "settings.xml")) || !IsLocalDirectory(data))
+            return false;
+        var profiles = Path.Combine(data, "controllerProfiles");
+        Directory.CreateDirectory(profiles);
+        if (!IsLocalDirectory(profiles))
+            return false;
+        Update(Path.Combine(profiles, "controller0.xml"), text => CemuInput.Render(text, slot, sdl, controls));
+        return slot is not null || sdl is not null;
     }
 
     /// <summary>Writes the changed file when it differs; a file the player had is kept once as .original.</summary>

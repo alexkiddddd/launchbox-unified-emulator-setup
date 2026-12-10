@@ -705,6 +705,8 @@ internal sealed class SettingsWindow : Window
                 controls = Pcsx2Input.Controls();
             else if (kind == GameControls.Ryujinx)
                 controls = RyujinxInput.Controls();
+            else if (kind == GameControls.Cemu)
+                controls = CemuInput.Controls();
             else if (kind == GameControls.Dolphin)
                 controls = DolphinInput.Controls(game.Platform?.Contains("Wii", StringComparison.OrdinalIgnoreCase) == true);
             else

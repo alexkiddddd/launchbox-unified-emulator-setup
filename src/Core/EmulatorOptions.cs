@@ -33,6 +33,12 @@ public static class EmulatorOptions
             new("RyujinxFullscreen", "OptFullscreen", true, false),
             new("RyujinxSharp", "RyujinxSharp", true, true, "ResolutionScreen", "ResolutionNative"),
             new("RyujinxQuietExit", "OptQuietExit", true, false)
+        ]),
+        new(GameControls.Cemu, "Cemu",
+        [
+            new("CemuFullscreen", "OptFullscreen", true, false),
+            new("CemuSharp", "CemuSharp", true, true, "ResolutionScreen", "ResolutionNative"),
+            new("CemuVSync", "OptVSync", true, true)
         ])
     ];
 
@@ -68,8 +74,11 @@ public static class EmulatorOptions
     /// <summary>Dolphin's or PCSX2's display choices for one game.</summary>
     public static ConsoleDisplay Display(PluginSettings settings, IReadOnlyDictionary<string, bool> game, string kind)
     {
-        var prefix = kind == GameControls.Dolphin ? "Dolphin" : kind == GameControls.Ryujinx ? "Ryujinx" : "Pcsx2";
+        var prefix = kind == GameControls.Dolphin ? "Dolphin" : kind == GameControls.Ryujinx ? "Ryujinx"
+            : kind == GameControls.Cemu ? "Cemu" : "Pcsx2";
         bool Get(string name) => Value(settings, game, prefix + name);
+        if (kind == GameControls.Cemu)
+            return new ConsoleDisplay(Get("Fullscreen"), Get("Sharp"), Get("VSync"), true);
         if (kind == GameControls.Ryujinx)
             return new ConsoleDisplay(Get("Fullscreen"), Get("Sharp"), true, Get("QuietExit"));
         return new ConsoleDisplay(Get("Fullscreen"), Get("Sharp"), Get("VSync"), Get("QuietExit"), Get("Widescreen"),

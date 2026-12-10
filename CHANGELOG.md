@@ -4,6 +4,16 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### Cemu (Wii U) — new
+- The Wii U GamePad is set on the first XInput pad, or on a Switch-mode pad through SDL with motion (gyro) on.
+  With no pad, the keyboard is mapped to the GamePad from the RetroArch keyboard binds. Buttons go by position and
+  follow the plugin's button remaps; the profile's other settings are kept.
+- Display: fullscreen, V-Sync and a "sharp" option. Sharp picks, in the game's resolution graphic pack, the largest
+  16:9 preset that fits the screen; native keeps 720p.
+- On a clean Cemu with no graphic packs, the official set is downloaded once from
+  github.com/cemu-project/cemu_graphic_packs before the first launch.
+- Esc or Back + Start closes Cemu.
+
 ## [1.0.1] — 2026-12-09
 
 ### Display

@@ -221,6 +221,15 @@ public static class DisplayResolution
                     && Apply(ryujinx, text => RyujinxInput.Display(text, height, choices.Fullscreen, choices.Sharp, choices.QuietExit)) is { } switchConfig)
                     changed.Add(switchConfig);
                 break;
+            case "cemu.exe":
+                // Full screen, VSync and each resolution graphic pack on the screen's size (see CemuGraphicPacks).
+                var cemuData = CemuInput.DataDirectory(folder);
+                var cemu = Path.Combine(cemuData, "settings.xml");
+                if (File.Exists(cemu) && IsLocalDirectory(cemuData)
+                    && Apply(cemu, text => CemuGraphicPacks.Apply(CemuInput.Display(text, choices.Fullscreen, choices.VSync),
+                        CemuGraphicPacks.Find(cemuData), height, choices.Sharp)) is { } wiiU)
+                    changed.Add(wiiU);
+                break;
         }
         return changed;
     }

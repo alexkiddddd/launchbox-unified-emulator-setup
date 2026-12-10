@@ -241,6 +241,96 @@ var cases = new (string Name, Action Run)[]
         True(RyujinxInput.Key("num1") == "Number1" && RyujinxInput.Key("rshift") == "ShiftRight" && RyujinxInput.Key("equals") == "Plus");
         True(GameControls.EmulatorFor(exe) == GameControls.Ryujinx);
     }),
+    ("Cemu gets the Wii U GamePad on the XInput slot or on an SDL pad with motion", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "cemu-plugin")).FullName;
+        var cemu = Directory.CreateDirectory(Path.Combine(directory.FullName, "cemu")).FullName;
+        var exe = Path.Combine(cemu, "Cemu.exe");
+        File.WriteAllText(exe, "");
+        File.WriteAllText(Path.Combine(plugin, "SDL3.dll"), "");
+        var portable = Directory.CreateDirectory(Path.Combine(cemu, "portable")).FullName;
+        True(CemuInput.DataDirectory(cemu) == portable);
+        // Nothing until Cemu has made its settings.
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1]));
+        File.WriteAllText(Path.Combine(portable, "settings.xml"), "<content/>");
+        var profile = Path.Combine(portable, "controllerProfiles", "controller0.xml");
+        // An XInput pad by its slot: A on the right button (bit 13), B on the bottom one (bit 12), stick up is Y+.
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1], readSdlPads: _ => throw new Exception("XInput first")));
+        var x = System.Xml.Linq.XDocument.Load(profile).Root!;
+        var c = x.Element("controller")!;
+        True((string?)x.Element("type") == "Wii U GamePad" && (string?)c.Element("api") == "XInput" && (string?)c.Element("uuid") == "1");
+        int Button(System.Xml.Linq.XElement controller, int mapping) => (int)controller.Element("mappings")!.Elements("entry")
+            .Single(entry => (int)entry.Element("mapping")! == mapping).Element("button")!;
+        True(Button(c, 1) == 13 && Button(c, 2) == 12 && Button(c, 3) == 15 && Button(c, 9) == 4 && Button(c, 7) == 42 && Button(c, 17) == 39);
+        True(c.Element("motion") is null);
+        // No XInput pad: the Switch-mode pad SDL sees (not the XInput one), with its gyro; identical pads are numbered.
+        var guid = "03008fe17e0500000920000000006800";
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [],
+            readSdlPads: _ => [$"{guid}	0	Xbox", $"{guid}	-1	Pro Controller"]));
+        c = System.Xml.Linq.XDocument.Load(profile).Root!.Element("controller")!;
+        True((string?)c.Element("api") == "SDLController" && (string?)c.Element("uuid") == "1_" + guid
+            && (string?)c.Element("display_name") == "Pro Controller" && (string?)c.Element("motion") == "true");
+        True(Button(c, 1) == 1 && Button(c, 2) == 0 && Button(c, 10) == 4 && Button(c, 17) == 45 && Button(c, 21) == 47);
+        // A game's change follows; the screen toggle the player chose stays; no pad leaves the file alone.
+        var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["a"] = "b" });
+        var kept = CemuInput.Render("<toggle_display>1</toggle_display>", null, ("0_" + guid, "Pad"), swap);
+        True(kept.Contains("<toggle_display>1</toggle_display>") && Button(System.Xml.Linq.XElement.Parse(kept).Element("controller")!, 1) == 0);
+        // No pad: the plugin's keyboard (Windows key codes; right Shift is Select, Enter is Start, arrows on the stick too).
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => []));
+        c = System.Xml.Linq.XDocument.Load(profile).Root!.Element("controller")!;
+        True((string?)c.Element("api") == "Keyboard" && (string?)c.Element("uuid") == "keyboard");
+        True(Button(c, 1) == 'X' && Button(c, 2) == 'Z' && Button(c, 10) == 0xA1 && Button(c, 9) == 0x0D && Button(c, 11) == 0x26
+            && Button(c, 17) == 0x26 && Button(c, 21) == 'I');
+        True(CemuInput.VirtualKey("num1") == '1' && CemuInput.VirtualKey("f12") == 0x7B && CemuInput.VirtualKey("keypad5") == 0x65
+            && CemuInput.VirtualKey("nope") is null);
+        // Display: full screen, and VSync on (a buffering the player chose stays) or off.
+        const string cemuSettings = "<content><fullscreen>false</fullscreen><fullscreen_menubar>false</fullscreen_menubar><Graphic><VSync>0</VSync></Graphic></content>";
+        var shown = CemuInput.Display(cemuSettings, true, true);
+        True(shown.Contains("<fullscreen>true</fullscreen>") && shown.Contains("<fullscreen_menubar>false</fullscreen_menubar>") && shown.Contains("<VSync>1</VSync>"));
+        True(CemuInput.Display(shown.Replace("<VSync>1</VSync>", "<VSync>2</VSync>"), true, true).Contains("<VSync>2</VSync>"));
+        True(CemuInput.Display(shown, true, false).Contains("<VSync>0</VSync>"));
+        File.WriteAllText(Path.Combine(portable, "settings.xml"), cemuSettings);
+        True(DisplayResolution.PrepareConsole(exe, 1080, null, new ConsoleDisplay()).Count == 1
+            && File.ReadAllText(Path.Combine(portable, "settings.xml")).Contains("<VSync>1</VSync>"));
+        True(GameControls.EmulatorFor(exe) == GameControls.Cemu && CemuInput.Controls().Count == 16);
+    }),
+    ("Cemu's resolution graphic packs get the screen's 16:9 size, or their default for Native", () =>
+    {
+        const string plain = "[Definition]\ntitleIds = 0005000010184D00\nname = Resolution\nversion = 4\n\n[Preset]\nname = 1280x720 (Default)\n$width = 1280\n\n"
+            + "[Preset]\nname = 1920x1080\n\n[Preset]\nname = 2560x1080 (21:9)\n\n[Preset]\nname = 2560x1440\n\n[Preset]\nname = 3840x2160\n";
+        var yoshi = CemuGraphicPacks.Read("graphicPacks\\downloadedGraphicPacks\\Yoshi_Resolution\\rules.txt", plain)!;
+        True(yoshi.Category == "" && yoshi.Presets.Count == 5);
+        True(CemuGraphicPacks.Choose(yoshi, 1080, true) == "1920x1080" && CemuGraphicPacks.Choose(yoshi, 1200, true) == "1920x1080"
+            && CemuGraphicPacks.Choose(yoshi, 2160, true) == "3840x2160" && CemuGraphicPacks.Choose(yoshi, 600, true) == "1280x720 (Default)"
+            && CemuGraphicPacks.Choose(yoshi, 2160, false) == "1280x720 (Default)" && CemuGraphicPacks.Choose(yoshi, 0, true) == "1280x720 (Default)");
+        // A pack with categories: the TV's resolution, not the GamePad's; a default = 1 preset is Native.
+        const string categories = "[Definition]\nname = \"Graphics\"\npath = \"Game/Graphics/Resolution\"\nversion = 6\n"
+            + "[Preset]\ncategory = Gamepad Resolution\nname = 854x480\n[Preset]\ncategory = TV Resolution\nname = 1280x720 (HD)\ndefault = 1\n"
+            + "[Preset]\ncategory = TV Resolution\nname = 1920x1080 (Full HD)\n[Preset]\ncategory = Anti-Aliasing\nname = Off\n";
+        var tv = CemuGraphicPacks.Read("graphicPacks\\Game\\rules.txt", categories)!;
+        True(tv.Category == "TV Resolution" && tv.Presets.Count == 2 && CemuGraphicPacks.Choose(tv, 2160, false) == "1280x720 (HD)");
+        True(CemuGraphicPacks.Read("x", "[Definition]\nname = Shadow Resolution\n[Preset]\nname = 1920x1080\n") is null
+            && CemuGraphicPacks.Read("x", "[Definition]\nname = 60FPS\n[Preset]\nname = 60\n") is null);
+        // settings.xml: the pack's choice, enabled; another pack and the pack's other categories stay.
+        const string settings = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n\t<GraphicPack>\n"
+            + "\t\t<Entry filename=\"graphicPacks\\Other\\rules.txt\" />\n"
+            + "\t\t<Entry filename=\"graphicPacks/Game/rules.txt\" disabled=\"true\">\n\t\t\t<Preset>\n\t\t\t\t<category>Anti-Aliasing</category>\n\t\t\t\t<preset>Off</preset>\n\t\t\t</Preset>\n"
+            + "\t\t\t<Preset>\n\t\t\t\t<category>TV Resolution</category>\n\t\t\t\t<preset>1280x720 (HD)</preset>\n\t\t\t</Preset>\n\t\t</Entry>\n\t</GraphicPack>\n</content>";
+        var applied = System.Xml.Linq.XDocument.Parse(CemuGraphicPacks.Apply(settings, [yoshi, tv], 1080, true)).Root!.Element("GraphicPack")!;
+        var entries = applied.Elements("Entry").ToList();
+        True(entries.Count == 3 && (string?)entries[0].Attribute("filename") == "graphicPacks\\Other\\rules.txt");
+        True(entries[1].Attribute("disabled") is null && entries[1].Elements("Preset").Count() == 2
+            && entries[1].Elements("Preset").Any(preset => (string?)preset.Element("preset") == "1920x1080 (Full HD)")
+            && entries[1].Elements("Preset").Any(preset => (string?)preset.Element("preset") == "Off"));
+        True((string?)entries[2].Element("Preset")!.Element("preset") == "1920x1080" && entries[2].Element("Preset")!.Element("category") is null);
+        // Packs on disk are found with their path from Cemu's folder.
+        var data = Directory.CreateDirectory(Path.Combine(directory.FullName, "cemu-packs")).FullName;
+        True(!CemuGraphicPacks.HasPacks(data));
+        var pack = Directory.CreateDirectory(Path.Combine(data, "graphicPacks", "downloadedGraphicPacks", "Yoshi_Resolution")).FullName;
+        File.WriteAllText(Path.Combine(pack, "rules.txt"), plain);
+        True(CemuGraphicPacks.HasPacks(data) && CemuGraphicPacks.Find(data).Single().RulesPath
+            == Path.Combine("graphicPacks", "downloadedGraphicPacks", "Yoshi_Resolution", "rules.txt"));
+    }),
     ("RetroArch selects SDL2 only as an enabled fallback and preserves physical hotkey positions", () =>
     {
         var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "retroarch-sdl2")).FullName;

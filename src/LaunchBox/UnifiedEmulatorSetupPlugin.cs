@@ -63,7 +63,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}.");
             if (canObserve)
                 RecordKnownIssues(directory, Path.GetFullPath(executable), game);
-            if (canObserve && Path.GetFileName(executable).Equals("ryujinx.exe", StringComparison.OrdinalIgnoreCase))
+            if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "ryujinx.exe" or "cemu.exe")
                 StartEscapeExit(executable, launchTime);
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
@@ -128,6 +128,25 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             // Dolphin and PCSX2: their own switches, whatever the resolution switch says.
             var choices = EmulatorOptions.Display(settings, own, GameControls.EmulatorFor(executable) ?? "");
             var screenHeight = WindowsDisplay.ReadPrimary() is var (_, lines) ? lines : 0;
+            // Cemu draws a game larger only through its graphic packs: without any, the official set is fetched once.
+            if (choices.Sharp && Path.GetFileName(executable).Equals("cemu.exe", StringComparison.OrdinalIgnoreCase)
+                && Path.GetDirectoryName(executable) is { } cemuFolder && CemuInput.DataDirectory(cemuFolder) is var cemuData
+                && File.Exists(Path.Combine(cemuData, "settings.xml")) && !CemuGraphicPacks.HasPacks(cemuData))
+            {
+                try
+                {
+                    using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+                    // On a pool thread: waiting on the UI thread would deadlock LaunchBox's dispatcher.
+                    var problem = Task.Run(() => CemuGraphicPacks.DownloadAsync(cemuData, http)).GetAwaiter().GetResult();
+                    DiagnosticLog.Write(problem is null ? $"Setup: Cemu graphic packs downloaded to {cemuData}."
+                        : $"Setup: Cemu graphic packs not downloaded: {problem}.");
+                }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or IOException
+                    or InvalidDataException or JsonException or KeyNotFoundException or InvalidOperationException or UnauthorizedAccessException)
+                {
+                    DiagnosticLog.Write($"Setup: Cemu graphic packs not downloaded: {ex.Message}");
+                }
+            }
             foreach (var changed in DisplayResolution.PrepareConsole(executable, screenHeight, CommandLine(game, emulator), choices,
                 string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath) ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath))))
                 DiagnosticLog.Write($"Setup: \"{game.Title}\": {choices} in {changed}.");
