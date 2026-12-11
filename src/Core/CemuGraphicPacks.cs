@@ -30,7 +30,8 @@ public static class CemuGraphicPacks
 
     /// <summary>
     /// The resolution part of one rules.txt, or null: a pack named or filed as a resolution pack (not a shadow one),
-    /// with presets named by size in no category or in the TV's resolution category.
+    /// with presets named by size in no category or in the TV's resolution category; or any other pack with such a
+    /// category (Breath of the Wild's "Graphics" pack).
     /// </summary>
     public static ResolutionPack? Read(string rulesPath, string rules)
     {
@@ -40,7 +41,7 @@ public static class CemuGraphicPacks
         if (definition is null)
             return null;
         var described = Value(definition, "name") + " " + Value(definition, "path");
-        if (!described.Contains("Resolution", StringComparison.OrdinalIgnoreCase) || described.Contains("Shadow", StringComparison.OrdinalIgnoreCase))
+        if (described.Contains("Shadow", StringComparison.OrdinalIgnoreCase))
             return null;
         var presets = sections.Where(section => section.Header.Equals("Preset", StringComparison.OrdinalIgnoreCase))
             .Select(section => (Name: Value(section.Body, "name"), Category: Value(section.Body, "category") ?? "",
@@ -48,8 +49,11 @@ public static class CemuGraphicPacks
             .Where(preset => preset.Name is not null).ToList();
         // The TV picture's category: "Resolution" or "TV Resolution", never the GamePad's; else the presets with none.
         var category = presets.Select(preset => preset.Category).Distinct()
-            .Where(name => name.Contains("Resolution", StringComparison.OrdinalIgnoreCase) && !name.Contains("Gamepad", StringComparison.OrdinalIgnoreCase))
+            .Where(name => name.Contains("Resolution", StringComparison.OrdinalIgnoreCase) && !name.Contains("Gamepad", StringComparison.OrdinalIgnoreCase)
+                && !name.Contains("Shadow", StringComparison.OrdinalIgnoreCase))
             .OrderBy(name => name.Contains("TV", StringComparison.OrdinalIgnoreCase) ? 0 : 1).FirstOrDefault() ?? "";
+        if (category.Length == 0 && !described.Contains("Resolution", StringComparison.OrdinalIgnoreCase))
+            return null;
         var sized = new List<(string, int, int, bool)>();
         foreach (var preset in presets.Where(preset => preset.Category == category))
             if (Regex.Match(preset.Name!, @"^\s*(\d{3,5})\s*x\s*(\d{3,5})") is { Success: true } size)

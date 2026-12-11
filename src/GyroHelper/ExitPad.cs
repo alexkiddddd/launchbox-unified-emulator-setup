@@ -7,11 +7,19 @@ using System.Diagnostics;
 /// </summary>
 internal static class ExitPad
 {
-    private const int Back = 4, Start = 6;
+    private const int Back = 4, Start = 6, StartDelayMilliseconds = 10000;
 
     internal static int Run(int emulatorId, string sdl, Action<string> write)
     {
         using var emulator = Process.GetProcessById(emulatorId);
+        // Let the emulator's own SDL open the pad first. A Switch-mode pad answers each reader's calibration request;
+        // when two readers start together the answers can cross, and the emulator's stick then reads off centre for
+        // the whole game (Breath of the Wild walked left on its own).
+        var ready = emulator.StartTime.AddMilliseconds(StartDelayMilliseconds);
+        while (!emulator.HasExited && DateTime.Now < ready)
+            Thread.Sleep(200);
+        if (emulator.HasExited)
+            return 0;
         // Never shut SDL down: closing the pad sends it reconfiguration reports while the emulator's SDL still reads it.
         var pad = GyroPad.Load(sdl);
         if (pad is null)

@@ -270,7 +270,13 @@ var cases = new (string Name, Action Run)[]
         c = System.Xml.Linq.XDocument.Load(profile).Root!.Element("controller")!;
         True((string?)c.Element("api") == "SDLController" && (string?)c.Element("uuid") == "1_" + guid
             && (string?)c.Element("display_name") == "Pro Controller" && (string?)c.Element("motion") == "true");
-        True(Button(c, 1) == 1 && Button(c, 2) == 0 && Button(c, 10) == 4 && Button(c, 17) == 45 && Button(c, 21) == 47);
+        // A Nintendo pad on HIDAPI: SDL2 numbers its face buttons by label, so the Wii U A (right) is SDL's button 0.
+        True(Button(c, 1) == 0 && Button(c, 2) == 1 && Button(c, 3) == 2 && Button(c, 4) == 3
+            && Button(c, 10) == 4 && Button(c, 17) == 45 && Button(c, 21) == 47);
+        // Any other SDL pad keeps SDL's position order (east = 1 is the Wii U A).
+        var other = System.Xml.Linq.XElement.Parse(CemuInput.Render("", null, ("0_03000000c82d00000631000000006800", "8BitDo"))).Element("controller")!;
+        True(Button(other, 1) == 1 && Button(other, 2) == 0 && Button(other, 3) == 3 && Button(other, 4) == 2);
+        True(CemuInput.NintendoLabels("0_0300b7e67e0500000920000000006803") && !CemuInput.NintendoLabels("0_030000007e0500000920000000007701"));
         // SDL3 sees a Bluetooth HIDAPI pad on bus 0x05; Cemu's SDL2 puts every HIDAPI pad on USB (0x03).
         True(CemuInput.SdlPad(["0500b7e67e0500000920000000006803\t0\tNintendo Switch Pro Controller"])
             is ("0_0300b7e67e0500000920000000006803", "Nintendo Switch Pro Controller"));
@@ -278,7 +284,7 @@ var cases = new (string Name, Action Run)[]
         // A game's change follows; the screen toggle the player chose stays; no pad leaves the file alone.
         var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["a"] = "b" });
         var kept = CemuInput.Render("<toggle_display>1</toggle_display>", null, ("0_" + guid, "Pad"), swap);
-        True(kept.Contains("<toggle_display>1</toggle_display>") && Button(System.Xml.Linq.XElement.Parse(kept).Element("controller")!, 1) == 0);
+        True(kept.Contains("<toggle_display>1</toggle_display>") && Button(System.Xml.Linq.XElement.Parse(kept).Element("controller")!, 1) == 1);
         // No pad: the plugin's keyboard (Windows key codes; right Shift is Select, Enter is Start, arrows on the stick too).
         True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => []));
         c = System.Xml.Linq.XDocument.Load(profile).Root!.Element("controller")!;
@@ -314,7 +320,13 @@ var cases = new (string Name, Action Run)[]
         var tv = CemuGraphicPacks.Read("graphicPacks\\Game\\rules.txt", categories)!;
         True(tv.Category == "TV Resolution" && tv.Presets.Count == 2 && CemuGraphicPacks.Choose(tv, 2160, false) == "1280x720 (HD)");
         True(CemuGraphicPacks.Read("x", "[Definition]\nname = Shadow Resolution\n[Preset]\nname = 1920x1080\n") is null
-            && CemuGraphicPacks.Read("x", "[Definition]\nname = 60FPS\n[Preset]\nname = 60\n") is null);
+            && CemuGraphicPacks.Read("x", "[Definition]\nname = 60FPS\n[Preset]\nname = 60\n") is null
+            && CemuGraphicPacks.Read("x", "[Definition]\nname = Graphics\n[Preset]\nname = 1920x1080\n") is null);
+        // Breath of the Wild: a "Graphics" pack whose Resolution category sits beside shadow ones.
+        var botw = CemuGraphicPacks.Read("x", "[Definition]\nname = Graphics\n[Preset]\nname = 1280x720 (HD, Default)\ncategory = Resolution\n"
+            + "default = 1\n[Preset]\nname = 3840x2160\ncategory = Resolution\n[Preset]\nname = 2048x2048\ncategory = Shadow Resolution\n")!;
+        True(botw.Category == "Resolution" && CemuGraphicPacks.Choose(botw, 2160, true) == "3840x2160"
+            && CemuGraphicPacks.Choose(botw, 2160, false) == "1280x720 (HD, Default)");
         // settings.xml: the pack's choice, enabled; another pack and the pack's other categories stay.
         const string settings = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<content>\n\t<GraphicPack>\n"
             + "\t\t<Entry filename=\"graphicPacks\\Other\\rules.txt\" />\n"

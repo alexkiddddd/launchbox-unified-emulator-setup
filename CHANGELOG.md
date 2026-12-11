@@ -16,6 +16,12 @@ All notable changes to this project. Dates are when the change was first used in
   `--exit-pad` mode reads them through SDL3 while the emulator runs.
 - Switch-mode pads are named with the GUID Cemu's SDL2 gives them: SDL2 puts every HIDAPI pad on the USB bus,
   where SDL3 reports Bluetooth.
+- Nintendo pads on SDL (Switch mode) get A/B and X/Y swapped in Cemu's profile: Cemu's SDL2 names their face
+  buttons by label, so without the swap A and B were reversed.
+- Resolution presets are also found in packs not named "Resolution" that have a Resolution category (Breath of the
+  Wild's "Graphics" pack, Mario Kart 8, Splatoon, Xenoblade Chronicles X and about 30 more).
+- The Back + Start helper waits 10 s after the emulator starts before opening the pad: opening a Switch-mode pad
+  while the emulator opened it too left the emulator's left stick reading off centre (the player walked left).
 
 ## [1.0.1] — 2026-12-09
 

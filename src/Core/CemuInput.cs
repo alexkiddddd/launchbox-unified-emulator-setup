@@ -29,6 +29,13 @@ public static class CemuInput
         ["r"] = 10, ["up"] = 11, ["down"] = 12, ["left"] = 13, ["right"] = 14, ["l2"] = TriggerLeft, ["r2"] = TriggerRight
     };
 
+    // SDL2 reports a Nintendo pad's face buttons by their labels (SDL_GAMECONTROLLER_USE_BUTTON_LABELS, on by
+    // default and left on by Cemu): its button 0 is the A on the right, so the face buttons swap to stay by position.
+    private static readonly IReadOnlyDictionary<string, int> SdlNintendo = new Dictionary<string, int>(Sdl)
+    {
+        ["b"] = 1, ["a"] = 0, ["y"] = 3, ["x"] = 2
+    };
+
     private static readonly IReadOnlyDictionary<string, int> XInput = new Dictionary<string, int>
     {
         ["up"] = 0, ["down"] = 1, ["left"] = 2, ["right"] = 3, ["start"] = 4, ["select"] = 5, ["l3"] = 6, ["r3"] = 7,
@@ -88,6 +95,10 @@ public static class CemuInput
         guid.Length == 32 && guid.StartsWith("0500", StringComparison.Ordinal) && guid.Substring(28, 2) == "68"
             ? "0300" + guid[4..] : guid;
 
+    /// <summary>A Nintendo pad (vendor 057E) on SDL's HIDAPI driver, whose face buttons SDL2 names by label.</summary>
+    public static bool NintendoLabels(string uuid) =>
+        uuid[(uuid.IndexOf('_') + 1)..] is { Length: 32 } guid && guid.Substring(8, 4) == "7e05" && guid.Substring(28, 2) == "68";
+
     // The keyboard's keys for the sticks, as RetroArch's analog keys.
     private static readonly (int Mapping, string Id)[] KeyboardSticks =
     [
@@ -105,7 +116,7 @@ public static class CemuInput
         if (slot is null && sdl is null)
             return RenderKeyboard(previous, controls);
         var xinput = slot is not null;
-        var buttons = xinput ? XInput : Sdl;
+        var buttons = xinput ? XInput : NintendoLabels(sdl!.Value.Uuid) ? SdlNintendo : Sdl;
         var text = Start(previous).Append("\t<controller>\n");
         text.Append($"\t\t<api>{(xinput ? "XInput" : "SDLController")}</api>\n");
         text.Append($"\t\t<uuid>{SecurityElement.Escape(xinput ? slot!.Value.ToString(CultureInfo.InvariantCulture) : sdl!.Value.Uuid)}</uuid>\n");
