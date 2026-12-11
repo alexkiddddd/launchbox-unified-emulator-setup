@@ -20,7 +20,8 @@ with every change that lands on `main`.
 ## Partly tested
 
 - **Cemu (Wii U)**: Yoshi's Woolly World boots in a test LaunchBox at the screen's resolution (graphic packs fetched
-  on first launch), with V-Sync, keyboard controls and Esc exit. Pads (XInput and Switch-mode with gyro) not yet tried.
+  on first launch), with V-Sync, keyboard controls and Esc exit. A Switch-mode pad plays it; gyro not tried (the game does not use
+  it), XInput mode not tried. Back + Start exit works only with XInput pads.
 - **Ryujinx**: set up and installed in a test LaunchBox, not yet played with a game.
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1
   zip is built the same way and was not installed separately); a game launch from the

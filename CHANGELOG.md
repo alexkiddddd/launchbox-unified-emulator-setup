@@ -12,7 +12,9 @@ All notable changes to this project. Dates are when the change was first used in
   16:9 preset that fits the screen; native keeps 720p.
 - On a clean Cemu with no graphic packs, the official set is downloaded once from
   github.com/cemu-project/cemu_graphic_packs before the first launch.
-- Esc or Back + Start closes Cemu.
+- Esc or Back + Start closes Cemu (Back + Start only on XInput pads for now).
+- Switch-mode pads are named with the GUID Cemu's SDL2 gives them: SDL2 puts every HIDAPI pad on the USB bus,
+  where SDL3 reports Bluetooth.
 
 ## [1.0.1] — 2026-12-09
 

@@ -59,7 +59,8 @@ public static class CemuInput
     /// <summary>
     /// The pad for Cemu's SDL input from the helper's lines ("guid&lt;TAB&gt;XInput player&lt;TAB&gt;name", in SDL's
     /// order): a pad that is not an XInput pad first, else the first. Cemu names it "number_GUID", the number counting
-    /// identical pads before it.
+    /// identical pads before it. The helper reads SDL3 GUIDs; Cemu's SDL2 (2.30) marks every HIDAPI pad (driver
+    /// signature 'h') as USB, so a Bluetooth bus (0x05) becomes USB (0x03).
     /// </summary>
     public static (string Uuid, string Name)? SdlPad(IEnumerable<string> lines)
     {
@@ -70,7 +71,7 @@ public static class CemuInput
             var parts = line.Split('\t');
             if (parts.Length < 3 || !Regex.IsMatch(parts[0], "^[0-9a-fA-F]{32}$") || parts[2].Trim().Length == 0)
                 continue;
-            var guid = parts[0].ToLowerInvariant();
+            var guid = Sdl2Guid(parts[0].ToLowerInvariant());
             var count = seen.GetValueOrDefault(guid);
             seen[guid] = count + 1;
             pads.Add((count.ToString(CultureInfo.InvariantCulture) + "_" + guid, parts[1].Trim(), parts[2].Trim()));
@@ -81,6 +82,11 @@ public static class CemuInput
         pick = pick.Uuid is null ? pads[0] : pick;
         return (pick.Uuid, pick.Name);
     }
+
+    /// <summary>An SDL3 GUID as SDL 2.30 gives it: HIDAPI pads are always on the USB bus there.</summary>
+    public static string Sdl2Guid(string guid) =>
+        guid.Length == 32 && guid.StartsWith("0500", StringComparison.Ordinal) && guid.Substring(28, 2) == "68"
+            ? "0300" + guid[4..] : guid;
 
     // The keyboard's keys for the sticks, as RetroArch's analog keys.
     private static readonly (int Mapping, string Id)[] KeyboardSticks =

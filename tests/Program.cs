@@ -271,6 +271,10 @@ var cases = new (string Name, Action Run)[]
         True((string?)c.Element("api") == "SDLController" && (string?)c.Element("uuid") == "1_" + guid
             && (string?)c.Element("display_name") == "Pro Controller" && (string?)c.Element("motion") == "true");
         True(Button(c, 1) == 1 && Button(c, 2) == 0 && Button(c, 10) == 4 && Button(c, 17) == 45 && Button(c, 21) == 47);
+        // SDL3 sees a Bluetooth HIDAPI pad on bus 0x05; Cemu's SDL2 puts every HIDAPI pad on USB (0x03).
+        True(CemuInput.SdlPad(["0500b7e67e0500000920000000006803\t0\tNintendo Switch Pro Controller"])
+            is ("0_0300b7e67e0500000920000000006803", "Nintendo Switch Pro Controller"));
+        True(CemuInput.Sdl2Guid("05000000de2800000512000000007800") == "05000000de2800000512000000007800");
         // A game's change follows; the screen toggle the player chose stays; no pad leaves the file alone.
         var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["a"] = "b" });
         var kept = CemuInput.Render("<toggle_display>1</toggle_display>", null, ("0_" + guid, "Pad"), swap);
