@@ -128,7 +128,8 @@ try
     (float X, float Y)? lastSteer = null;
     var reel = string.Equals(arguments.GetValueOrDefault("reel"), "on", StringComparison.OrdinalIgnoreCase);
     long nextReel = 0;
-    bool heldTrigger = false, heldReload = false, exitSent = false;
+    bool heldTrigger = false, heldReload = false;
+    var exitHold = new ExitHold(releaseFirst: false);
     var open = pad.TryOpen(out var name, gyro);
     Write($"Gyro aim: watching pid {pid}, pad open={open} ({name}), speed={aim.Speed:F0}{(reel ? ", reel parked" : "")}.");
     using var osd = new Osd();
@@ -206,11 +207,10 @@ try
                     Win32.Place(0, 0.5f);
                 }
                 HoldButtons(pressed);
-                // Select + Start leaves the game as Esc does (the plugin closes the emulator on Esc).
-                if (Model2GunPad.IsExit(pressed) && !exitSent)
+                // Select + Start held leaves the game as Esc does (the plugin closes the emulator on Esc).
+                if (exitHold.Update(Model2GunPad.IsExit(pressed), now))
                 {
-                    exitSent = true;
-                    Write("Gyro aim: Select + Start, sending Esc.");
+                    Write("Gyro aim: Select + Start held, sending Esc.");
                     Win32.SendDirectInputKey(Model2GunPad.Escape, released: false);
                     Thread.Sleep(60);
                     Win32.SendDirectInputKey(Model2GunPad.Escape, released: true);
@@ -220,6 +220,7 @@ try
             {
                 ReleaseButtons();
                 lastSteer = null;
+                exitHold.Update(false, now);
             }
         }
         if (outputs is not null)

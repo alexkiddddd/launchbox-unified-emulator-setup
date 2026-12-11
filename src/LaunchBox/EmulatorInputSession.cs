@@ -58,17 +58,20 @@ internal static class EmulatorInputSession
                 DiagnosticLog.Write($"Back + Start: could not start the pad helper: {ex.Message}");
             }
         }
-        var wasDown = true; // a press already held when the game appears does not count
+        var wasEscape = true; // a press already held when the game appears does not count
+        var hold = new ExitHold();
         while (isCurrent() && !process.HasExited)
         {
-            // Esc, or Back + Start on any pad (as Dolphin and PCSX2).
+            // Esc at once, or Back + Start held on any pad (see ExitHold).
             var pad = false;
             for (var slot = 0; slot < 4 && !pad; slot++)
                 pad = WindowsXInput.TryReadInput(slot, out var buttons, out _) && (buttons & PadExit) == PadExit;
-            var down = GetAsyncKeyState(EscapeKey) < 0 || pad;
-            if (down && !wasDown && OwnsForeground(process.Id))
+            var escape = GetAsyncKeyState(EscapeKey) < 0;
+            var front = OwnsForeground(process.Id);
+            var padExit = hold.Update(pad && front, Environment.TickCount64);
+            if (padExit || escape && !wasEscape && front)
             {
-                DiagnosticLog.Write(pad ? "Back + Start: closing the emulator." : "Esc: closing the emulator.");
+                DiagnosticLog.Write(padExit ? "Back + Start held: closing the emulator." : "Esc: closing the emulator.");
                 try
                 {
                     if (!process.CloseMainWindow())
@@ -79,7 +82,7 @@ internal static class EmulatorInputSession
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
                 return;
             }
-            wasDown = down;
+            wasEscape = escape;
             Thread.Sleep(40);
         }
     }

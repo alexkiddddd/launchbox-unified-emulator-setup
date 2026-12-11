@@ -17,7 +17,7 @@ entries change; other players and settings stay. Firmware and keys are not part 
   and *Game controls* changes.
 - **Pad and keyboard together** through Ryujinx's dynamic input swap: the keyboard keys come from a keyboard profile
   the plugin writes (`profiles\keyboard\UnifiedEmulatorSetup.json`). Without a pad, player 1 is the keyboard alone.
-- **Esc** or **Select + Start** closes the emulator.
+- **Esc**, or **Select + Start** held for 1.5 seconds, closes the emulator.
 
 ## Display options
 

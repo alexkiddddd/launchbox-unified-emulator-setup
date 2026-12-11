@@ -4,6 +4,11 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### Exit
+- Back + Start (Select + Start) must now be held for 1.5 seconds to close Cemu, Ryujinx and the Model 2 Emulator,
+  and Model 2 / Supermodel games played with a Switch-mode pad, so pressing both by accident never quits a game
+  without saving. Esc still closes at once. RetroArch, Dolphin and PCSX2 handle the combination themselves.
+
 ### Cemu (Wii U) — new
 - The Wii U GamePad is set on the first XInput pad, or on a Switch-mode pad through SDL with motion (gyro) on.
   With no pad, the keyboard is mapped to the GamePad from the RetroArch keyboard binds. Buttons go by position and

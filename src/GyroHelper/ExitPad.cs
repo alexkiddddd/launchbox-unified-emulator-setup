@@ -2,7 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 
 /// <summary>
-/// Back + Start on any pad SDL3 reads closes an emulator that has no exit button of its own (Cemu, Ryujinx). The
+/// Back + Start held on any pad SDL3 reads closes an emulator that has no exit button of its own (Cemu, Ryujinx). The
 /// plugin watches XInput pads itself; this covers the pads only SDL reads, such as Switch-mode pads.
 /// </summary>
 internal static class ExitPad
@@ -30,7 +30,7 @@ internal static class ExitPad
         var open = pad.TryOpen(out var name, requireGyro: false);
         write($"Pad exit: watching pid {emulatorId}, pad open={open} ({name}).");
         long nextScan = 0;
-        var wasDown = true; // a press already held when the game appears does not count
+        var hold = new UnifiedEmulatorSetup.Core.ExitHold(); // held 1.5 s; a press held at the start must be let go first
         // Diagnostics: the first button changes and read failures, so a pad that opens but never reports shows up.
         int lastButtons = -1, changesLogged = 0, failures = 0;
         while (!emulator.HasExited)
@@ -55,10 +55,10 @@ internal static class ExitPad
                 write($"Pad exit: buttons 0x{state.Buttons:X}, left stick {state.LeftX},{state.LeftY}, in front={Keyboard.OwnsForeground(emulatorId)}.");
             }
             lastButtons = state.Buttons;
-            var down = state.Pressed(Back) && state.Pressed(Start);
-            if (down && !wasDown && Keyboard.OwnsForeground(emulatorId))
+            var down = state.Pressed(Back) && state.Pressed(Start) && Keyboard.OwnsForeground(emulatorId);
+            if (hold.Update(down, Environment.TickCount64))
             {
-                write("Pad exit: Back + Start, closing the emulator.");
+                write("Pad exit: Back + Start held, closing the emulator.");
                 try
                 {
                     emulator.CloseMainWindow();
@@ -68,7 +68,6 @@ internal static class ExitPad
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
                 return 0;
             }
-            wasDown = down;
             Thread.Sleep(30);
         }
         return 0;

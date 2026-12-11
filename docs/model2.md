@@ -12,7 +12,7 @@ it. No plugin settings file is needed; `unified-emulator-setup.model2.json` with
   (Wave Runner, skiing, Desert Tank…) are analog too.
 - **Without an XInput pad** (for example a Switch-mode pad), the game gets a keyboard input file with the plugin's
   keys, and the pad helper presses those keys from the pad. Steering and pedals are then all-or-nothing.
-- **Esc** or **Select + Start** closes the emulator.
+- **Esc**, or **Select + Start** held for 1.5 seconds, closes the emulator.
 
 ### Light-gun games (gyro)
 

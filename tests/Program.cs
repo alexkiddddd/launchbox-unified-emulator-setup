@@ -241,6 +241,18 @@ var cases = new (string Name, Action Run)[]
         True(RyujinxInput.Key("num1") == "Number1" && RyujinxInput.Key("rshift") == "ShiftRight" && RyujinxInput.Key("equals") == "Plus");
         True(GameControls.EmulatorFor(exe) == GameControls.Ryujinx);
     }),
+    ("Back + Start closes an emulator only when held 1.5 s, never from a press held at the start", () =>
+    {
+        var hold = new ExitHold();
+        True(!hold.Update(true, 0) && !hold.Update(true, 5000));        // held when watching starts: ignored
+        True(!hold.Update(false, 5100) && !hold.Update(true, 5200));    // let go, pressed again
+        True(!hold.Update(true, 6600) && hold.Update(true, 6700));      // fires at 1.5 s, once
+        True(!hold.Update(true, 9000));                                 // still held: no second exit
+        True(!hold.Update(false, 9100) && !hold.Update(true, 9200) && !hold.Update(false, 9500) && !hold.Update(true, 9600)
+            && !hold.Update(true, 11000));                              // a tap, then a hold timed from its own start
+        var quick = new ExitHold(releaseFirst: false);
+        True(!quick.Update(true, 0) && quick.Update(true, 1500));
+    }),
     ("Cemu gets the Wii U GamePad on the XInput slot or on an SDL pad with motion", () =>
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "cemu-plugin")).FullName;
