@@ -1,0 +1,58 @@
+using System.ComponentModel;
+using System.Diagnostics;
+
+/// <summary>
+/// Back + Start on any pad SDL3 reads closes an emulator that has no exit button of its own (Cemu, Ryujinx). The
+/// plugin watches XInput pads itself; this covers the pads only SDL reads, such as Switch-mode pads.
+/// </summary>
+internal static class ExitPad
+{
+    private const int Back = 4, Start = 6;
+
+    internal static int Run(int emulatorId, string sdl, Action<string> write)
+    {
+        using var emulator = Process.GetProcessById(emulatorId);
+        // Never shut SDL down: closing the pad sends it reconfiguration reports while the emulator's SDL still reads it.
+        var pad = GyroPad.Load(sdl);
+        if (pad is null)
+        {
+            write("Pad exit: SDL3.dll is missing or could not start.");
+            return 1;
+        }
+        var open = pad.TryOpen(out var name, requireGyro: false);
+        write($"Pad exit: watching pid {emulatorId}, pad open={open} ({name}).");
+        long nextScan = 0;
+        var wasDown = true; // a press already held when the game appears does not count
+        while (!emulator.HasExited)
+        {
+            if (!pad.TryRead(out var state))
+            {
+                var now = Environment.TickCount64;
+                if (now >= nextScan)
+                {
+                    nextScan = now + 1000;
+                    if (pad.TryOpen(out name, requireGyro: false))
+                        write($"Pad exit: pad opened ({name}).");
+                }
+                Thread.Sleep(50);
+                continue;
+            }
+            var down = state.Pressed(Back) && state.Pressed(Start);
+            if (down && !wasDown && Keyboard.OwnsForeground(emulatorId))
+            {
+                write("Pad exit: Back + Start, closing the emulator.");
+                try
+                {
+                    emulator.CloseMainWindow();
+                    if (!emulator.WaitForExit(3000))
+                        emulator.Kill();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
+                return 0;
+            }
+            wasDown = down;
+            Thread.Sleep(30);
+        }
+        return 0;
+    }
+}

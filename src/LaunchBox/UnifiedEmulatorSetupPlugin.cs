@@ -64,11 +64,11 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             if (canObserve)
                 RecordKnownIssues(directory, Path.GetFullPath(executable), game);
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "ryujinx.exe" or "cemu.exe")
-                StartEscapeExit(executable, launchTime);
+                StartEscapeExit(executable, launchTime, directory);
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
             {
-                StartEscapeExit(executable, launchTime);
+                StartEscapeExit(executable, launchTime, null); // Switch-mode pads: the pad helper's keys send Esc
                 if (PluginSettings.Load(directory) is var display && display.Get("MatchDesktopResolution")
                     && GameOptions.Read(directory, executable, game.ApplicationPath) is var gameOptions
                     && !Model2Wide(display, gameOptions, game)
@@ -238,11 +238,12 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
     private int escapeSession;
     private int model2WindowSession;
 
-    private void StartEscapeExit(string executable, DateTime launchTime)
+    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory)
     {
         var session = Interlocked.Increment(ref escapeSession);
         var path = Path.GetFullPath(executable);
-        new Thread(() => EmulatorInputSession.RunEscapeExit(path, launchTime, () => Volatile.Read(ref escapeSession) == session))
+        new Thread(() => EmulatorInputSession.RunEscapeExit(path, launchTime, () => Volatile.Read(ref escapeSession) == session,
+            pluginDirectory))
         { IsBackground = true, Name = "Unified Emulator Setup Esc exit" }.Start();
     }
 

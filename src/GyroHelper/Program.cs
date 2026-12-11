@@ -20,6 +20,9 @@ using UnifiedEmulatorSetup.Core;
 //     half way down the picture's lower half, where the reel's mouse binding reads it as still (0x80).
 //   --navigate <Big Box pid> --sdl <emulator exe whose SDL2.dll to use> --root <LaunchBox folder>
 //     Turns the pad into Big Box's keyboard keys while Big Box owns the foreground. Exits with Big Box.
+//   --exit-pad <emulator pid>
+//     Back + Start on any pad SDL3 reads (Switch-mode pads included) closes the emulator while it owns the foreground
+//     (Cemu, Ryujinx: they have no exit button of their own). Exits with the emulator.
 
 const int RightStick = 8, DpadUp = 11, DpadDown = 12, DpadLeft = 13, DpadRight = 14;
 var directory = AppContext.BaseDirectory;
@@ -71,6 +74,18 @@ if (arguments.TryGetValue("navigate", out var frontendText) && int.TryParse(fron
     catch (Exception ex)
     {
         Write($"Big Box navigation: failed with {ex.GetType().Name}: {ex.Message}");
+        return 1;
+    }
+}
+if (arguments.TryGetValue("exit-pad", out var exitText) && int.TryParse(exitText, out var exitPid))
+{
+    try
+    {
+        return ExitPad.Run(exitPid, Path.Combine(directory, "SDL3.dll"), Write);
+    }
+    catch (Exception ex)
+    {
+        Write($"Pad exit: failed with {ex.GetType().Name}: {ex.Message}");
         return 1;
     }
 }

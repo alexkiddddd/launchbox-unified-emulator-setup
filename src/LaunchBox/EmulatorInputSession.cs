@@ -41,11 +41,23 @@ internal static class EmulatorInputSession
     /// For emulators whose Esc only leaves full screen (the Model 2 Emulator): Esc pressed while the game is in front
     /// closes it the way its window's close button does, and so does Back + Start on a pad, as with the other emulators.
     /// </summary>
-    internal static void RunEscapeExit(string executable, DateTime launchTime, Func<bool> isCurrent)
+    /// <param name="sdlPadHelper">The plugin folder: its pad helper watches the pads only SDL reads (Switch mode) too.</param>
+    internal static void RunEscapeExit(string executable, DateTime launchTime, Func<bool> isCurrent, string? sdlPadHelper = null)
     {
         using var process = WaitForProcess(executable, launchTime, isCurrent);
         if (process is null)
             return;
+        if (sdlPadHelper is not null)
+        {
+            try
+            {
+                using var helper = PadHelper.Start(sdlPadHelper, "--exit-pad " + process.Id);
+            }
+            catch (Win32Exception ex)
+            {
+                DiagnosticLog.Write($"Back + Start: could not start the pad helper: {ex.Message}");
+            }
+        }
         var wasDown = true; // a press already held when the game appears does not count
         while (isCurrent() && !process.HasExited)
         {
