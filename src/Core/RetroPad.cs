@@ -144,7 +144,7 @@ public sealed record ControlSetup(IReadOnlyDictionary<string, string> Keyboard, 
 public static class GameControls
 {
     public const string FileName = "game-controls.json";
-    public const string Model2 = "model2", Supermodel = "supermodel", Pcsx2 = "pcsx2", Dolphin = "dolphin", Ryujinx = "ryujinx", Cemu = "cemu";
+    public const string Model2 = "model2", Supermodel = "supermodel", Pcsx2 = "pcsx2", Dolphin = "dolphin", Ryujinx = "ryujinx", Cemu = "cemu", Eden = "eden";
 
     public static string Key(string emulator, string rom) => $"{emulator}/{rom.ToLowerInvariant()}";
 
@@ -176,6 +176,7 @@ public static class GameControls
         "dolphin.exe" => Dolphin,
         "ryujinx.exe" => Ryujinx,
         "cemu.exe" => Cemu,
+        "eden.exe" => Eden,
         _ => null
     };
 

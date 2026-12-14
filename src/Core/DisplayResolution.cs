@@ -221,6 +221,13 @@ public static class DisplayResolution
                     && Apply(ryujinx, text => RyujinxInput.Display(text, height, choices.Fullscreen, choices.Sharp, choices.QuietExit)) is { } switchConfig)
                     changed.Add(switchConfig);
                 break;
+            case "eden.exe":
+                var edenData = EdenInput.DataDirectory(folder);
+                var eden = Path.Combine(edenData, "config", "qt-config.ini");
+                if (File.Exists(eden) && IsLocalDirectory(edenData)
+                    && Apply(eden, text => EdenInput.Display(text, height, choices.Sharp, choices.QuietExit)) is { } edenConfig)
+                    changed.Add(edenConfig);
+                break;
             case "cemu.exe":
                 // Full screen, VSync and each resolution graphic pack on the screen's size (see CemuGraphicPacks).
                 var cemuData = CemuInput.DataDirectory(folder);

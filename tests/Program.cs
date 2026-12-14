@@ -6,6 +6,98 @@ var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures");
 var directory = Directory.CreateTempSubdirectory("unified-emulator-setup-");
 var cases = new (string Name, Action Run)[]
 {
+    ("RetroArch on a new install: any RetroArch, --appendconfig added once, the overlay emptied while off", () =>
+    {
+        const string overlay = @"D:\LB\Plugins\UnifiedEmulatorSetup\unified-emulator-setup.input.cfg";
+        True(RetroArchCommandLine.WithOverlay("-L \"cores\\fbneo_libretro.dll\" -f", overlay)
+            == $"-L \"cores\\fbneo_libretro.dll\" -f --appendconfig \"{overlay}\"");
+        True(RetroArchCommandLine.WithOverlay(null, overlay) == $"--appendconfig \"{overlay}\"");
+        var done = RetroArchCommandLine.WithOverlay("-L x.dll", overlay);
+        True(RetroArchCommandLine.HasOverlay(done, overlay) && RetroArchCommandLine.WithOverlay(done, overlay) == done);
+        // The overlay from another LaunchBox folder is replaced; another appended file stays.
+        True(RetroArchCommandLine.WithOverlay(@"-L x.dll --appendconfig ""C:\Old\Plugins\UnifiedEmulatorSetup\unified-emulator-setup.input.cfg"" -f", overlay)
+            == $"-L x.dll --appendconfig \"{overlay}\" -f");
+        True(RetroArchCommandLine.WithOverlay(@"-L x.dll --appendconfig C:\mine.cfg", overlay)
+            == $"-L x.dll --appendconfig \"C:\\mine.cfg|{overlay}\"");
+        True(!RetroArchCommandLine.HasOverlay("-L x.dll", overlay));
+
+        // Settings that name no emulator (a new install with only "Enabled") work for any RetroArch.
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "retroarch-anywhere")).FullName;
+        var json = Path.Combine(plugin, PluginSettings.FileName);
+        var output = Path.Combine(plugin, LaunchPreparation.OverlayName);
+        File.WriteAllText(json, """{"Enabled":true,"RetroBatHotkeys":true}""");
+        True(LaunchPreparation.TryPrepare(plugin, "any-id", "retroarch.exe", readSlots: () => [1]));
+        var lines = File.ReadAllLines(output);
+        True(lines.Contains("input_player1_joypad_index = \"1\"") && lines.Contains("input_exit_emulator_btn = \"nul\""));
+        // Naming another RetroArch, or off: RetroArch's own configuration, not the last game's pad.
+        File.WriteAllText(json, """{"Enabled":true,"EmulatorId":"other"}""");
+        True(!LaunchPreparation.TryPrepare(plugin, "any-id", "retroarch.exe", readSlots: () => [1]));
+        True(!File.ReadAllText(output).Contains("input_player1"));
+        File.WriteAllText(json, """{"Enabled":false}""");
+        True(!LaunchPreparation.TryPrepare(plugin, "any-id", "retroarch.exe", readSlots: () => [1]));
+        True(!File.ReadAllText(output).Contains("input_player1"));
+        // Big Box navigation follows any RetroArch too.
+        File.WriteAllText(json, """{"Enabled":true,"RetroArchSdlFallback":true}""");
+        True(BigBoxNavigation.ReadEmulatorId(plugin) == "");
+    }),
+    ("Eden anywhere: player 1 on the pad by position (HIDAPI order or SDL's mapping), the keyboard without one", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "eden-plugin")).FullName;
+        File.WriteAllText(Path.Combine(plugin, "SDL3.dll"), "");
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "eden-anywhere")).FullName;
+        var exe = Path.Combine(emulator, "eden.exe");
+        File.WriteAllText(exe, "");
+        True(GameControls.EmulatorFor(exe) == GameControls.Eden);
+        // Portable "user" folder, but no settings file yet: nothing happens.
+        var config = Directory.CreateDirectory(Path.Combine(emulator, "user", "config")).FullName;
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => []));
+        var ini = Path.Combine(config, "qt-config.ini");
+        const string original = "[Controls]\r\nenable_raw_input\\default=true\r\nenable_raw_input=false\r\nplayer_0_type\\default=true\r\nplayer_0_type=0\r\nplayer_0_button_a\\default=false\r\nplayer_0_button_a=\"engine:keyboard,code:67,toggle:0\"\r\nplayer_1_button_a\\default=false\r\nplayer_1_button_a=\"engine:keyboard,code:67,toggle:0\"\r\n\r\n[Renderer]\r\nresolution_setup\\default=true\r\nresolution_setup=3\r\n";
+        File.WriteAllText(ini, original);
+        // A Bluetooth Switch-mode pad as SDL3 lists it: Eden names it by its SDL2 GUID (USB bus, CRC zeroed), as Eden wrote it.
+        const string pro = "0500b7e67e0500000920000000006803\t0\tNintendo Switch Pro Controller\t0500b7e67e0500000920000000006803,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1";
+        True(EdenInput.EdenGuid("0500b7e67e0500000920000000006803") == "030000007e0500000920000000006803");
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]));
+        var lines = File.ReadAllLines(ini);
+        const string device = "engine:sdl,port:0,guid:030000007e0500000920000000006803";
+        True(lines.Contains($"player_0_button_a=\"{device},button:1\"") && lines.Contains($"player_0_button_b=\"{device},button:0\""));
+        True(lines.Contains($"player_0_button_x=\"{device},button:3\"") && lines.Contains($"player_0_button_y=\"{device},button:2\""));
+        True(lines.Contains($"player_0_button_dup=\"{device},button:11\"") && lines.Contains($"player_0_button_plus=\"{device},button:6\""));
+        True(lines.Contains($"player_0_button_zr=\"{device},axis:5,threshold:0.500000,invert:+\""));
+        True(lines.Contains($"player_0_lstick=\"{device},axis_x:0,axis_y:1,invert_x:+,invert_y:+,deadzone:0.150000\""));
+        True(lines.Contains("player_0_motionleft=\"engine:sdl,motion:0,port:0,guid:030000007e0500000920000000006803\""));
+        True(lines.Contains("player_0_type\\default=false") && lines.Contains("player_0_button_a\\default=false") && lines.Contains("player_0_connected=true"));
+        True(lines.Count(line => line.StartsWith("player_0_button_a=")) == 1 && lines.Count(line => line.StartsWith("player_0_button_a\\default")) == 1);
+        True(lines.Contains("player_1_button_a=\"engine:keyboard,code:67,toggle:0\"") && lines.Contains("enable_raw_input=false") && lines.Contains("resolution_setup=3"));
+        True(File.ReadAllText(ini + ".original") == original);
+        var once = File.ReadAllText(ini);
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]) && File.ReadAllText(ini) == once);
+        // Any other pad takes SDL's mapping: buttons, the d-pad on a hat, triggers on axes, sticks on the mapped axes.
+        const string xbox = "03000000de2800000512000000007800\t1\tXbox pad\t03000000de2800000512000000007800,Xbox,a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,leftshoulder:b4,rightshoulder:b5,leftstick:b8,rightstick:b9,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,lefttrigger:a2,righttrigger:a5,leftx:a0,lefty:a1,rightx:a3,righty:a4";
+        var xpad = EdenInput.Choose([pro, xbox], 1);
+        True(xpad is { Hidapi: false, Port: 0 } && xpad.Value.Guid == "03000000de2800000512000000007800");
+        var xlines = EdenInput.Render("[Controls]\n", xpad).Split('\n');
+        const string xdev = "engine:sdl,port:0,guid:03000000de2800000512000000007800";
+        True(xlines.Contains($"player_0_button_a=\"{xdev},button:1\"") && xlines.Contains($"player_0_button_plus=\"{xdev},button:7\""));
+        True(xlines.Contains($"player_0_button_dleft=\"{xdev},hat:0,direction:left\"") && xlines.Contains($"player_0_button_zl=\"{xdev},axis:2,threshold:0.500000,invert:+\""));
+        True(xlines.Contains($"player_0_rstick=\"{xdev},axis_x:3,axis_y:4,invert_x:+,invert_y:+,deadzone:0.150000\""));
+        // Two identical pads: the second is port 1. A game's change follows.
+        True(EdenInput.Choose([pro, pro], null) is { Port: 0 } && EdenInput.Choose([pro, pro.Replace("\t0\t", "\t1\t")], 1) is { Port: 1 });
+        var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["a"] = "b" });
+        True(EdenInput.Render("[Controls]\n", EdenInput.Choose([pro], null), swap).Split('\n').Contains($"player_0_button_a=\"{device},button:0\""));
+        // No pad: the plugin's keyboard, Qt key codes; sticks from keys with nested binds escaped.
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => []));
+        var keys = File.ReadAllLines(ini);
+        True(keys.Contains("player_0_button_b=\"engine:keyboard,code:90,toggle:0\"") && keys.Contains("player_0_button_dup=\"engine:keyboard,code:16777235,toggle:0\""));
+        True(keys.Any(line => line.StartsWith("player_0_lstick=\"engine:analog_from_button,up:engine$0keyboard$1code$016777235$1toggle$00,")));
+        True(EdenInput.QtKey("f1") == 0x01000030 && EdenInput.QtKey("enter") == 0x01000004 && EdenInput.QtKey("num5") == '5');
+        // Display: resolution for the screen (2x on 4K) and stopping without asking.
+        var shown = EdenInput.Display(original, 2160, sharp: true, quietExit: true).Replace("\r\n", "\n").Split('\n');
+        True(shown.Contains("resolution_setup=6") && shown.Contains("resolution_setup\\default=false") && shown.Contains("[UI]") && shown.Contains("confirmStop=2"));
+        True(EdenInput.Display(original, 2160, sharp: false, quietExit: false).Contains("resolution_setup=3"));
+        File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.eden.json"), """{"Enabled":false}""");
+        True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]));
+    }),
     ("PCSX2 anywhere: player 1 by position on the pad and the plugin's keyboard, hotkeys added once", () =>
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "pcsx2-plugin")).FullName;
@@ -27,12 +119,12 @@ var cases = new (string Name, Action Run)[]
         True(lines.Contains("LUp = Keyboard/Up") && lines.Contains("LUp = XInput-1/-LeftY") && lines.Contains("R2 = XInput-1/+RightTrigger"));
         True(lines.Contains("Deadzone = 0.2") && lines.Contains("XInput = true") && lines.Contains("SDL = true") && lines.Contains("SettingsVersion = 1"));
         True(!lines.Contains("OpenPauseMenu = Keyboard/Escape") && lines.Contains("OpenPauseMenu = XInput-1/Back & XInput-1/A"));
-        True(lines.Contains("ShutdownVM = Keyboard/Escape") && lines.Contains("ShutdownVM = XInput-1/Back & XInput-1/Start"));
+        True(lines.Contains("ShutdownVM = Keyboard/Escape") && !lines.Any(line => line.StartsWith("ShutdownVM = XInput"))); // Back + Start held: the plugin closes it
         True(File.ReadAllText(ini + ".original") == original);
         var once = File.ReadAllText(ini);
         True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => []));
         var noPad = File.ReadAllLines(ini);
-        True(noPad.Contains("Cross = XInput-0/A") && noPad.Count(line => line.StartsWith("OpenPauseMenu")) == 1 && noPad.Count(line => line.StartsWith("ShutdownVM")) == 2);
+        True(noPad.Contains("Cross = XInput-0/A") && noPad.Count(line => line.StartsWith("OpenPauseMenu")) == 1 && noPad.Count(line => line.StartsWith("ShutdownVM")) == 1);
         True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [1]));
         True(File.ReadAllText(ini) == once);
         True(Pcsx2Input.Render(once, 1, swap).Split('\n').Contains("Cross = Keyboard/X"));
@@ -118,10 +210,13 @@ var cases = new (string Name, Action Run)[]
         True(wii.Contains("[Wiimote1]") && wii.Contains("Extension = Nunchuk") && wii.Contains("Source = 1"));
         True(wii.Contains("Buttons/- = `Back` | `DInput/0/Keyboard Mouse:RSHIFT`"));
         var keys = File.ReadAllText(hotkeys);
-        True(keys.Contains("General/Exit = (`ESCAPE`) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Start`)"));
+        True(keys.Contains("General/Exit = `ESCAPE`") && !keys.Contains(":Start`")); // Back + Start held: the plugin closes Dolphin
         True(keys.Contains("General/Toggle Fullscreen = (@(Alt+RETURN)) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Thumb L`)"));
         True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0]));
-        True(File.ReadAllText(hotkeys).Contains("General/Exit = (`ESCAPE`) | (`XInput/0/Gamepad:Back` & `XInput/0/Gamepad:Start`)"));
+        // An exit chord from an earlier version of the plugin goes; the player's own Esc stays.
+        File.WriteAllText(hotkeys, File.ReadAllText(hotkeys).Replace("General/Exit = `ESCAPE`", "General/Exit = (`ESCAPE`) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Start`)"));
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [0]));
+        True(File.ReadAllText(hotkeys).Contains("General/Exit = `ESCAPE`") && !File.ReadAllText(hotkeys).Contains(":Start`"));
         var swap = new ControlSetup(RetroPad.DefaultKeyboard, new Dictionary<string, string> { ["b"] = "a" });
         True(DolphinInput.Render(0, false, swap)["Buttons/A"] == "`Button B` | `DInput/0/Keyboard Mouse:X`");
         // Triforce: Select and the coin key insert a coin; Test and Service on 0 and 9; the Wii Remote has none.
@@ -168,7 +263,7 @@ var cases = new (string Name, Action Run)[]
         // A fresh Dolphin (no Hotkeys.ini) gets its own defaults plus the chords.
         var fresh = File.ReadAllLines(Path.Combine(other, "Config", "Hotkeys.ini"));
         True(fresh.Contains("General/Stop = ESCAPE") && fresh.Contains("Load State/Load State Slot 3 = F3"));
-        True(fresh.Contains("General/Exit = `XInput/0/Gamepad:Back` & `XInput/0/Gamepad:Start`"));
+        True(!fresh.Any(line => line.StartsWith("General/Exit") && line.Contains("XInput")) && fresh.Any(line => line.Contains("Gamepad:Thumb L")));
         True(!File.Exists(Path.Combine(other, "Config", "Hotkeys.ini.original")));
         True(DolphinInput.Key("keypad2") == "NUMPAD2" && DolphinInput.Key("pageup") == "PRIOR" && DolphinInput.Key("shift") == "LSHIFT");
     }),
@@ -385,7 +480,7 @@ var cases = new (string Name, Action Run)[]
             ("input_player1_y_btn", "3"), ("input_player1_x_btn", "2"),
             ("input_player1_up_btn", "11"), ("input_player1_l_y_minus_axis", "-1"),
             ("input_enable_hotkey_btn", "4"), ("input_menu_toggle_btn", "1"),
-            ("input_exit_emulator_btn", "6"), ("input_save_state_btn", "3"),
+            ("input_exit_emulator_btn", "nul"), ("input_save_state_btn", "3"),
             ("input_load_state_btn", "2"), ("quit_press_twice", "false")
         })
             True(switchLines.Contains($"{key} = \"{value}\""));
@@ -829,7 +924,7 @@ var cases = new (string Name, Action Run)[]
         foreach (var (key, value) in new (string, string)[]
         {
             ("input_player1_select_btn", "7"), ("input_player1_joypad_index", "2"),
-            ("input_enable_hotkey_btn", "7"), ("input_exit_emulator_btn", "6"),
+            ("input_enable_hotkey_btn", "7"), ("input_exit_emulator_btn", "nul"),
             ("input_menu_toggle_btn", "0"), ("input_save_state_btn", "2"),
             ("input_load_state_btn", "3"), ("input_screenshot_btn", "9"),
             ("input_pause_toggle_btn", "8"), ("input_rewind_btn", "h0left"),
@@ -843,7 +938,8 @@ var cases = new (string Name, Action Run)[]
             ("input_toggle_fast_forward_btn", "nul"), ("input_toggle_fast_forward_axis", "nul")
         })
             True(lines.Contains($"{key} = \"{value}\""));
-        True(!lines.Any(line => line.StartsWith("quit_press_twice") || line.StartsWith("input_hotkey_block_delay")
+        True(lines.Contains("quit_press_twice = \"false\"")); // Esc closes at once, like the held Select + Start
+        True(!lines.Any(line => line.StartsWith("input_hotkey_block_delay")
             || line.StartsWith("input_screenshot =") || line.StartsWith("video_")));
         // Other players only get RetroArch's defaults back (undoing a gun game's saved port settings).
         True(lines.Where(line => line.StartsWith("input_player2_")).All(line =>
@@ -891,7 +987,7 @@ var cases = new (string Name, Action Run)[]
         foreach (var expected in new[]
         {
             "Cross = XInput-1/A", "UseProfileHotkeyBindings = true", "OpenPauseMenu = XInput-1/Back & XInput-1/A",
-            "ShutdownVM = XInput-1/Back & XInput-1/Start", "SaveStateToSlot = XInput-1/Back & XInput-1/X",
+            "SaveStateToSlot = XInput-1/Back & XInput-1/X",
             "LoadStateFromSlot = XInput-1/Back & XInput-1/Y", "Screenshot = XInput-1/Back & XInput-1/RightStick",
             "NextSaveStateSlot = XInput-1/Back & XInput-1/DPadUp", "PreviousSaveStateSlot = XInput-1/Back & XInput-1/DPadDown",
             "HoldTurbo = XInput-1/Back & XInput-1/DPadRight", "ToggleSlowMotion = XInput-1/Back & XInput-1/DPadLeft",
@@ -941,7 +1037,7 @@ var cases = new (string Name, Action Run)[]
         {
             "Device = DInput/0/Keyboard Mouse", "General/Open = @(Ctrl+O)", "Value = 42",
             "General/Toggle Pause = (F10) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Button A`)",
-            "General/Exit = (Escape) | (`XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Start`)",
+            "General/Exit = Escape",
             "Save State/Save to Selected Slot = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Button X`",
             "Load State/Load from Selected Slot = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Button Y`",
             "General/Take Screenshot = `XInput/2/Gamepad:Back` & `XInput/2/Gamepad:Thumb R`",
@@ -1151,7 +1247,7 @@ var cases = new (string Name, Action Run)[]
         True(shortcuts.Update(select | south) == null);
         True(shortcuts.Update(select) == null);
         True(shortcuts.Update(select | east) == null); // The frontend owns East.
-        True(shortcuts.Update(select | start) == SupermodelShortcut.Exit);
+        True(shortcuts.Update(select | start) == null); // held 1.5 s, the plugin closes Supermodel (ExitHold)
         shortcuts.Reset();
         True(shortcuts.Update(select | start) == null);
         True(shortcuts.Update(0) == null);

@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-10 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-14 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -9,7 +9,7 @@ with every change that lands on `main`.
 
 | Emulator | State |
 | --- | --- |
-| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution. |
+| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution. Works on a new LaunchBox install with no manual setup; Select + Start held 1.5 s closes it (tested on a second PC). |
 | Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
 | Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
@@ -23,6 +23,9 @@ with every change that lands on `main`.
   on first launch), with V-Sync, keyboard controls and Esc exit. Breath of the Wild (base, update and DLC in one .wua) plays with a
   Switch-mode pad, buttons by position, and Back + Start closes Cemu. Gyro aiming and XInput mode not yet confirmed.
 - **Ryujinx**: set up and installed in a test LaunchBox, not yet played with a game.
+- **Eden (Switch)**: pad by position (Switch-mode order taken from Eden's own mapping), keyboard, display options and
+  exit; installed in a test LaunchBox, not yet played with a game. XInput-mode pads not yet confirmed.
+- **Held Select + Start exit** in Dolphin, PCSX2 and Supermodel: written, not yet tested with a game.
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1
   zip is built the same way and was not installed separately); a game launch from the
   zip install has not been tried yet.

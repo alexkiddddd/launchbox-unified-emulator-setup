@@ -71,7 +71,7 @@ public static class Pcsx2Input
             var values = new List<string>();
             if (action == "ShutdownVM")
                 values.Add(Escape);
-            if (hotkeys)
+            if (hotkeys && button is not null)
                 values.Add($"{source}Back & {source}{button}");
             chords.Add((action, values));
         }
@@ -227,12 +227,13 @@ public static class DolphinInput
     {
         var source = (device ?? XInputDevice(slot)) + ":";
         var bindings = EmulatorHotkeys.DolphinBindings.ToDictionary(item => item.Action,
-            item => $"`{source}Back` & `{source}{item.Button}`", StringComparer.OrdinalIgnoreCase);
+            item => item.Button is null ? "" : $"`{source}Back` & `{source}{item.Button}`", StringComparer.OrdinalIgnoreCase);
         return IniSection.Merge(ini, "Hotkeys", bindings, combine: (previous, chord) =>
         {
             // Earlier chords of the plugin (any slot) go, the player's own bindings stay.
             var own = TopLevel(previous.Trim()).Select(Unwrap).Where(part => part.Length > 0 && !IsPluginChord(part)).ToList();
-            return own.Count == 0 ? chord : string.Join(" | ", own.Append(chord).Select(part => $"({part})"));
+            var parts = chord.Length == 0 ? own : own.Append(chord).ToList();
+            return parts.Count switch { 0 => "", 1 => parts[0], _ => string.Join(" | ", parts.Select(part => $"({part})")) };
         });
     }
 

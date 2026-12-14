@@ -4,9 +4,9 @@ public enum SupermodelShortcut { Exit, Pause, SaveState, LoadState, ChangeSlot, 
 
 public sealed class SupermodelShortcuts
 {
+    // No Select + Start: held 1.5 s it closes Supermodel through the plugin (see ExitHold), never at the first press.
     private static readonly (ushort Button, SupermodelShortcut Shortcut)[] Bindings =
     [
-        (0x0010, SupermodelShortcut.Exit),
         (0x1000, SupermodelShortcut.Pause),
         (0x4000, SupermodelShortcut.SaveState),
         (0x8000, SupermodelShortcut.LoadState),

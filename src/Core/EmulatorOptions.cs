@@ -39,6 +39,12 @@ public static class EmulatorOptions
             new("CemuFullscreen", "OptFullscreen", true, false),
             new("CemuSharp", "CemuSharp", true, true, "ResolutionScreen", "ResolutionNative"),
             new("CemuVSync", "OptVSync", true, true)
+        ]),
+        // Eden's full screen comes from its command line (-f), so it has no switch here.
+        new(GameControls.Eden, "Eden",
+        [
+            new("EdenSharp", "EdenSharp", true, true, "ResolutionScreen", "ResolutionNative"),
+            new("EdenQuietExit", "OptQuietExit", true, false)
         ])
     ];
 
@@ -75,8 +81,10 @@ public static class EmulatorOptions
     public static ConsoleDisplay Display(PluginSettings settings, IReadOnlyDictionary<string, bool> game, string kind)
     {
         var prefix = kind == GameControls.Dolphin ? "Dolphin" : kind == GameControls.Ryujinx ? "Ryujinx"
-            : kind == GameControls.Cemu ? "Cemu" : "Pcsx2";
+            : kind == GameControls.Cemu ? "Cemu" : kind == GameControls.Eden ? "Eden" : "Pcsx2";
         bool Get(string name) => Value(settings, game, prefix + name);
+        if (kind == GameControls.Eden)
+            return new ConsoleDisplay(true, Get("Sharp"), true, Get("QuietExit"));
         if (kind == GameControls.Cemu)
             return new ConsoleDisplay(Get("Fullscreen"), Get("Sharp"), Get("VSync"), true);
         if (kind == GameControls.Ryujinx)

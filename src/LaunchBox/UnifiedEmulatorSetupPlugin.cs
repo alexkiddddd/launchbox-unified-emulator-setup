@@ -30,6 +30,9 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 : Path.GetFullPath(Path.Combine(directory, "..", "..", emulator.ApplicationPath));
             var launchTime = DateTime.UtcNow;
             var canObserve = Path.IsPathFullyQualified(executable) && File.Exists(executable);
+            // A game given its own command line since LaunchBox started (another core, say) still needs --appendconfig.
+            if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase))
+                RetroArchSetup.Ensure(directory, game);
             Action<int>? observeCoin = canObserve ? slot => StartInputSession(executable, slot, launchTime, false) : null;
             Action? observeSupermodel = canObserve ? () => StartInputSession(executable, 0, launchTime, true) : null;
             Func<SdlGamepad?>? readSdl = canObserve ? () => WindowsSdl2.ReadGamepad(executable) : null;
@@ -63,7 +66,12 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}.");
             if (canObserve)
                 RecordKnownIssues(directory, Path.GetFullPath(executable), game);
-            if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "ryujinx.exe" or "cemu.exe")
+            if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "ryujinx.exe" or "cemu.exe" or "eden.exe")
+                StartEscapeExit(executable, launchTime, directory);
+            // The same everywhere: Back + Start held 1.5 s (or Esc) closes these too; their own pad exit chords are gone.
+            if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "retroarch.exe" or "dolphin.exe"
+                    or "pcsx2-qt.exe" or "supermodel.exe"
+                && PluginSettings.Load(directory).Get("Enabled"))
                 StartEscapeExit(executable, launchTime, directory);
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
@@ -82,9 +90,9 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
         }
     }
 
-    /// <summary>The platform's own command line when it has one, else the emulator's.</summary>
+    /// <summary>The game's own command line when it has one, else the platform's, else the emulator's.</summary>
     private static string? CommandLine(IGame game, IEmulator emulator) =>
-        emulator.GetAllEmulatorPlatforms()?
+        !string.IsNullOrWhiteSpace(game.CommandLine) ? game.CommandLine : emulator.GetAllEmulatorPlatforms()?
             .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
             .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
 
@@ -160,9 +168,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 return;
             }
             // The platform's own command line when it has one (RetroArch names its core there).
-            var commandLine = emulator.GetAllEmulatorPlatforms()?
-                .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
-                .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
+            var commandLine = CommandLine(game, emulator);
             // Model 2: widescreen (the game's LUA script) in its own full screen at the desktop's size;
             // in 4:3, its full screen in a 4:3 display mode when the monitor has one, else its window.
             var wide = Model2Wide(settings, own, game);
@@ -213,10 +219,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
     {
         var root = Path.GetFullPath(Path.Combine(pluginDirectory, "..", ".."));
         var retroArch = Path.GetDirectoryName(Path.GetFullPath(executable))!;
-        var commandLine = emulator.GetAllEmulatorPlatforms()?
-            .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
-            .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
-        var core = Lightgun.CorePath(commandLine, retroArch);
+        var core = Lightgun.CorePath(CommandLine(game, emulator), retroArch);
         var content = string.IsNullOrWhiteSpace(game.ApplicationPath) ? null
             : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath) ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath));
         var port = core is null || content is null ? null : Lightgun.FindPort(retroArch, core, content);

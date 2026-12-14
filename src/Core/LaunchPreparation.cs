@@ -6,6 +6,7 @@ namespace UnifiedEmulatorSetup.Core;
 public static class LaunchPreparation
 {
     public const string OverlayName = "unified-emulator-setup.input.cfg";
+    internal const string OffOverlay = "# Unified Emulator Setup is off for this RetroArch: its own configuration applies.\n";
     private static readonly IReadOnlyDictionary<string, string> UnassignedDolphinDevice =
         new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -150,6 +151,19 @@ public static class LaunchPreparation
             return PrepareCemu(cemuDirectory, cemuSlot, sdlPad, controls);
         }
 
+        // Eden anywhere, like Ryujinx: the pad on the XInput slot, else the first pad SDL3 lists (see EdenInput).
+        if (string.Equals(executable, "eden.exe", StringComparison.OrdinalIgnoreCase))
+        {
+            if (!Path.IsPathFullyQualified(executablePath!)
+                || Path.GetDirectoryName(Path.GetFullPath(executablePath!)) is not { } edenDirectory || !IsLocalDirectory(edenDirectory)
+                || ReadOptional("unified-emulator-setup.eden.json") is { Enabled: false } or { GenericXInput: false })
+                return false;
+            var edenSlot = readSlots?.Invoke()?.Where(slot => slot is >= 0 and < 4).Select(slot => (int?)slot).Min();
+            var edenSdl = Path.Combine(directory, "SDL3.dll");
+            var edenPad = readSdlPads is not null && File.Exists(edenSdl) ? EdenInput.Choose(readSdlPads(edenSdl) ?? [], edenSlot) : null;
+            return PrepareEden(edenDirectory, edenPad, controls);
+        }
+
         if (!isRetroArch && !isPcsx2 && !isDolphin)
             return false;
 
@@ -157,6 +171,14 @@ public static class LaunchPreparation
         var isWii = wiiSettings is not null;
         var settings = wiiSettings ?? ReadMatchingSettings(isDolphin ? "unified-emulator-setup.dolphin.json"
             : isPcsx2 ? "unified-emulator-setup.pcsx2.json" : "unified-emulator-setup.json");
+        if (settings is null && isRetroArch)
+        {
+            // Off: RetroArch still reads the overlay through --appendconfig, so it must not keep the last game's pad.
+            var overlay = Path.Combine(directory, OverlayName);
+            if (File.Exists(overlay) && File.ReadAllText(overlay) != OffOverlay)
+                Publish(overlay, Encoding.UTF8.GetBytes(OffOverlay));
+            return false;
+        }
         if (settings is null)
         {
             // PCSX2 and Dolphin anywhere: no settings file for this emulator, recognised by the executable's name.
@@ -243,10 +265,10 @@ public static class LaunchPreparation
             if (isRetroArch)
             {
                 if (sdl is SdlGamepad pad)
-                    return RetroArchOverlay.RenderSdl(pad, settings.RetroBatHotkeys, settings.RetroArchDirectExit)
+                    return RetroArchOverlay.RenderSdl(pad, settings.RetroBatHotkeys, directExit: true)
                         + Lightgun.RenderResets(gunPort)
                         + (gunPort is int port ? Lightgun.RenderBindings(port, pad.Index) : Lightgun.RenderMenuMouse());
-                return RetroArchOverlay.RenderGeneric(slot, settings.RetroBatHotkeys, settings.RetroArchDirectExit,
+                return RetroArchOverlay.RenderGeneric(slot, settings.RetroBatHotkeys, directExit: true,
                     releaseCoin, settings.RetroArchSdlFallback)
                     + (slot is null ? "" : Lightgun.RenderResets(null) + Lightgun.RenderMenuMouse());
             }
@@ -297,8 +319,14 @@ public static class LaunchPreparation
             using var stream = File.OpenRead(path);
             var candidate = JsonSerializer.Deserialize<Settings>(stream)
                 ?? throw new InvalidDataException($"Expected a {filename} settings object.");
-            return candidate.Enabled && string.Equals(candidate.EmulatorId, emulatorId, StringComparison.OrdinalIgnoreCase)
-                ? candidate : null;
+            if (!candidate.Enabled)
+                return null;
+            if (string.Equals(candidate.EmulatorId, emulatorId, StringComparison.OrdinalIgnoreCase))
+                return candidate;
+            // RetroArch anywhere: a settings file that names no emulator (a new install) is for any RetroArch,
+            // with the generic pad.
+            return isRetroArch && string.IsNullOrEmpty(candidate.EmulatorId) && filename == PluginSettings.FileName
+                ? candidate with { GenericXInput = true } : null;
         }
     }
 
@@ -380,6 +408,20 @@ public static class LaunchPreparation
             return false;
         Update(Path.Combine(profiles, "controller0.xml"), text => CemuInput.Render(text, slot, sdl, controls));
         return slot is not null || sdl is not null;
+    }
+
+    /// <summary>
+    /// Player 1 in Eden's qt-config.ini (see <see cref="EdenInput"/>), on the keyboard without a pad; nothing until Eden
+    /// has made its settings file. True when a pad was set.
+    /// </summary>
+    internal static bool PrepareEden(string directory, EdenInput.Pad? pad, ControlSetup? controls, string? appData = null)
+    {
+        var data = EdenInput.DataDirectory(directory, appData);
+        var config = Path.Combine(data, "config", "qt-config.ini");
+        if (!File.Exists(config) || !IsLocalDirectory(data))
+            return false;
+        Update(config, text => EdenInput.Render(text, pad, controls));
+        return pad is not null;
     }
 
     /// <summary>Writes the changed file when it differs; a file the player had is kept once as .original.</summary>

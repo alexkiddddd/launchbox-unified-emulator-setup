@@ -21,7 +21,10 @@ public static class BigBoxNavigation
 {
     public const int SdlUp = 11, SdlDown = 12, SdlLeft = 13, SdlRight = 14;
 
-    /// <summary>Returns the RetroArch emulator id whose SDL2 library is used, or null when navigation is off.</summary>
+    /// <summary>
+    /// Returns the RetroArch emulator id whose SDL2 library is used, "" for any RetroArch (a settings file that names
+    /// none, as on a new install), or null when navigation is off.
+    /// </summary>
     public static string? ReadEmulatorId(string pluginDirectory)
     {
         var path = Path.Combine(pluginDirectory, "unified-emulator-setup.json");
@@ -33,11 +36,12 @@ public static class BigBoxNavigation
             var root = document.RootElement;
             bool Flag(string name, bool fallback) => root.TryGetProperty(name, out var value)
                 ? value.ValueKind == JsonValueKind.True : fallback;
-            if (!Flag("Enabled", false) || !Flag("GenericXInput", false) || !Flag("RetroArchSdlFallback", false)
+            var id = root.TryGetProperty("EmulatorId", out var value) && value.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(value.GetString()) ? value.GetString() : null;
+            if (!Flag("Enabled", false) || !Flag("GenericXInput", id is null) || !Flag("RetroArchSdlFallback", false)
                 || !Flag("BigBoxSdlNavigation", true))
                 return null;
-            return root.TryGetProperty("EmulatorId", out var id) && id.ValueKind == JsonValueKind.String
-                && !string.IsNullOrWhiteSpace(id.GetString()) ? id.GetString() : null;
+            return id ?? "";
         }
         catch (JsonException)
         {

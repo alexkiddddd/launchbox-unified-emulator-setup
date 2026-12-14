@@ -5,9 +5,30 @@ All notable changes to this project. Dates are when the change was first used in
 ## [Unreleased]
 
 ### Exit
-- Back + Start (Select + Start) must now be held for 1.5 seconds to close Cemu, Ryujinx and the Model 2 Emulator,
-  and Model 2 / Supermodel games played with a Switch-mode pad, so pressing both by accident never quits a game
-  without saving. Esc still closes at once. RetroArch, Dolphin and PCSX2 handle the combination themselves.
+- Back + Start (Select + Start) held for 1.5 seconds now closes the game in every emulator the plugin sets up:
+  RetroArch, Dolphin, PCSX2, Supermodel, Model 2, Cemu, Ryujinx and Eden, so pressing both by accident never quits a
+  game without saving. Esc still closes at once. The emulators' own immediate Select + Start exit chords are no longer
+  written (earlier ones are removed; the player's own bindings stay), and the "Exit RetroArch without confirming"
+  switch is gone.
+
+### RetroArch on a new install
+- RetroArch works with no manual setup: settings that name no emulator (a new install) apply to any RetroArch, and
+  at LaunchBox / Big Box startup the plugin adds `--appendconfig` for its pad settings to RetroArch's command lines
+  (the emulator's, each platform's and a game's own; an older path of the file is replaced). While the controller
+  part is off, RetroArch gets an empty overlay instead of the last game's pad.
+- A game's own command line (another core, say) is now used to find the core.
+- Big Box navigation with SDL pads also works without a chosen emulator (any RetroArch).
+
+### Eden (Switch) — new
+- Player 1 on the pad by position: Switch-mode and other HIDAPI pads with Eden's own button order, other pads through
+  SDL's mapping; motion (gyro) on. With no pad, the keyboard from the RetroArch keyboard binds. Game control changes
+  are followed. Display: resolution for the screen and stop without asking. Esc or Back + Start held closes Eden.
+- The pad helper's `--sdl-pads` prints SDL's gamepad mapping as a fourth column.
+
+### Settings window
+- The main page's option texts were rewritten in all six languages to say plainly what each option does.
+- The status tab shows the emulators the plugin recognises by itself (PCSX2, Dolphin, Ryujinx, Eden, Cemu) as set up,
+  instead of "not set up".
 
 ### Cemu (Wii U) — new
 - The Wii U GamePad is set on the first XInput pad, or on a Switch-mode pad through SDL with motion (gyro) on.

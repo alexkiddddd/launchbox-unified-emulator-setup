@@ -28,7 +28,7 @@ public static class RetroArchOverlay
     private static readonly int[] NintendoFaceButtons = [1, 0, 3, 2];
     private static readonly (string Control, string Action)[] RetroBatHotkeys =
     [
-        ("select", "enable_hotkey"), ("start", "exit_emulator"), ("b", "menu_toggle"),
+        ("select", "enable_hotkey"), ("b", "menu_toggle"),
         ("y", "save_state"), ("x", "load_state"), ("r3", "screenshot"), ("l3", "pause_toggle"),
         ("up", "state_slot_increase"), ("down", "state_slot_decrease"),
         ("left", "rewind"), ("right", "hold_fast_forward"),
@@ -111,6 +111,8 @@ public static class RetroArchOverlay
             }
 
             // The current layout reserves East for the frontend and uses hold-to-fast-forward.
+            // Select + Start held 1.5 s closes RetroArch through the plugin (see ExitHold), never at the first press.
+            WriteHotkey("exit_emulator", "nul", "nul");
             WriteHotkey("reset", "nul", "nul");
             WriteHotkey("toggle_fast_forward", "nul", "nul");
             AddSetting("input_menu_toggle_gamepad_combo", "0");

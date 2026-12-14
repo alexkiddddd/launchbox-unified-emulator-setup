@@ -52,15 +52,15 @@ if (args is ["--probe"])
 if (args is ["--sdl-pads", var emulatorSdl])
 {
     // For emulators that name pads by their SDL3 GUID (Ryujinx): their own SDL3.dll with their joystick hints, one
-    // line per gamepad in SDL's order, "guid bytes as hex<TAB>XInput player index or -1<TAB>name".
+    // line per gamepad in SDL's order, "guid bytes as hex<TAB>XInput player index or -1<TAB>name<TAB>SDL mapping".
     using var lister = GyroPad.Load(emulatorSdl, ryujinxHints: true);
     if (lister is null)
     {
         Console.WriteLine("error\tSDL3.dll is missing or could not start");
         return 1;
     }
-    foreach (var (guid, player, name) in lister.Gamepads())
-        Console.WriteLine($"{guid}\t{player}\t{name.Replace('\t', ' ')}");
+    foreach (var (guid, player, name, mapping) in lister.Gamepads())
+        Console.WriteLine($"{guid}\t{player}\t{name.Replace('\t', ' ')}\t{mapping.Replace('\t', ' ')}");
     return 0;
 }
 var arguments = ReadArguments(args);
@@ -522,15 +522,19 @@ internal sealed class GyroPad : IDisposable
         return found;
     }
 
-    /// <summary>Every gamepad in SDL's order: its GUID bytes as hex, its XInput player index (-1 if none) and name.</summary>
-    internal List<(string Guid, int Player, string Name)> Gamepads()
+    /// <summary>
+    /// Every gamepad in SDL's order: its GUID bytes as hex, its XInput player index (-1 if none), name and SDL's
+    /// gamepad mapping (which joystick button, hat or axis is each gamepad input; empty if SDL gives none).
+    /// </summary>
+    internal List<(string Guid, int Player, string Name, string Mapping)> Gamepads()
     {
         var joysticks = Resolve<GetGamepads>("SDL_GetJoysticks");
         var joystickName = Resolve<NameForId>("SDL_GetJoystickNameForID");
         var isGamepad = Resolve<IsGamepad>("SDL_IsGamepad");
         var guid = Resolve<GuidForId>("SDL_GetJoystickGUIDForID");
         var player = Resolve<PlayerForId>("SDL_GetJoystickPlayerIndexForID");
-        var found = new List<(string, int, string)>();
+        var mappingFor = Resolve<NameForId>("SDL_GetGamepadMappingForID");
+        var found = new List<(string, int, string, string)>();
         pump();
         update();
         var list = joysticks(out var count);
@@ -545,7 +549,11 @@ internal sealed class GyroPad : IDisposable
                 var bytes = new byte[16];
                 BitConverter.TryWriteBytes(bytes.AsSpan(0, 8), value.Low);
                 BitConverter.TryWriteBytes(bytes.AsSpan(8, 8), value.High);
-                found.Add((Convert.ToHexStringLower(bytes), player(id), Marshal.PtrToStringUTF8(joystickName(id)) ?? "?"));
+                var text = mappingFor(id);
+                var mapping = text == 0 ? "" : Marshal.PtrToStringUTF8(text) ?? "";
+                if (text != 0)
+                    free(text);
+                found.Add((Convert.ToHexStringLower(bytes), player(id), Marshal.PtrToStringUTF8(joystickName(id)) ?? "?", mapping));
             }
         }
         finally

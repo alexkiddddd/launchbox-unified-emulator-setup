@@ -18,8 +18,11 @@ public sealed class BigBoxNavigationPlugin : ISystemEventsPlugin
         // Settings saved while the plugin was called Controller Manager get their new names before anything reads them.
         if (eventType is SystemEventTypes.LaunchBoxStartupCompleted or SystemEventTypes.BigBoxStartupCompleted
             && Path.GetDirectoryName(typeof(BigBoxNavigationPlugin).Assembly.Location) is { Length: > 0 } pluginDirectory)
+        {
             foreach (var renamed in OldPluginNames.Migrate(pluginDirectory))
                 DiagnosticLog.Write($"Setup: old settings file renamed to {Path.GetFileName(renamed)}.");
+            RetroArchSetup.Ensure(pluginDirectory);
+        }
         if (eventType == SystemEventTypes.BigBoxStartupCompleted)
             Start();
         else if (eventType == SystemEventTypes.BigBoxShutdownBeginning)
@@ -34,7 +37,10 @@ public sealed class BigBoxNavigationPlugin : ISystemEventsPlugin
         if (string.IsNullOrEmpty(directory))
             return;
         var emulatorId = BigBoxNavigation.ReadEmulatorId(directory);
-        var executable = emulatorId is null ? null : PluginHelper.DataManager.GetEmulatorById(emulatorId)?.ApplicationPath;
+        var executable = emulatorId is null ? null : emulatorId.Length > 0
+            ? PluginHelper.DataManager.GetEmulatorById(emulatorId)?.ApplicationPath
+            : PluginHelper.DataManager.GetAllEmulators().Select(emulator => emulator.ApplicationPath)
+                .FirstOrDefault(path => Path.GetFileName(path ?? "").Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase));
         if (string.IsNullOrWhiteSpace(executable))
             return;
 

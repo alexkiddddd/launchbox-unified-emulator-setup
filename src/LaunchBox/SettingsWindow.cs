@@ -262,6 +262,9 @@ internal sealed class SettingsWindow : Window
         ("Dolphin (Wii)", "unified-emulator-setup.dolphin-wii.json", ["dolphin.exe"]),
         ("Model 2", "unified-emulator-setup.model2.json", ["emulator.exe", "emulator_multicpu.exe"]),
         ("Supermodel", "unified-emulator-setup.supermodel.json", ["supermodel.exe"]),
+        ("Ryujinx", "unified-emulator-setup.ryujinx.json", ["ryujinx.exe"]),
+        ("Eden", "unified-emulator-setup.eden.json", ["eden.exe"]),
+        ("Cemu", "unified-emulator-setup.cemu.json", ["cemu.exe"]),
     ];
 
     private StackPanel BuildStatus()
@@ -326,13 +329,19 @@ internal sealed class SettingsWindow : Window
             // Model 2 and Supermodel need no settings file: the plugin knows them by EMULATOR.INI or Config\Supermodel.ini.
             if (file is "unified-emulator-setup.model2.json" or "unified-emulator-setup.supermodel.json" && !File.Exists(path))
                 return AutoInLaunchBox() is { } title ? t.Format("EmulatorAuto", title) : t["EmulatorAbsent"];
+            // The others are recognised by their executable too: no settings file (or one that names no emulator)
+            // means the first LaunchBox emulator with that executable.
             if (!File.Exists(path))
-                return InLaunchBox() ? t["NoEmulator"] : t["EmulatorAbsent"];
+                return FirstInLaunchBox() is { } found ? t.Format("EmulatorOn", found) : t["EmulatorAbsent"];
             using var document = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
             var root = document.RootElement;
-            if (!root.TryGetProperty("Enabled", out var enabled) || enabled.ValueKind != System.Text.Json.JsonValueKind.True
-                || !root.TryGetProperty("EmulatorId", out var id) || id.GetString() is not { Length: > 0 } emulatorId)
-                return InLaunchBox() ? t["NoEmulator"] : t["EmulatorAbsent"];
+            var on = root.TryGetProperty("Enabled", out var enabled) ? enabled.ValueKind == System.Text.Json.JsonValueKind.True
+                : file != PluginSettings.FileName;
+            if (!on || root.TryGetProperty("GenericXInput", out var generic) && generic.ValueKind == System.Text.Json.JsonValueKind.False
+                && !root.TryGetProperty("EmulatorId", out _))
+                return FirstInLaunchBox() is null ? t["EmulatorAbsent"] : t["NoEmulator"];
+            if (!root.TryGetProperty("EmulatorId", out var id) || id.GetString() is not { Length: > 0 } emulatorId)
+                return FirstInLaunchBox() is { } any ? t.Format("EmulatorOn", any) : t["EmulatorAbsent"];
             var emulator = PluginHelper.DataManager?.GetEmulatorById(emulatorId);
             return t.Format("EmulatorOn", emulator?.Title ?? emulatorId);
         }
@@ -341,9 +350,9 @@ internal sealed class SettingsWindow : Window
             return t.Format("Failed", ex.Message);
         }
 
-        // Whether LaunchBox has an emulator with one of these executables (it could then be set up for the plugin).
-        bool InLaunchBox() => PluginHelper.DataManager?.GetAllEmulators()?.Any(emulator =>
-            executables.Contains(Path.GetFileName(emulator.ApplicationPath ?? ""), StringComparer.OrdinalIgnoreCase)) == true;
+        // The first LaunchBox emulator with one of these executables, by its title.
+        string? FirstInLaunchBox() => PluginHelper.DataManager?.GetAllEmulators()?.FirstOrDefault(emulator =>
+            executables.Contains(Path.GetFileName(emulator.ApplicationPath ?? ""), StringComparer.OrdinalIgnoreCase))?.Title;
 
         // The title of a LaunchBox emulator the plugin recognises by itself (LaunchBox keeps paths relative to its folder).
         string? AutoInLaunchBox() => PluginHelper.DataManager?.GetAllEmulators()?.FirstOrDefault(emulator =>
@@ -707,6 +716,8 @@ internal sealed class SettingsWindow : Window
                 controls = RyujinxInput.Controls();
             else if (kind == GameControls.Cemu)
                 controls = CemuInput.Controls();
+            else if (kind == GameControls.Eden)
+                controls = EdenInput.Controls();
             else if (kind == GameControls.Dolphin)
                 controls = DolphinInput.Controls(game.Platform?.Contains("Wii", StringComparison.OrdinalIgnoreCase) == true);
             else

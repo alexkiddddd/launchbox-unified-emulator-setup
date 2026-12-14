@@ -16,7 +16,6 @@ public sealed class PluginSettings
     [
         ("Enabled", false),
         ("RetroBatHotkeys", false),
-        ("RetroArchDirectExit", false),
         ("RetroArchSdlFallback", false),
         ("BigBoxSdlNavigation", true),
         ("RetroArchGyroAim", true)
