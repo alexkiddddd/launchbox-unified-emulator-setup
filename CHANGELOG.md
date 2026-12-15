@@ -19,6 +19,11 @@ All notable changes to this project. Dates are when the change was first used in
 - A game's own command line (another core, say) is now used to find the core.
 - Big Box navigation with SDL pads also works without a chosen emulator (any RetroArch).
 
+### Model 2
+- Full screen works on a fresh Model 2 Emulator: the plugin also sets `FullMode=4` (the Video menu's "Custom (Set
+  in .ini)"), so the emulator uses the size the plugin writes. A fresh EMULATOR.INI has `FullMode=0` (640x480), and
+  the emulator closed at once on a 1920x1080 monitor.
+
 ### Eden (Switch) — new
 - Player 1 on the pad by position: Switch-mode and other HIDAPI pads with Eden's own button order, other pads through
   SDL's mapping; motion (gyro) on. With no pad, the keyboard from the RetroArch keyboard binds. Game control changes

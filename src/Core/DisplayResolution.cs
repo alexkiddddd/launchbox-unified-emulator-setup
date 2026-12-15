@@ -154,11 +154,13 @@ public static class DisplayResolution
     /// EMULATOR.INI with FullScreenWidth and FullScreenHeight in [Renderer] (for the Video menu's full screen), but
     /// AutoFull=0 and WideScreenWindow=0: the emulator's full screen stretches the 4:3 picture, so, like RetroBat, the
     /// game runs in a 4:3 window that the plugin places centred over the monitor. With <paramref name="stretch"/> the
-    /// emulator's own full screen (AutoFull=1), stretched to the whole screen.
+    /// emulator's own full screen (AutoFull=1), stretched to the whole screen. FullMode=4 is the Video menu's "Custom
+    /// (Set in .ini)": the emulator reads FullScreenWidth and FullScreenHeight only then (0-3 are 640x480 to 1280x1024,
+    /// and a fresh EMULATOR.INI has 0, which closed the emulator at once on a 1920x1080 monitor).
     /// </summary>
     public static string Model2(string ini, int width, int height, bool stretch = false) => stretch
-        ? SetKeys(ini, "Renderer", [("FullScreenWidth", Number(width)), ("FullScreenHeight", Number(height)), ("AutoFull", "1")], "=")
-        : SetKeys(ini, "Renderer", [("FullScreenWidth", Number(width)), ("FullScreenHeight", Number(height)), ("AutoFull", "0"),
+        ? SetKeys(ini, "Renderer", [("FullScreenWidth", Number(width)), ("FullScreenHeight", Number(height)), ("FullMode", "4"), ("AutoFull", "1")], "=")
+        : SetKeys(ini, "Renderer", [("FullScreenWidth", Number(width)), ("FullScreenHeight", Number(height)), ("FullMode", "4"), ("AutoFull", "0"),
             ("WideScreenWindow", "0")], "=");
 
     /// <summary>

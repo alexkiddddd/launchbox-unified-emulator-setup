@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-14 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-15 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -13,7 +13,7 @@ with every change that lands on `main`.
 | Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
 | Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
-| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen. |
+| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen. Full screen tested on a fresh install on a second PC. |
 | Supermodel | All 25 tested Model 3 games except L.A. Machineguns; analog steering and rumble with Switch-mode pads; gyro guns and Star Wars Trilogy. |
 | Big Box | Menu and Pause Screen navigation with Switch-mode pads. |
 

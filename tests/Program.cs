@@ -1890,11 +1890,11 @@ var cases = new (string Name, Action Run)[]
     }),
     ("Model 2 gets the desktop resolution in [Renderer] and keeps comments, other keys and other sections", () =>
     {
-        const string ini = "[Renderer]\r\nForceSync=1\r\nFullScreenWidth=640\t\t;Width\r\nFullScreenHeight=480\r\nWideScreenWindow=1\r\nAutoFull=1\t;menu\r\n\r\n[Input]\r\nXInput=1\r\n";
+        const string ini = "[Renderer]\r\nForceSync=1\r\nFullScreenWidth=640\t\t;Width\r\nFullScreenHeight=480\r\nWideScreenWindow=1\r\nFullMode=0\t;menu\r\nAutoFull=1\t;menu\r\n\r\n[Input]\r\nXInput=1\r\n";
         True(DisplayResolution.Model2(ini, 2560, 1440)
-            == "[Renderer]\r\nForceSync=1\r\nFullScreenWidth=2560\t\t;Width\r\nFullScreenHeight=1440\r\nWideScreenWindow=0\r\nAutoFull=0\t;menu\r\n\r\n[Input]\r\nXInput=1\r\n");
+            == "[Renderer]\r\nForceSync=1\r\nFullScreenWidth=2560\t\t;Width\r\nFullScreenHeight=1440\r\nWideScreenWindow=0\r\nFullMode=4\t;menu\r\nAutoFull=0\t;menu\r\n\r\n[Input]\r\nXInput=1\r\n");
         True(DisplayResolution.Model2("[Renderer]\nForceSync=1\n[Input]\n", 1920, 1080)
-            == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nAutoFull=0\nWideScreenWindow=0\nForceSync=1\n[Input]\n");
+            == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nFullMode=4\nAutoFull=0\nWideScreenWindow=0\nForceSync=1\n[Input]\n");
     }),
     ("The Model 2 Emulator is told the folder of the game's ROM in [RomDirs], keeping the other folders", () =>
     {
@@ -1975,12 +1975,12 @@ var cases = new (string Name, Action Run)[]
         True(DisplayResolution.Prepare(Path.Combine(model2, "emulator_multicpu.exe"), 1920, 1080).Count == 0); // no [Input]
         File.AppendAllText(model2Ini, "[Input]\r\n");
         True(DisplayResolution.Prepare(Path.Combine(model2, "EMULATOR.EXE"), 1920, 1080).SequenceEqual([model2Ini]));
-        True(File.ReadAllText(model2Ini) == "[Renderer]\r\nAutoFull=0\r\nWideScreenWindow=0\r\nFullScreenWidth=1920\r\nFullScreenHeight=1080\r\n[Input]\r\n");
+        True(File.ReadAllText(model2Ini) == "[Renderer]\r\nFullMode=4\r\nAutoFull=0\r\nWideScreenWindow=0\r\nFullScreenWidth=1920\r\nFullScreenHeight=1080\r\n[Input]\r\n");
         True(DisplayResolution.Prepare(Path.Combine(model2, "pcsx2-qt.exe"), 1920, 1080).Count == 0);
         True(PluginSettings.EmulatorSwitches.Contains(("MatchDesktopResolution", true)) && PluginSettings.EmulatorSwitches.Contains(("SupermodelWidescreen", false))
             && PluginSettings.EmulatorSwitches.Contains(("Model2Widescreen", false)));
         True(DisplayResolution.Model2("[Renderer]\nAutoFull=0\nWideScreenWindow=0\n", 1920, 1080, stretch: true)
-            == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nAutoFull=1\nWideScreenWindow=0\n");
+            == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nFullMode=4\nAutoFull=1\nWideScreenWindow=0\n");
         // Model 2 in 4:3: the 4:3 mode as tall as the desktop, else the tallest lower one, none on a 4:3 desktop.
         (int, int)[] modes = [(1920, 1200), (1600, 1200), (1440, 1080), (1280, 960), (1024, 768), (800, 600)];
         True(DisplayResolution.Model2FourThree(modes, 1920, 1200) == (1600, 1200));
