@@ -10,7 +10,7 @@ namespace UnifiedEmulatorSetup.Core;
 /// </summary>
 public static class RetroArchVideo
 {
-    public const string DriverKey = "RetroArchVideoDriver", ShadersKey = "RetroArchShaders";
+    public const string DriverKey = "RetroArchVideoDriver", ShadersKey = "RetroArchShaders", PlatformShadersKey = "RetroArchPlatformShaders";
 
     /// <summary>The key, in the shader choices, of the preset for the cores without their own.</summary>
     public const string AllCores = "*";
@@ -122,6 +122,9 @@ public static class RetroArchVideo
             ? $"#reference \"{Relative(preset)}\"\n" : null;
     }
 
+    /// <summary>The first line of a core preset the plugin wrote for one platform.</summary>
+    public const string PlatformMark = "# Unified Emulator Setup: shader of the game's platform\n";
+
     /// <summary>FBNeo's "Resolution" DIP switch value for a screen this tall: Original, 720p, 1080p, 1440p or 2160p.</summary>
     public static string Model2Lines(int height) =>
         new[] { 2160, 1440, 1080, 720 }.Where(lines => lines <= height).Select(lines => lines + "p").FirstOrDefault() ?? "Original";
@@ -200,12 +203,16 @@ public static class RetroArchVideo
     /// <summary>
     /// Before a RetroArch game: the chosen driver in retroarch.cfg, the preset for every core and the one of this
     /// game's core (with shaders turned on when there is one), and FBNeo's patched-romsets option when that is the
-    /// core. An empty or missing choice leaves RetroArch's own files alone. A file changed for the first time is
-    /// kept beside it as .original. Returns the files changed.
+    /// core. The core's preset is the shader chosen for the game's platform when there is one (shaders made for one
+    /// system), else the one chosen for the core. An empty or missing choice leaves RetroArch's own files alone. A
+    /// file changed for the first time is kept beside it as .original. Returns the files changed.
     /// </summary>
     public static IReadOnlyList<string> Prepare(string retroArch, string? corePath, string? driver,
-        IReadOnlyDictionary<string, string> shaders, bool refusePatchedRomsets)
+        IReadOnlyDictionary<string, string> shaders, bool refusePatchedRomsets, string? platformShader = null)
     {
+        var byPlatform = !string.IsNullOrEmpty(platformShader) && corePath is not null;
+        if (byPlatform)
+            shaders = new Dictionary<string, string>(shaders) { [CoreId(corePath!)] = platformShader! };
         var changed = new List<string>();
         var cfg = Path.Combine(retroArch, "retroarch.cfg");
         if (!Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch) || !File.Exists(cfg))
@@ -220,9 +227,31 @@ public static class RetroArchVideo
             (corePath is null ? "" : CoreId(corePath), coreName is null ? "" : Path.Combine(config, coreName, coreName + Extension(active)))
         })
         {
-            if (key.Length == 0 || target.Length == 0 || !shaders.TryGetValue(key, out var choice) || choice.Length == 0
-                || PresetText(retroArch, target, choice, active) is not { } text)
+            if (key.Length == 0 || target.Length == 0)
                 continue;
+            var forPlatform = byPlatform && key != AllCores;
+            if (!shaders.TryGetValue(key, out var choice) || choice.Length == 0)
+            {
+                // A platform's shader left on a core this game's platform shares: back to what was there before.
+                if (key != AllCores && File.Exists(target) && File.ReadAllText(target, Encoding.Latin1).StartsWith(PlatformMark))
+                {
+                    if (File.Exists(target + ".user"))
+                        File.Move(target + ".user", target, overwrite: true);
+                    else
+                        File.Delete(target);
+                    changed.Add(target);
+                }
+                continue;
+            }
+            if (PresetText(retroArch, target, choice, active) is not { } text)
+                continue;
+            if (forPlatform)
+            {
+                text = PlatformMark + text;
+                // The core preset the user had keeps aside while platforms take turns on it.
+                if (File.Exists(target) && !File.ReadAllText(target, Encoding.Latin1).StartsWith(PlatformMark))
+                    File.Copy(target, target + ".user", overwrite: true);
+            }
             wrote = true;
             if (File.Exists(target))
             {

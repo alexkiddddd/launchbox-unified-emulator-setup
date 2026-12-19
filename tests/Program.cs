@@ -1245,6 +1245,41 @@ var cases = new (string Name, Action Run)[]
         True(KnownIssues.LimitsFor(GameControls.Supermodel).SequenceEqual(["LimitLaMachineguns", "LimitBassReel"])
             && KnownIssues.LimitsFor(null).SequenceEqual(["LimitSwitchLeds"]) && KnownIssues.LimitsFor(GameControls.Dolphin).Count == 0);
     }),
+    ("A RetroArch shader chosen for the game's platform is written as its core's preset", () =>
+    {
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-platform-shader")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "video_driver = \"vulkan\"\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "genesis_plus_gx_libretro.info"), "corename = \"Genesis Plus GX\"\n");
+        var crt = Directory.CreateDirectory(Path.Combine(retroArch, "shaders", "rc")).FullName;
+        File.WriteAllText(Path.Combine(crt, "md.slangp"), "shaders = 1\n");
+        File.WriteAllText(Path.Combine(crt, "sms.slangp"), "shaders = 1\n");
+        File.WriteAllText(Path.Combine(retroArch, "shaders", "stock.slang"), "");
+        var core = Path.Combine(retroArch, "cores", "genesis_plus_gx_libretro.dll");
+        var preset = Path.Combine(retroArch, "config", "Genesis Plus GX", "Genesis Plus GX.slangp");
+        var coreChoice = new Dictionary<string, string> { ["genesis_plus_gx"] = "rc/sms.slangp" };
+
+        // The platform's choice wins over the core's; without one, the core's choice stays.
+        RetroArchVideo.Prepare(retroArch, core, "", coreChoice, false, "rc/md.slangp");
+        True(File.ReadAllText(preset) == RetroArchVideo.PlatformMark + "#reference \"../../shaders/rc/md.slangp\"\n");
+        RetroArchVideo.Prepare(retroArch, core, "", coreChoice, false, null);
+        True(File.ReadAllText(preset) == "#reference \"../../shaders/rc/sms.slangp\"\n");
+        RetroArchVideo.Prepare(retroArch, core, "", new Dictionary<string, string>(), false, RetroArchVideo.None);
+        True(!File.ReadAllText(preset).Contains("#reference"));
+        // A platform without a choice does not inherit the shader another platform left on the shared core: the
+        // preset that was there before comes back, or none when there was none.
+        RetroArchVideo.Prepare(retroArch, core, "", new Dictionary<string, string>(), false, null);
+        True(File.ReadAllText(preset) == "#reference \"../../shaders/rc/sms.slangp\"\n");
+        File.Delete(preset);
+        RetroArchVideo.Prepare(retroArch, core, "", new Dictionary<string, string>(), false, "rc/md.slangp");
+        RetroArchVideo.Prepare(retroArch, core, "", new Dictionary<string, string>(), false, null);
+        True(!File.Exists(preset));
+        File.WriteAllText(preset, "#reference \"mine.slangp\"\n");
+        RetroArchVideo.Prepare(retroArch, core, "", new Dictionary<string, string>(), false, "rc/md.slangp");
+        RetroArchVideo.Prepare(retroArch, core, "", new Dictionary<string, string>(), false, null);
+        True(File.ReadAllText(preset) == "#reference \"mine.slangp\"\n");
+        True(RetroArchVideo.PlatformShadersKey == "RetroArchPlatformShaders");
+    }),
     ("RetroArch's left stick also works the d-pad for games that only read the d-pad", () =>
     {
         var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-stick")).FullName;

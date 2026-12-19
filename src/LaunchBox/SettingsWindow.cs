@@ -32,6 +32,7 @@ internal sealed class SettingsWindow : Window
         settings = PluginSettings.Load(directory);
         videoDriver = settings.Text(RetroArchVideo.DriverKey);
         shaderChoices = settings.Map(RetroArchVideo.ShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value);
+        platformShaders = settings.Map(RetroArchVideo.PlatformShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         Title = t["Title"];
         Width = 1000;
         Height = 640;
@@ -542,6 +543,7 @@ internal sealed class SettingsWindow : Window
                 settings.Set(key, box.IsChecked == true);
             settings.SetText(RetroArchVideo.DriverKey, videoDriver);
             settings.SetMap(RetroArchVideo.ShadersKey, shaderChoices);
+            settings.SetMap(RetroArchVideo.PlatformShadersKey, platformShaders);
             settings.Save(directory);
             var entries = speeds.ToDictionary(row => row.Game, row => row.Value);
             var stored = GyroSpeeds.ReadAll(SpeedsPath);
@@ -638,7 +640,7 @@ internal sealed class SettingsWindow : Window
     }
 
     private string videoDriver;
-    private readonly Dictionary<string, string> shaderChoices;
+    private readonly Dictionary<string, string> shaderChoices, platformShaders;
 
     /// <summary>RetroArch's folder: LaunchBox's RetroArch emulator, else Emulators\RetroArch under LaunchBox.</summary>
     private string? RetroArchFolder()
@@ -696,32 +698,24 @@ internal sealed class SettingsWindow : Window
             panel.Children.Add(Note(t["RetroArchNotFound"], new Thickness(0, 0, 0, 0)));
             return panel;
         }
-        // The cores of LaunchBox's RetroArch command lines, with the platforms that use each.
-        var cores = new SortedDictionary<string, (string Name, SortedSet<string> Platforms)>(StringComparer.Ordinal);
-        void AddCore(string? commandLine, string? platform)
-        {
-            if (Lightgun.CorePath(commandLine, retroArch) is not { } path)
-                return;
-            var id = RetroArchVideo.CoreId(path);
-            if (!cores.TryGetValue(id, out var core))
-                cores[id] = core = (RetroArchVideo.CoreName(retroArch, path) ?? id, new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase));
-            if (!string.IsNullOrWhiteSpace(platform))
-                core.Platforms.Add(platform);
-        }
+        // LaunchBox's RetroArch platforms with the cores they use (the emulator's own command line when the platform
+        // has none). A platform's shader is written as its core's preset before each of its games.
+        var platforms = new SortedDictionary<string, SortedSet<string>>(StringComparer.CurrentCultureIgnoreCase);
         foreach (var emulator in InLaunchBox(GameControls.RetroArch))
-        {
-            AddCore(emulator.CommandLine, null);
             foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
-                AddCore(platform.CommandLine, platform.Platform);
-        }
-        foreach (var id in shaderChoices.Keys.Where(id => id != RetroArchVideo.AllCores && !cores.ContainsKey(id)).ToList())
-            cores[id] = (RetroArchVideo.CoreName(retroArch, id) ?? id, []);
+                if (!string.IsNullOrWhiteSpace(platform.Platform)
+                    && Lightgun.CorePath(string.IsNullOrWhiteSpace(platform.CommandLine) ? emulator.CommandLine : platform.CommandLine, retroArch) is { } path)
+                {
+                    if (!platforms.TryGetValue(platform.Platform, out var names))
+                        platforms[platform.Platform] = names = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
+                    names.Add(RetroArchVideo.CoreName(retroArch, path) ?? RetroArchVideo.CoreId(path));
+                }
 
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void Row(string key, string name, string? detail)
+        void Row(Dictionary<string, string> store, string key, string name, string? detail)
         {
             var row = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -738,7 +732,7 @@ internal sealed class SettingsWindow : Window
             var value = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 10, 0) };
             void Show()
             {
-                var choice = shaderChoices.GetValueOrDefault(key, "");
+                var choice = store.GetValueOrDefault(key, "");
                 value.Text = choice.Length == 0 ? t["ChoiceLeave"] : choice == RetroArchVideo.None ? t["ShaderNone"] : choice;
                 value.ToolTip = value.Text;
             }
@@ -746,9 +740,9 @@ internal sealed class SettingsWindow : Window
             var choose = new Button { Content = t["ShaderChoose"], Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center };
             choose.Click += (_, _) =>
             {
-                if (PickShader(retroArch, name, shaderChoices.GetValueOrDefault(key, "")) is not { } picked)
+                if (PickShader(retroArch, name, store.GetValueOrDefault(key, "")) is not { } picked)
                     return;
-                shaderChoices[key] = picked;
+                store[key] = picked;
                 Show();
             };
             foreach (var (element, column) in new (UIElement, int)[] { (label, 0), (value, 1), (choose, 2) })
@@ -758,9 +752,14 @@ internal sealed class SettingsWindow : Window
                 grid.Children.Add(element);
             }
         }
-        Row(RetroArchVideo.AllCores, t["ShaderAllCores"], null);
-        foreach (var (id, core) in cores.OrderBy(entry => entry.Value.Name, StringComparer.CurrentCultureIgnoreCase))
-            Row(id, core.Name, string.Join(", ", core.Platforms));
+        Row(shaderChoices, RetroArchVideo.AllCores, t["ShaderAllCores"], null);
+        foreach (var (platform, names) in platforms)
+            Row(platformShaders, platform, platform, string.Join(", ", names));
+        // Platforms no longer on RetroArch, and the per-core choices of earlier versions, while they hold a choice.
+        foreach (var platform in platformShaders.Keys.Where(key => !platforms.ContainsKey(key)).Order(StringComparer.CurrentCultureIgnoreCase).ToList())
+            Row(platformShaders, platform, platform, null);
+        foreach (var id in shaderChoices.Keys.Where(id => id != RetroArchVideo.AllCores).Order(StringComparer.Ordinal).ToList())
+            Row(shaderChoices, id, t.Format("ShaderCoreRow", RetroArchVideo.CoreName(retroArch, id) ?? id), null);
         panel.Children.Add(grid);
         return panel;
     }
@@ -853,8 +852,6 @@ internal sealed class SettingsWindow : Window
             top.Children.Add(box);
             top.Children.Add(Note(t[option.Text + ".Detail"], new Thickness(22, 2, 0, 10)));
         }
-        if (kind == GameControls.RetroArch)
-            top.Children.Add(BuildRetroArchVideo());
         if (kind == GameControls.Model2)
         {
             top.Children.Add(Note(t["Model2SdlDigital"], new Thickness(0, 0, 0, 10)));
@@ -890,6 +887,15 @@ internal sealed class SettingsWindow : Window
                 top.Children.Add(new TextBlock { Text = t[limit], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
         }
         var perGame = options.Where(option => option.PerGame).ToList();
+        if (kind == GameControls.RetroArch)
+        {
+            // RetroArch has no per-game options; its picture (driver and shaders) gets a tab of its own.
+            var pictureTabs = new TabControl();
+            pictureTabs.Items.Add(new TabItem { Header = t["EmulatorDefaults"], Content = Scroll(top) });
+            pictureTabs.Items.Add(new TabItem { Header = t["TabPicture"], Content = Scroll(BuildRetroArchVideo()) });
+            whole.Children.Add(pictureTabs);
+            return whole;
+        }
         if (perGame.Count == 0)
         {
             whole.Children.Add(Scroll(top));

@@ -38,9 +38,11 @@ All notable changes to this project. Dates are when the change was first used in
 - "Match the desktop resolution" became one option per emulator (Model 2, Supermodel, RetroArch's Flycast core);
   existing settings keep their choice.
 - The Tools menu entry has an icon.
-- RetroArch's page chooses the video driver (Vulkan, Direct3D 11/12, OpenGL) and a shader preset per core, picked
-  from the presets in RetroArch's own shader folder and stored as RetroArch stores a core preset; nothing changes
-  until a choice is made.
+- RetroArch's page has a Picture tab: the video driver (Vulkan, Direct3D 11/12, OpenGL) and a shader preset per
+  LaunchBox platform (shader packs such as RetroCrisis are made for one system), picked from the presets in
+  RetroArch's own shader folder. Before each game the platform's shader is written as its core's preset, so
+  platforms sharing a core can differ; a core preset the user had is kept aside and comes back for platforms
+  without a choice. Nothing changes until a choice is made.
 - New RetroArch option to turn off FBNeo's "Allow patched romsets" (off by default).
 - New RetroArch option, on by default: the left stick also works the d-pad in games that only read the d-pad
   (SNES, Mega Drive...). It sets "Analog to Digital Type" to "Left Analog" for players 1-4 in retroarch.cfg and

@@ -140,7 +140,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
                 && Path.GetDirectoryName(executable) is { } retroArch)
                 foreach (var changed in RetroArchVideo.Prepare(retroArch, Lightgun.CorePath(CommandLine(game, emulator), retroArch),
-                    settings.Text(RetroArchVideo.DriverKey), settings.Map(RetroArchVideo.ShadersKey), settings.Get("RetroArchFbneoStrict")))
+                    settings.Text(RetroArchVideo.DriverKey), settings.Map(RetroArchVideo.ShadersKey), settings.Get("RetroArchFbneoStrict"),
+                    settings.Map(RetroArchVideo.PlatformShadersKey).GetValueOrDefault(game.Platform ?? "")))
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": RetroArch video and core settings in {changed}.");
             // RetroArch: the left stick also works the d-pad in games that only read the d-pad.
             if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)

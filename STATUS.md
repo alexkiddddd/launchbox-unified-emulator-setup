@@ -9,7 +9,7 @@ with every change that lands on `main`.
 
 | Emulator | State |
 | --- | --- |
-| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution, FBNeo Model 2 at the screen's resolution (DIP switch), left stick as d-pad in d-pad-only games (Mega Drive) while N64 games keep the stick. Works on a new LaunchBox install with no manual setup; Select + Start held 1.5 s closes it (tested on a second PC). |
+| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution, FBNeo Model 2 at the screen's resolution (DIP switch), left stick as d-pad in d-pad-only games (Mega Drive) while N64 games keep the stick, a shader per platform (Picture tab; Master System, Mega Drive and Mega-CD share one core and each kept its own). Works on a new LaunchBox install with no manual setup; Select + Start held 1.5 s closes it (tested on a second PC). |
 | Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
 | Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
@@ -20,8 +20,7 @@ with every change that lands on `main`.
 ## Partly tested
 
 - **Settings window**: one page per emulator with its options, per-game rows and its own game notices; gyro aiming
-  switch per emulator; dark Windows theme. Tested on a second PC. Not yet tested there: the RetroArch shader picker
-  (a preset per core, as RetroArch's "Save core preset") and the Vulkan driver choice.
+  switch per emulator; dark Windows theme. Tested on a second PC. Not yet tested there: the Vulkan driver choice.
 - **Model 2 VSync option** (`ForceSync=1`, on by default): setting it by hand fixed judder in Virtua Fighter 2; the
   option itself has not yet been seen to set it on a launch.
 

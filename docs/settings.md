@@ -44,7 +44,8 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | `RetroArchFbneoStrict` | off | no | Turns off FBNeo's "Allow patched romsets" core option; off puts the core's default back. |
 | `RetroArchStickDpad` | on | no | Sets RetroArch's "Analog to Digital Type" to "Left Analog" for players 1-4 (retroarch.cfg and the game's remap), so the left stick moves d-pad-only games; cores that read the stick keep it. Off puts "Left Analog" back to none. |
 | `RetroArchVideoDriver` | (unset) | no | Text: `vulkan`, `d3d11`, `d3d12` or `glcore`, written to `retroarch.cfg`; unset leaves RetroArch's own. |
-| `RetroArchShaders` | (unset) | no | Object: a shader preset per core (`"fbneo": "shaders_slang/crt/crt-geom.slangp"`, `"*"` for the cores without their own, `"none"` for no shader), written as RetroArch's own core preset (`config\Core\Core.slangp`). |
+| `RetroArchShaders` | (unset) | no | Object: `"*"` is the shader preset for every core (`config\global.slangp`, `"none"` for no shader); a core id (`"fbneo"`) is a per-core choice from earlier versions, still honoured. |
+| `RetroArchPlatformShaders` | (unset) | no | Object: a shader preset per LaunchBox platform (`"Sega Genesis": "shaders_slang/crt/crt-geom.slangp"`). Before each game it is written as the core's preset (`config\Core\Core.slangp`, first line marks it as the plugin's); a core preset the user had is kept as `.user` and restored for a platform without a choice. |
 | `Model2VSync` | on | no | `ForceSync=1` in the Model 2 Emulator's `EMULATOR.INI` (a fresh file has 0, and the games judder). |
 | `Model2GyroAim`, `SupermodelGyroAim` | on | no | Gyro aiming in that emulator's light-gun games (RetroArch has `RetroArchGyroAim`). |
 | `DolphinFullscreen`, `Pcsx2Fullscreen`, `RyujinxFullscreen` | on | no | Start full screen. |
