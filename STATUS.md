@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-19 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-19 · Current release: **1.1.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -31,8 +31,8 @@ with every change that lands on `main`.
 - **Eden (Switch)**: pad by position (Switch-mode order taken from Eden's own mapping), keyboard, display options and
   exit; installed in a test LaunchBox, not yet played with a game. XInput-mode pads not yet confirmed.
 - **Held Select + Start exit** in Dolphin, PCSX2 and Supermodel: written, not yet tested with a game.
-- **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1
-  zip is built the same way and was not installed separately); a game launch from the
+- **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1 and
+  1.1.0 zips are built the same way and were not installed separately); a game launch from the
   zip install has not been tried yet.
 
 ## To do

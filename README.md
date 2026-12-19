@@ -23,12 +23,16 @@ was, and the first time a file is changed the original is kept beside it as `.or
 
 | Emulator | Systems | Controller | Display / other |
 | --- | --- | --- | --- |
-| **RetroArch** | everything RetroArch runs | Player 1 pad slot (XInput, or SDL2 fallback for Switch-mode pads); Select-button hotkeys; gyro aiming in light-gun games | Flycast core: internal resolution that fits the screen |
+| **RetroArch** | everything RetroArch runs | Player 1 pad slot (XInput, or SDL2 fallback for Switch-mode pads); Select-button hotkeys; gyro aiming in light-gun games; left stick as d-pad in d-pad-only games | Video driver; a shader preset per LaunchBox platform; Flycast and FBNeo Model 2 resolution that fits the screen |
 | **Dolphin** | GameCube, Wii, **Triforce** | GameCube pad, Wii Remote + Nunchuk; XInput or SDL3 (Switch-mode) pads; Triforce coin / test / service | Full screen, resolution, VSync, widescreen (game codes or hack), quiet exit |
 | **PCSX2** (Qt) | PlayStation 2 | DualShock 2 on player 1; Select-button hotkeys | Full screen, resolution, VSync, widescreen patches, quiet exit |
-| **Model 2 Emulator** (ElSemi) | Sega Model 2 | Per-game input files for every known game (analog steering and pedals with XInput); Switch-mode pads as keys; gyro light guns | ROM folder discovery, desktop resolution, 4:3 centred window or widescreen LUA scripts |
+| **Model 2 Emulator** (ElSemi) | Sega Model 2 | Per-game input files for every known game (analog steering and pedals with XInput); Switch-mode pads as keys; gyro light guns | ROM folder discovery, full screen at the desktop resolution, VSync, 4:3 centred window or widescreen LUA scripts |
 | **Supermodel** | Sega Model 3 | Every input of every game in `Games.xml`; Switch-mode pads with analog steering through the mouse; gyro light guns | Desktop resolution, widescreen hack, **rumble** from the drive board |
 | **Ryujinx** | Nintendo Switch | Player 1 pad + keyboard (dynamic input swap) | Full screen, resolution scale, quiet exit |
+| **Eden** | Nintendo Switch | Player 1 pad by position (gyro on), keyboard with no pad | Resolution for the screen, quiet exit |
+| **Cemu** | Wii U | Wii U GamePad on an XInput or Switch-mode pad (gyro on), keyboard with no pad | Full screen, V-Sync, resolution graphic pack that fits the screen |
+
+Holding **Back + Start** (Select + Start) for 1.5 seconds closes the game in every one of them; Esc closes at once.
 
 Detailed behaviour, the files each emulator gets and known limits are in [`docs/`](docs/README.md).
 
@@ -54,43 +58,28 @@ Detailed behaviour, the files each emulator gets and known limits are in [`docs/
    - `UnifiedEmulatorSetup.LaunchBox.dll`, `UnifiedEmulatorSetup.Core.dll` and the `art` folder;
    - `UnifiedEmulatorSetup.PadHelper.exe`, `UnifiedEmulatorSetup.PadHelper.dll`,
      `UnifiedEmulatorSetup.PadHelper.runtimeconfig.json`, `UnifiedEmulatorSetup.PadHelper.deps.json` and `SDL3.dll`.
-4. Start LaunchBox and open **Tools → Unified Emulator Setup**. The *Status and diagnostics* tab lists the emulators
-   the plugin found in LaunchBox, the connected pads (*Detect controllers*) and whether the plugin files are present.
-5. Set up RetroArch as described below (it is the only emulator that needs a step of its own). The *Emulators* tab
-   holds the display options, by emulator and per game.
+4. Start LaunchBox and open **Tools → Unified Emulator Setup**. Each emulator LaunchBox has gets a page with its
+   options (and a *Per game* list where an option can differ per game); *Diagnostics* lists the connected pads and
+   whether the plugin files are present.
 
 ### Per-emulator notes
 
-- **Dolphin, PCSX2, Ryujinx, Model 2 Emulator, Supermodel** are recognised by their executable (and, for the arcade
+- **Dolphin, PCSX2, Ryujinx, Eden, Cemu, Model 2 Emulator, Supermodel** are recognised by their executable (and, for the arcade
   emulators, by `EMULATOR.INI` / `Config\Supermodel.ini` beside it), wherever they are installed. Nothing else to set.
   Run each emulator once on its own first, so it creates its settings files; the plugin does not create them from
   nothing.
-- **RetroArch** reads the plugin's settings through an extra config file. In LaunchBox, edit the RetroArch emulator
-  and add this to its default command-line parameters (adjust the path to your LaunchBox folder):
-
-  ```text
-  --appendconfig "<LaunchBox>\Plugins\UnifiedEmulatorSetup\unified-emulator-setup.input.cfg"
-  ```
-
-  Then create `Plugins\UnifiedEmulatorSetup\unified-emulator-setup.json` with that emulator's ID from LaunchBox's
-  `Data\Emulators.xml`:
-
-  ```json
-  {
-    "Enabled": true,
-    "EmulatorId": "<RetroArch emulator ID>",
-    "GenericXInput": true,
-    "RetroArchSdlFallback": true
-  }
-  ```
-
-  The other switches can then be turned on and off in the settings window. See [docs/retroarch.md](docs/retroarch.md).
+- **RetroArch** needs no setup either: when LaunchBox or Big Box starts, the plugin adds
+  `--appendconfig "<plugin folder>\unified-emulator-setup.input.cfg"` to RetroArch's command lines in LaunchBox, and
+  RetroArch reads the pad settings from that file. See [docs/retroarch.md](docs/retroarch.md).
+- **Cemu** with no graphic packs gets the official set, downloaded once from the Cemu project's repository.
 - To turn the plugin off for one of the automatically recognised emulators, put `{ "Enabled": false }` in its own
-  file: `unified-emulator-setup.dolphin.json`, `.pcsx2.json`, `.ryujinx.json`, `.model2.json` or `.supermodel.json`.
+  file: `unified-emulator-setup.dolphin.json`, `.pcsx2.json`, `.ryujinx.json`, `.eden.json`, `.cemu.json`,
+  `.model2.json` or `.supermodel.json`.
 
 ### Uninstall
 
-Close LaunchBox, delete `Plugins\UnifiedEmulatorSetup` and remove the `--appendconfig` argument from RetroArch.
+Close LaunchBox, delete `Plugins\UnifiedEmulatorSetup` and remove the `--appendconfig` argument the plugin added to
+RetroArch's command lines in LaunchBox.
 Emulator files the plugin changed keep their last settings; each has its untouched copy as `<file>.original` if you
 want to go back.
 

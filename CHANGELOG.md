@@ -4,6 +4,8 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+## [1.1.0] — 2026-12-19
+
 ### Exit
 - Back + Start (Select + Start) held for 1.5 seconds now closes the game in every emulator the plugin sets up:
   RetroArch, Dolphin, PCSX2, Supermodel, Model 2, Cemu, Ryujinx and Eden, so pressing both by accident never quits a
