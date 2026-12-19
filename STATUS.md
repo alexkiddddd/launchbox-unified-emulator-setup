@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-15 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-19 · Current release: **1.0.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -9,15 +9,21 @@ with every change that lands on `main`.
 
 | Emulator | State |
 | --- | --- |
-| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution. Works on a new LaunchBox install with no manual setup; Select + Start held 1.5 s closes it (tested on a second PC). |
+| RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, Flycast resolution, FBNeo Model 2 at the screen's resolution (DIP switch), left stick as d-pad in d-pad-only games (Mega Drive) while N64 games keep the stick. Works on a new LaunchBox install with no manual setup; Select + Start held 1.5 s closes it (tested on a second PC). |
 | Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
 | Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
-| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen. Full screen tested on a fresh install on a second PC. |
+| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen (with community scripts; the settings window lists games without one). Full screen tested on a fresh install on a second PC. |
 | Supermodel | All 25 tested Model 3 games except L.A. Machineguns; analog steering and rumble with Switch-mode pads; gyro guns and Star Wars Trilogy. |
 | Big Box | Menu and Pause Screen navigation with Switch-mode pads. |
 
 ## Partly tested
+
+- **Settings window**: one page per emulator with its options, per-game rows and its own game notices; gyro aiming
+  switch per emulator; dark Windows theme. Tested on a second PC. Not yet tested there: the RetroArch shader picker
+  (a preset per core, as RetroArch's "Save core preset") and the Vulkan driver choice.
+- **Model 2 VSync option** (`ForceSync=1`, on by default): setting it by hand fixed judder in Virtua Fighter 2; the
+  option itself has not yet been seen to set it on a launch.
 
 - **Cemu (Wii U)**: Yoshi's Woolly World boots in a test LaunchBox at the screen's resolution (graphic packs fetched
   on first launch), with V-Sync, keyboard controls and Esc exit. Breath of the Wild (base, update and DLC in one .wua) plays with a

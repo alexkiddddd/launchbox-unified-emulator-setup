@@ -30,18 +30,14 @@ internal sealed class SettingsWindow : Window
         t = Texts.ForPluginDirectory(directory);
         OldPluginNames.Migrate(directory);
         settings = PluginSettings.Load(directory);
+        videoDriver = settings.Text(RetroArchVideo.DriverKey);
+        shaderChoices = settings.Map(RetroArchVideo.ShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value);
         Title = t["Title"];
         Width = 1000;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
-        var tabs = new TabControl { Margin = new Thickness(10) };
-        tabs.Items.Add(new TabItem { Header = t["TabFeatures"], Content = Scroll(BuildSwitches(PluginSettings.Switches)) });
-        tabs.Items.Add(new TabItem { Header = t["TabEmulators"], Content = BuildEmulators() });
-        tabs.Items.Add(new TabItem { Header = t["TabButtons"], Content = BuildButtons() });
-        tabs.Items.Add(new TabItem { Header = t["TabKeyboard"], Content = BuildKeyboard() });
-        tabs.Items.Add(new TabItem { Header = t["TabSpeeds"], Content = BuildSpeeds() });
-        tabs.Items.Add(new TabItem { Header = t["TabStatus"], Content = Scroll(BuildStatus()) });
+        var tabs = BuildPages();
 
         var save = new Button { Content = t["Save"], Width = 100, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
         save.Click += (_, _) => Save();
@@ -65,15 +61,123 @@ internal sealed class SettingsWindow : Window
         Resources[NoteBrushKey] = Brushes.DimGray;
         Loaded += (_, _) =>
         {
-            if (tabs.Background is SolidColorBrush { Color.A: > 0 } themed)
+            if (navigation.Background is SolidColorBrush { Color.A: > 0 } themed)
                 Background = themed;
-            var dark = (tabs.Background ?? Background) is SolidColorBrush { Color: var c }
+            var dark = (navigation.Background ?? Background) is SolidColorBrush { Color: var c }
                 && 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B < 128;
             Resources[NoteBrushKey] = new SolidColorBrush(dark ? Color.FromRgb(0xCC, 0xCC, 0xCC) : Color.FromRgb(0x50, 0x50, 0x50));
+            // Plain text on the pages (titles, status lines, notices) takes the window's colour, which the theme does
+            // not set: on a dark theme, the list's own text colour when that is light, else near white.
+            if (dark)
+                Foreground = navigation.Foreground is SolidColorBrush { Color: var f } listText
+                    && 0.2126 * f.R + 0.7152 * f.G + 0.0722 * f.B >= 128 ? listText : new SolidColorBrush(Color.FromRgb(0xF0, 0xF0, 0xF0));
         };
     }
 
     private const string NoteBrushKey = "UnifiedEmulatorSetup.NoteBrush";
+
+    private readonly ListBox navigation = new() { Width = 200 };
+    private readonly Dictionary<string, RoutedEventHandler> refreshers = [];
+
+    /// <summary>
+    /// The window's body, like LaunchBox's own options: a list on the left (General, each emulator LaunchBox has,
+    /// the controller's pages, Diagnostics) and the chosen page on the right. The emulator pages are built when
+    /// chosen (their boxes and rows are kept between visits); the others once, since saving reads their controls.
+    /// </summary>
+    private Grid BuildPages()
+    {
+        LoadEmulatorGames();
+        var grid = new Grid { Margin = new Thickness(10) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var page = new ContentControl();
+        Grid.SetColumn(page, 2);
+        grid.Children.Add(navigation);
+        grid.Children.Add(page);
+
+        // ListBoxItems: the theme gives plain items its own template, which shows the object's ToString.
+        void Add(string label, Func<UIElement> build, bool inside = false) => navigation.Items.Add(new ListBoxItem
+        {
+            Content = label, Tag = build, Padding = new Thickness(inside ? 20 : 6, 4, 6, 4)
+        });
+        void Header(string label) => navigation.Items.Add(new ListBoxItem
+        {
+            Content = label, FontWeight = FontWeights.SemiBold, Focusable = false, IsHitTestVisible = false,
+            Padding = new Thickness(6, 10, 6, 4)
+        });
+        Func<UIElement> Once(UIElement element) => () => element;
+
+        Add(t["NavGeneral"], Once(Scroll(BuildSwitches(PluginSettings.Switches))));
+        Header(t["NavEmulators"]);
+        // An emulator's page is built on the first visit and kept (its tab and search stay as left); a change to a
+        // default rebuilds it, since the per-game lists name the default.
+        var emulatorPages = new Dictionary<string, UIElement>();
+        foreach (var emulator in ListedEmulators())
+            Add(emulator.Name, () => emulatorPages.TryGetValue(emulator.Kind, out var built) ? built
+                : emulatorPages[emulator.Kind] = EmulatorPage(emulator.Kind, () => { emulatorPages.Remove(emulator.Kind); Show(); }), inside: true);
+        Header(t["NavController"]);
+        Add(t["TabButtons"], Once(BuildButtons()), inside: true);
+        Add(t["TabKeyboard"], Once(BuildKeyboard()), inside: true);
+        Add(t["TabSpeeds"], Once(BuildSpeeds()), inside: true);
+        Add(t["NavDiagnostics"], Once(Scroll(BuildStatus())));
+        navigation.SelectionChanged += (_, _) => Show();
+        navigation.SelectedIndex = 0;
+        return grid;
+
+        void Show()
+        {
+            if (navigation.SelectedItem is ListBoxItem { Tag: Func<UIElement> build })
+                page.Content = build();
+        }
+    }
+
+    /// <summary>The executables of each emulator kind (see <see cref="EmulatorOptions.Emulators"/>).</summary>
+    private static string[] ExecutablesOf(string kind) => EmulatorConfigs
+        .Where(config => KindOf(config.Executables) == kind).SelectMany(config => config.Executables).Distinct().ToArray();
+
+    private static string KindOf(string[] executables) =>
+        executables[0] == "retroarch.exe" ? GameControls.RetroArch : GameControls.EmulatorFor(executables[0]) ?? "";
+
+    /// <summary>LaunchBox's emulators of one kind, by their executable.</summary>
+    private static List<IEmulator> InLaunchBox(string kind)
+    {
+        var executables = ExecutablesOf(kind);
+        return (PluginHelper.DataManager?.GetAllEmulators() ?? []).Where(emulator =>
+            executables.Contains(Path.GetFileName(emulator.ApplicationPath ?? ""), StringComparer.OrdinalIgnoreCase)).ToList();
+    }
+
+    /// <summary>The emulators LaunchBox has, of the ones the plugin sets up; all of them when it has none (or cannot say).</summary>
+    private static IReadOnlyList<EmulatorEntry> ListedEmulators() =>
+        EmulatorOptions.Emulators.Where(emulator => InLaunchBox(emulator.Kind).Count > 0).ToList() is { Count: > 0 } found
+            ? found : EmulatorOptions.Emulators;
+
+    /// <summary>The top of an emulator's page: its name, the platforms LaunchBox runs on it and whether it is set up.</summary>
+    private StackPanel EmulatorHeader(string kind)
+    {
+        var head = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        head.Children.Add(new TextBlock { Text = EmulatorOptions.For(kind)!.Name, FontSize = 16, FontWeight = FontWeights.SemiBold });
+        var platforms = InLaunchBox(kind).SelectMany(emulator => emulator.GetAllEmulatorPlatforms() ?? [])
+            .Select(platform => platform.Platform).Where(name => !string.IsNullOrWhiteSpace(name))
+            .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (platforms.Count > 0)
+        {
+            // Two lines at most (RetroArch runs dozens); the tooltip has them all.
+            var line = Note(string.Join(", ", platforms), new Thickness(0, 2, 0, 0));
+            line.MaxHeight = 36;
+            line.TextTrimming = TextTrimming.CharacterEllipsis;
+            line.ToolTip = string.Join(Environment.NewLine, platforms);
+            head.Children.Add(line);
+        }
+        var configs = EmulatorConfigs.Where(config => KindOf(config.Executables) == kind).ToList();
+        foreach (var (name, file, executables) in configs)
+            head.Children.Add(new TextBlock
+            {
+                Text = (configs.Count > 1 ? name + ": " : "") + DescribeEmulator(file, executables),
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 4, 0, 0)
+            });
+        return head;
+    }
 
     private StackPanel BuildSwitches(IReadOnlyList<(string Key, bool Default)> list)
     {
@@ -270,14 +374,11 @@ internal sealed class SettingsWindow : Window
     private StackPanel BuildStatus()
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
-        panel.Children.Add(new TextBlock { Text = t["Emulator"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
-        foreach (var (name, file, executables) in EmulatorConfigs)
-            AddLine("   " + name, DescribeEmulator(file, executables));
-
         var missing = new[] { PadHelper.FileName, "SDL3.dll" }.Where(file => !File.Exists(Path.Combine(directory, file))).ToList();
         AddLine(t["Helper"], missing.Count == 0 ? t["Sdl3"] : $"{t["Missing"]}: {string.Join(", ", missing)}");
 
-        var notices = KnownIssues.Recent(directory);
+        // Each emulator's page has its own; here, the ones of no emulator (and notices from before they said which).
+        var notices = KnownIssues.Recent(directory).Where(notice => notice.Emulator is null).ToList();
         panel.Children.Add(new TextBlock { Text = t["KnownIssues"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
         if (notices.Count == 0)
             panel.Children.Add(new TextBlock { Text = "   " + t["KnownIssuesNone"], Margin = new Thickness(0, 0, 0, 6) });
@@ -285,7 +386,7 @@ internal sealed class SettingsWindow : Window
             AddLine($"   {notice.When:dd/MM HH:mm} · {notice.Game}", notice.Text);
 
         panel.Children.Add(new TextBlock { Text = t["KnownLimits"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
-        foreach (var limit in KnownIssues.Limits)
+        foreach (var limit in KnownIssues.LimitsFor(null))
             panel.Children.Add(new TextBlock { Text = "   " + t[limit], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
 
         var probe = new Button { Content = t["Detect"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
@@ -439,6 +540,8 @@ internal sealed class SettingsWindow : Window
         {
             foreach (var (key, box) in switches)
                 settings.Set(key, box.IsChecked == true);
+            settings.SetText(RetroArchVideo.DriverKey, videoDriver);
+            settings.SetMap(RetroArchVideo.ShadersKey, shaderChoices);
             settings.Save(directory);
             var entries = speeds.ToDictionary(row => row.Game, row => row.Value);
             var stored = GyroSpeeds.ReadAll(SpeedsPath);
@@ -488,13 +591,14 @@ internal sealed class SettingsWindow : Window
         new() { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
 
     /// <summary>A LaunchBox game that runs on an emulator the plugin sets up, with the controls it has.</summary>
-    private sealed record EmulatorGame(string Key, string Kind, string Rom, string Label, IReadOnlyList<(string Id, string[] Names)> Controls);
+    private sealed record EmulatorGame(string Key, string Kind, string Rom, string Label, string Platform, IReadOnlyList<(string Id, string[] Names)> Controls);
 
     /// <summary>A row of an emulator's game table: the game's own choice for each option ("" default, "1" yes, "0" no).</summary>
     private sealed class GameRow
     {
         public EmulatorGame Game { get; init; } = null!;
         public string Label => Game.Label;
+        public string Platform => Game.Platform;
         public bool HasControls => Game.Controls.Count > 0;
         public Dictionary<string, string> Values { get; } = [];
         /// <summary>Per option: false when the game cannot change it (see <see cref="EmulatorOptions.Fixed"/>).</summary>
@@ -507,10 +611,10 @@ internal sealed class SettingsWindow : Window
     private readonly List<GameRow> gameRows = [];
 
     /// <summary>
-    /// The Emulators tab: the emulators on the left; on the right the chosen one's defaults and a table of its games,
-    /// where each game can keep the default or say yes or no to an option, and open its own controls.
+    /// The games of the emulator pages: each emulator's page has its defaults and a table of its games, where each
+    /// game can keep the default or say yes or no to an option, and open its own controls.
     /// </summary>
-    private Grid BuildEmulators()
+    private void LoadEmulatorGames()
     {
         gameOptions = GameOptions.ReadAll(Path.Combine(directory, GameOptions.FileName));
         gameControls = GameControls.ReadAll(Path.Combine(directory, GameControls.FileName));
@@ -531,29 +635,199 @@ internal sealed class SettingsWindow : Window
             }
             gameRows.Add(row);
         }
+    }
 
-        var grid = new Grid { Margin = new Thickness(12) };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(190) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        // ListBoxItems: the theme gives plain items its own template, which shows the record's ToString.
-        var list = new ListBox();
-        list.Items.Add(new ListBoxItem { Content = t["EmulatorsGeneral"], Tag = "", Padding = new Thickness(6, 4, 6, 4) });
-        foreach (var emulator in EmulatorOptions.Emulators)
-            list.Items.Add(new ListBoxItem { Content = emulator.Name, Tag = emulator.Kind, Padding = new Thickness(6, 4, 6, 4) });
-        var page = new ContentControl();
-        Grid.SetColumn(page, 2);
-        grid.Children.Add(list);
-        grid.Children.Add(page);
-        list.SelectionChanged += (_, _) => Show();
-        list.SelectedIndex = 0;
-        return grid;
+    private string videoDriver;
+    private readonly Dictionary<string, string> shaderChoices;
 
-        void Show()
+    /// <summary>RetroArch's folder: LaunchBox's RetroArch emulator, else Emulators\RetroArch under LaunchBox.</summary>
+    private string? RetroArchFolder()
+    {
+        var root = Path.GetFullPath(Path.Combine(directory, "..", ".."));
+        var folders = InLaunchBox(GameControls.RetroArch).Select(emulator => emulator.ApplicationPath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => Path.GetDirectoryName(Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(root, path))))
+            .Append(Path.Combine(root, "Emulators", "RetroArch"));
+        return folders.FirstOrDefault(folder => folder is not null && File.Exists(Path.Combine(folder, "retroarch.cfg")));
+    }
+
+    /// <summary>
+    /// The Model 2 games in LaunchBox whose script in the emulator's scripts folder cannot turn widescreen on (gun
+    /// games are left out: they stay in 4:3). Empty when the emulator's folder is not found.
+    /// </summary>
+    private List<string> Model2NoWideScript()
+    {
+        var root = Path.GetFullPath(Path.Combine(directory, "..", ".."));
+        var folder = InLaunchBox(GameControls.Model2).Select(emulator => emulator.ApplicationPath)
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Select(path => Path.GetDirectoryName(Path.GetFullPath(Path.IsPathRooted(path) ? path : Path.Combine(root, path))))
+            .FirstOrDefault(path => path is not null && DisplayResolution.IsModel2Folder(path));
+        if (folder is null)
+            return [];
+        return gameRows.Where(row => row.Game.Kind == GameControls.Model2 && !Model2Input.IsShooter(row.Game.Rom)
+                && !DisplayResolution.Model2HasWideScript(folder, row.Game.Rom))
+            .Select(row => row.Game.Label).Distinct().OrderBy(label => label, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>The video driver and the shader of each core LaunchBox's RetroArch platforms use.</summary>
+    private StackPanel BuildRetroArchVideo()
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 10) };
+        var driverLine = new StackPanel { Orientation = Orientation.Horizontal };
+        driverLine.Children.Add(new TextBlock { Text = t["VideoDriver"], FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+        var drivers = new ComboBox { MinWidth = 180, Margin = new Thickness(10, 0, 0, 0) };
+        string DriverLabel(string driver) => driver switch
         {
-            if (list.SelectedItem is ListBoxItem { Tag: string kind })
-                page.Content = EmulatorPage(kind, Show);
+            "vulkan" => "Vulkan", "d3d11" => "Direct3D 11", "d3d12" => "Direct3D 12", "glcore" => "OpenGL (glcore)", _ => driver
+        };
+        drivers.Items.Add(new ComboBoxItem { Content = t["ChoiceLeave"], Tag = "" });
+        foreach (var driver in RetroArchVideo.Drivers.Concat(RetroArchVideo.Drivers.Contains(videoDriver) || videoDriver.Length == 0 ? [] : new[] { videoDriver }))
+            drivers.Items.Add(new ComboBoxItem { Content = DriverLabel(driver), Tag = driver });
+        drivers.SelectedItem = drivers.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag == videoDriver);
+        drivers.SelectionChanged += (_, _) => videoDriver = (string)((ComboBoxItem)drivers.SelectedItem).Tag;
+        driverLine.Children.Add(drivers);
+        panel.Children.Add(driverLine);
+        panel.Children.Add(Note(t["VideoDriver.Detail"], new Thickness(0, 2, 0, 12)));
+
+        panel.Children.Add(new TextBlock { Text = t["ShaderHeading"], FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(Note(t["ShaderHelp"], new Thickness(0, 2, 0, 6)));
+        if (RetroArchFolder() is not { } retroArch)
+        {
+            panel.Children.Add(Note(t["RetroArchNotFound"], new Thickness(0, 0, 0, 0)));
+            return panel;
         }
+        // The cores of LaunchBox's RetroArch command lines, with the platforms that use each.
+        var cores = new SortedDictionary<string, (string Name, SortedSet<string> Platforms)>(StringComparer.Ordinal);
+        void AddCore(string? commandLine, string? platform)
+        {
+            if (Lightgun.CorePath(commandLine, retroArch) is not { } path)
+                return;
+            var id = RetroArchVideo.CoreId(path);
+            if (!cores.TryGetValue(id, out var core))
+                cores[id] = core = (RetroArchVideo.CoreName(retroArch, path) ?? id, new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase));
+            if (!string.IsNullOrWhiteSpace(platform))
+                core.Platforms.Add(platform);
+        }
+        foreach (var emulator in InLaunchBox(GameControls.RetroArch))
+        {
+            AddCore(emulator.CommandLine, null);
+            foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
+                AddCore(platform.CommandLine, platform.Platform);
+        }
+        foreach (var id in shaderChoices.Keys.Where(id => id != RetroArchVideo.AllCores && !cores.ContainsKey(id)).ToList())
+            cores[id] = (RetroArchVideo.CoreName(retroArch, id) ?? id, []);
+
+        var grid = new Grid();
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        void Row(string key, string name, string? detail)
+        {
+            var row = grid.RowDefinitions.Count;
+            grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            var label = new StackPanel { Margin = new Thickness(0, 4, 10, 4) };
+            label.Children.Add(new TextBlock { Text = name, TextWrapping = TextWrapping.Wrap });
+            if (!string.IsNullOrEmpty(detail))
+            {
+                var platforms = Note(detail, new Thickness(0));
+                platforms.MaxHeight = 34;
+                platforms.TextTrimming = TextTrimming.CharacterEllipsis;
+                platforms.ToolTip = detail;
+                label.Children.Add(platforms);
+            }
+            var value = new TextBlock { VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(0, 0, 10, 0) };
+            void Show()
+            {
+                var choice = shaderChoices.GetValueOrDefault(key, "");
+                value.Text = choice.Length == 0 ? t["ChoiceLeave"] : choice == RetroArchVideo.None ? t["ShaderNone"] : choice;
+                value.ToolTip = value.Text;
+            }
+            Show();
+            var choose = new Button { Content = t["ShaderChoose"], Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center };
+            choose.Click += (_, _) =>
+            {
+                if (PickShader(retroArch, name, shaderChoices.GetValueOrDefault(key, "")) is not { } picked)
+                    return;
+                shaderChoices[key] = picked;
+                Show();
+            };
+            foreach (var (element, column) in new (UIElement, int)[] { (label, 0), (value, 1), (choose, 2) })
+            {
+                Grid.SetRow(element, row);
+                Grid.SetColumn(element, column);
+                grid.Children.Add(element);
+            }
+        }
+        Row(RetroArchVideo.AllCores, t["ShaderAllCores"], null);
+        foreach (var (id, core) in cores.OrderBy(entry => entry.Value.Name, StringComparer.CurrentCultureIgnoreCase))
+            Row(id, core.Name, string.Join(", ", core.Platforms));
+        panel.Children.Add(grid);
+        return panel;
+    }
+
+    /// <summary>
+    /// The shader picker: "don't change", "none" and every preset RetroArch's shader folder has for the video driver,
+    /// narrowed by the search box (each word must be in the path). Null when cancelled.
+    /// </summary>
+    private string? PickShader(string retroArch, string core, string current)
+    {
+        var driver = RetroArchVideo.Driver(retroArch, videoDriver);
+        var presets = RetroArchVideo.Presets(retroArch, driver);
+        var dialog = new Window
+        {
+            Title = t.Format("ShaderPickTitle", core), Owner = this, Width = 720, Height = 560,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false,
+            Background = Background, Foreground = Foreground
+        };
+        dialog.Resources.MergedDictionaries.Add(Resources);
+        var layout = new DockPanel { Margin = new Thickness(10) };
+        var searchBar = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        searchBar.Children.Add(new TextBlock { Text = t["Search"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
+        var search = new TextBox();
+        searchBar.Children.Add(search);
+        DockPanel.SetDock(searchBar, Dock.Top);
+        var ok = new Button { Content = "OK", Width = 100, IsDefault = true, Margin = new Thickness(0, 0, 8, 0) };
+        var cancel = new Button { Content = t["Close"], Width = 100, IsCancel = true };
+        var buttons = new DockPanel { Margin = new Thickness(0, 8, 0, 0), LastChildFill = true };
+        var right = new StackPanel { Orientation = Orientation.Horizontal };
+        right.Children.Add(ok);
+        right.Children.Add(cancel);
+        DockPanel.SetDock(right, Dock.Right);
+        buttons.Children.Add(right);
+        buttons.Children.Add(Note(t.Format("ShaderCount", presets.Count, RetroArchVideo.ShaderDirectory(retroArch)), new Thickness(0)));
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        var list = new ListBox();
+        layout.Children.Add(searchBar);
+        layout.Children.Add(buttons);
+        layout.Children.Add(list);
+        dialog.Content = layout;
+
+        void Fill()
+        {
+            var words = search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            list.Items.Clear();
+            list.Items.Add(new ListBoxItem { Content = t["ChoiceLeave"], Tag = "", FontWeight = FontWeights.SemiBold });
+            list.Items.Add(new ListBoxItem { Content = t["ShaderNone"], Tag = RetroArchVideo.None, FontWeight = FontWeights.SemiBold });
+            foreach (var preset in presets.Where(preset => words.All(word => preset.Contains(word, StringComparison.OrdinalIgnoreCase))))
+                list.Items.Add(new ListBoxItem { Content = preset, Tag = preset });
+            list.SelectedItem = list.Items.Cast<ListBoxItem>().FirstOrDefault(item => (string)item.Tag == current);
+            if (list.SelectedItem is not null)
+                list.ScrollIntoView(list.SelectedItem);
+        }
+        Fill();
+        search.TextChanged += (_, _) => Fill();
+        string? picked = null;
+        void Accept()
+        {
+            if (list.SelectedItem is not ListBoxItem { Tag: string tag })
+                return;
+            picked = tag;
+            dialog.DialogResult = true;
+        }
+        ok.Click += (_, _) => Accept();
+        list.MouseDoubleClick += (_, _) => Accept();
+        dialog.Loaded += (_, _) => search.Focus();
+        return dialog.ShowDialog() == true ? picked : null;
     }
 
     private CheckBox OptionBox(string key, string text)
@@ -568,30 +842,72 @@ internal sealed class SettingsWindow : Window
     private UIElement EmulatorPage(string kind, Action refresh)
     {
         var top = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
-        var options = kind.Length == 0 ? EmulatorOptions.General : EmulatorOptions.For(kind)!.Options;
+        var options = EmulatorOptions.For(kind)!.Options;
+        var whole = new DockPanel();
+        var header = EmulatorHeader(kind);
+        DockPanel.SetDock(header, Dock.Top);
+        whole.Children.Add(header);
         foreach (var option in options)
         {
             var box = OptionBox(option.Key, option.Text);
             top.Children.Add(box);
             top.Children.Add(Note(t[option.Text + ".Detail"], new Thickness(22, 2, 0, 10)));
         }
+        if (kind == GameControls.RetroArch)
+            top.Children.Add(BuildRetroArchVideo());
         if (kind == GameControls.Model2)
+        {
             top.Children.Add(Note(t["Model2SdlDigital"], new Thickness(0, 0, 0, 10)));
+            if (Model2NoWideScript() is { Count: > 0 } noScript)
+            {
+                var line = Note(t.Format("Model2NoWideScript", string.Join(", ", noScript)), new Thickness(0, 0, 0, 10));
+                line.MaxHeight = 70;
+                line.TextTrimming = TextTrimming.CharacterEllipsis;
+                line.ToolTip = string.Join(Environment.NewLine, noScript);
+                top.Children.Add(line);
+            }
+        }
         if (kind == GameControls.Supermodel)
             top.Children.Add(Note(t["SupermodelSdlDigital"], new Thickness(0, 0, 0, 10)));
         top.Children.Add(Note(t["AppliesNextGame"], new Thickness(0, 0, 0, 10)));
-        if (kind.Length == 0)
-            return Scroll(top);
-
+        // What the plugin told the player about this emulator's games, and its problems no setting fixes.
+        var notices = KnownIssues.Recent(directory).Where(notice => notice.Emulator == kind).ToList();
+        if (notices.Count > 0)
+        {
+            top.Children.Add(new TextBlock { Text = t["KnownIssues"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+            foreach (var notice in notices)
+            {
+                var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
+                line.Inlines.Add(new System.Windows.Documents.Run($"{notice.When:dd/MM HH:mm} · {notice.Game}: ") { FontWeight = FontWeights.SemiBold });
+                line.Inlines.Add(new System.Windows.Documents.Run(notice.Text));
+                top.Children.Add(line);
+            }
+        }
+        if (KnownIssues.LimitsFor(kind) is { Count: > 0 } limits)
+        {
+            top.Children.Add(new TextBlock { Text = t["KnownLimits"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+            foreach (var limit in limits)
+                top.Children.Add(new TextBlock { Text = t[limit], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
+        }
         var perGame = options.Where(option => option.PerGame).ToList();
+        if (perGame.Count == 0)
+        {
+            whole.Children.Add(Scroll(top));
+            return whole;
+        }
         // The default's label follows the box above.
         foreach (var option in perGame)
         {
             var box = switches[option.Key];
-            box.Checked -= Refresh;
-            box.Unchecked -= Refresh;
+            // One handler per box: the page is rebuilt on each change, and each build has its own Refresh.
+            if (refreshers.Remove(option.Key, out var previous))
+            {
+                box.Checked -= previous;
+                box.Unchecked -= previous;
+            }
             box.Checked += Refresh;
             box.Unchecked += Refresh;
+            refreshers[option.Key] = Refresh;
         }
         var head = new StackPanel();
         head.Children.Add(Note(t["EmulatorPerGameHelp"], new Thickness(0, 0, 0, 6)));
@@ -612,7 +928,11 @@ internal sealed class SettingsWindow : Window
         table.Columns.Add(new DataGridTextColumn
         {
             Header = t["ColumnGame"], Binding = new System.Windows.Data.Binding(nameof(GameRow.Label)), IsReadOnly = true,
-            Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 240
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 200
+        });
+        table.Columns.Add(new DataGridTextColumn
+        {
+            Header = t["ColumnPlatform"], Binding = new System.Windows.Data.Binding(nameof(GameRow.Platform)), IsReadOnly = true, Width = 150
         });
         foreach (var option in perGame)
         {
@@ -663,7 +983,8 @@ internal sealed class SettingsWindow : Window
 
         var view = System.Windows.Data.CollectionViewSource.GetDefaultView(rows);
         search.TextChanged += (_, _) => view.Filter = search.Text.Trim() is { Length: > 0 } text
-            ? entry => ((GameRow)entry).Label.Contains(text, StringComparison.CurrentCultureIgnoreCase) : null;
+            ? entry => ((GameRow)entry).Label.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+                || ((GameRow)entry).Platform.Contains(text, StringComparison.CurrentCultureIgnoreCase) : null;
 
         var panel = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         DockPanel.SetDock(head, Dock.Top);
@@ -678,7 +999,8 @@ internal sealed class SettingsWindow : Window
         var tabs = new TabControl();
         tabs.Items.Add(new TabItem { Header = t["EmulatorDefaults"], Content = Scroll(top) });
         tabs.Items.Add(new TabItem { Header = t["EmulatorPerGame"], Content = panel });
-        return tabs;
+        whole.Children.Add(tabs);
+        return whole;
 
         void Refresh(object sender, RoutedEventArgs e) => refresh();
     }
@@ -727,7 +1049,7 @@ internal sealed class SettingsWindow : Window
                     gamesXml[folder] = xml = ReadText(Path.Combine(folder, "Config", "Games.xml"));
                 controls = xml is null ? [] : SupermodelProfile.Controls(xml, rom);
             }
-            games.Add(new EmulatorGame(GameControls.Key(kind, rom), kind, rom, $"{game.Title}  ({game.Platform})", controls));
+            games.Add(new EmulatorGame(GameControls.Key(kind, rom), kind, rom, game.Title ?? rom, game.Platform ?? "", controls));
         }
         return games;
     }
@@ -968,8 +1290,21 @@ public sealed class SettingsMenuPlugin : ISystemMenuItemPlugin
     public string Caption => (Path.GetDirectoryName(typeof(SettingsMenuPlugin).Assembly.Location) is { Length: > 0 } dir
         ? Texts.ForPluginDirectory(dir)["Title"] : "Unified Emulator Setup") + "…";
 
-    // LaunchBox shows the caption alone when there is no icon.
-    public System.Drawing.Image IconImage => null!;
+    // A gamepad, embedded in the plugin; LaunchBox shows the caption alone when there is no icon.
+    private static readonly Lazy<System.Drawing.Image?> Icon = new(() =>
+    {
+        try
+        {
+            using var stream = typeof(SettingsMenuPlugin).Assembly.GetManifestResourceStream("UnifiedEmulatorSetup.menu-icon.png");
+            return stream is null ? null : new System.Drawing.Bitmap(System.Drawing.Image.FromStream(stream));
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or System.Runtime.InteropServices.ExternalException)
+        {
+            return null;
+        }
+    });
+
+    public System.Drawing.Image IconImage => Icon.Value!;
 
     public bool ShowInLaunchBox => true;
 

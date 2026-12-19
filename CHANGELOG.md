@@ -31,6 +31,28 @@ All notable changes to this project. Dates are when the change was first used in
 - The pad helper's `--sdl-pads` prints SDL's gamepad mapping as a fourth column.
 
 ### Settings window
+- New layout, like LaunchBox's own options: a list on the left (General, one page per emulator LaunchBox has,
+  Controller, Diagnostics) instead of tabs inside tabs. Each emulator's page shows the platforms it runs and
+  whether it is set up; the *Per game* list has a Platform column.
+- RetroArch has its own page, with the two RetroArch options that were on the main page.
+- "Match the desktop resolution" became one option per emulator (Model 2, Supermodel, RetroArch's Flycast core);
+  existing settings keep their choice.
+- The Tools menu entry has an icon.
+- RetroArch's page chooses the video driver (Vulkan, Direct3D 11/12, OpenGL) and a shader preset per core, picked
+  from the presets in RetroArch's own shader folder and stored as RetroArch stores a core preset; nothing changes
+  until a choice is made.
+- New RetroArch option to turn off FBNeo's "Allow patched romsets" (off by default).
+- New RetroArch option, on by default: the left stick also works the d-pad in games that only read the d-pad
+  (SNES, Mega Drive...). It sets "Analog to Digital Type" to "Left Analog" for players 1-4 in retroarch.cfg and
+  in the game's remap file; cores that read the stick themselves keep it.
+- Sega Model 2 games in RetroArch's FBNeo core are drawn at the screen's size (the game's "Resolution" DIP switch),
+  with the option that already did this for Flycast.
+- The Model 2 Emulator's page names the games that have no widescreen script in the emulator's scripts folder.
+- New Model 2 Emulator option, on by default: VSync (`ForceSync=1`). A fresh install has it off, and the games
+  juddered as if at 30 frames a second.
+- Gyro aiming has its own switch on the Model 2 and Supermodel pages too (on by default), beside RetroArch's.
+- Game notices and known problems are shown on the page of the emulator they are about; Diagnostics keeps the
+  ones of no emulator.
 - The main page's option texts were rewritten in all six languages to say plainly what each option does.
 - The status tab shows the emulators the plugin recognises by itself (PCSX2, Dolphin, Ryujinx, Eden, Cemu) as set up,
   instead of "not set up".

@@ -16,9 +16,7 @@ public sealed class PluginSettings
     [
         ("Enabled", false),
         ("RetroBatHotkeys", false),
-        ("RetroArchSdlFallback", false),
-        ("BigBoxSdlNavigation", true),
-        ("RetroArchGyroAim", true)
+        ("BigBoxSdlNavigation", true)
     ];
 
     /// <summary>The emulator setup switches (their own tab), on or off whether or not the controller part is.</summary>
@@ -26,7 +24,16 @@ public sealed class PluginSettings
 
     private readonly JsonObject root;
 
-    private PluginSettings(JsonObject root) => this.root = root;
+    private PluginSettings(JsonObject root)
+    {
+        this.root = root;
+        // One switch set the resolution in three emulators; each has its own now and starts with the old one's value.
+        if (root[EmulatorOptions.OldResolutionKey] is JsonValue old && old.TryGetValue<bool>(out var value))
+            foreach (var key in EmulatorOptions.ResolutionKeys)
+                if (root[key] is null)
+                    root[key] = value;
+        root.Remove(EmulatorOptions.OldResolutionKey);
+    }
 
     public string? EmulatorId => root["EmulatorId"]?.GetValue<string>();
 
@@ -46,6 +53,34 @@ public sealed class PluginSettings
     {
         _ = Fallback(key);
         root[key] = value;
+    }
+
+    /// <summary>A text choice (the video driver, say); empty when the file leaves it out.</summary>
+    public string Text(string key) => root[key] is JsonValue value && value.TryGetValue<string>(out var text) ? text : "";
+
+    public void SetText(string key, string value)
+    {
+        if (value.Length == 0)
+            root.Remove(key);
+        else
+            root[key] = value;
+    }
+
+    /// <summary>Text choices by name (a shader per core); the empty ones are not kept.</summary>
+    public IReadOnlyDictionary<string, string> Map(string key) => root[key] is JsonObject map
+        ? map.Where(entry => entry.Value is JsonValue value && value.TryGetValue<string>(out var text) && text.Length > 0)
+            .ToDictionary(entry => entry.Key, entry => entry.Value!.GetValue<string>())
+        : new Dictionary<string, string>();
+
+    public void SetMap(string key, IReadOnlyDictionary<string, string> values)
+    {
+        var map = new JsonObject();
+        foreach (var (name, value) in values.Where(entry => entry.Value.Length > 0).OrderBy(entry => entry.Key, StringComparer.Ordinal))
+            map[name] = value;
+        if (map.Count == 0)
+            root.Remove(key);
+        else
+            root[key] = map;
     }
 
     private static bool Fallback(string key)

@@ -146,6 +146,9 @@ public static class GameControls
     public const string FileName = "game-controls.json";
     public const string Model2 = "model2", Supermodel = "supermodel", Pcsx2 = "pcsx2", Dolphin = "dolphin", Ryujinx = "ryujinx", Cemu = "cemu", Eden = "eden";
 
+    /// <summary>RetroArch's kind in <see cref="EmulatorOptions"/>; its controls are not per-game here (see <see cref="EmulatorFor"/>).</summary>
+    public const string RetroArch = "retroarch";
+
     public static string Key(string emulator, string rom) => $"{emulator}/{rom.ToLowerInvariant()}";
 
     public static Dictionary<string, Dictionary<string, string>> ReadAll(string path)

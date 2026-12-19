@@ -4,17 +4,18 @@
 
 **Tools → Unified Emulator Setup** in LaunchBox. Changes apply to the next game you start.
 
-| Tab | What it does |
-| --- | --- |
-| **Emulators** | Display options for all emulators and for each one, with a default per emulator and a *Per game* list (Default / Yes / No). Also opens each game's *Buttons…* list. |
-| **Features** | The controller switches below. |
-| **Aim speeds** | Gyro aiming speed: a default and per-game values (in %). |
-| **Buttons** | Pictures of the console or arcade panel next to your pad: click a button on either to see where it goes. |
-| **Game controls** | Move a Model 2 / Supermodel game's controls to other buttons (like a RetroArch remap). |
-| **Keyboard** | The keyboard keys shared by all non-RetroArch emulators. |
-| **Status and diagnostics** | Emulators found, connected pads, plugin files, recent game notices, known problems, *Open log*, *Open plugin folder*. |
+The window has a list on the left and the chosen page on the right, like LaunchBox's own options.
 
-## Features switches (`unified-emulator-setup.json`)
+| Page | What it does |
+| --- | --- |
+| **General** | The switches for every emulator: set up the controller, Select shortcuts, Big Box navigation. |
+| **Emulators → *each emulator*** | Only the emulators LaunchBox has. The page shows the platforms LaunchBox runs on it, whether the plugin has it set up, its options (*Default*) and a *Per game* list (Default / Yes / No, with a Platform column) that also opens each game's *Buttons…* list. |
+| **Controller → Buttons** | Pictures of the console or arcade panel next to your pad: click a button on either to see where it goes. |
+| **Controller → Keyboard** | The keyboard keys shared by all non-RetroArch emulators. |
+| **Controller → Aim speeds** | Gyro aiming speed: a default and per-game values (in %). |
+| **Diagnostics** | Connected pads, plugin files, recent game notices, known problems, *Open log*, *Open plugin folder*. |
+
+## General and RetroArch switches (`unified-emulator-setup.json`)
 
 | Key | Default | Meaning |
 | --- | --- | --- |
@@ -33,10 +34,19 @@
 | Key | Default | Per game | Meaning |
 | --- | --- | --- | --- |
 | `FindRoms` | on | no | Model 2: add the game's ROM folder to `EMULATOR.INI`. |
-| `MatchDesktopResolution` | on | no | Model 2, Supermodel, Flycast: use the main screen's resolution. |
+| `Model2Fullscreen` | on | no | Model 2: full screen at the main screen's resolution. |
+| `SupermodelFullscreen` | on | no | Supermodel: full screen at the main screen's resolution. |
+| `RetroArchFlycastSharp` | on | no | RetroArch's Flycast core: internal resolution that fits the main screen; FBNeo's Sega Model 2 games: their `Resolution` DIP switch. |
+| `MatchDesktopResolution` | – | – | Older name for the three above; a file that still has it gives them its value and loses it on the next save. |
 | `Model2Widescreen` | off | yes | Model 2 widescreen through each game's LUA script. |
 | `SupermodelWidescreen` | off | yes | Supermodel's widescreen hack. |
 | `SupermodelVibration` | on | no | Supermodel force feedback as pad rumble. |
+| `RetroArchFbneoStrict` | off | no | Turns off FBNeo's "Allow patched romsets" core option; off puts the core's default back. |
+| `RetroArchStickDpad` | on | no | Sets RetroArch's "Analog to Digital Type" to "Left Analog" for players 1-4 (retroarch.cfg and the game's remap), so the left stick moves d-pad-only games; cores that read the stick keep it. Off puts "Left Analog" back to none. |
+| `RetroArchVideoDriver` | (unset) | no | Text: `vulkan`, `d3d11`, `d3d12` or `glcore`, written to `retroarch.cfg`; unset leaves RetroArch's own. |
+| `RetroArchShaders` | (unset) | no | Object: a shader preset per core (`"fbneo": "shaders_slang/crt/crt-geom.slangp"`, `"*"` for the cores without their own, `"none"` for no shader), written as RetroArch's own core preset (`config\Core\Core.slangp`). |
+| `Model2VSync` | on | no | `ForceSync=1` in the Model 2 Emulator's `EMULATOR.INI` (a fresh file has 0, and the games judder). |
+| `Model2GyroAim`, `SupermodelGyroAim` | on | no | Gyro aiming in that emulator's light-gun games (RetroArch has `RetroArchGyroAim`). |
 | `DolphinFullscreen`, `Pcsx2Fullscreen`, `RyujinxFullscreen` | on | no | Start full screen. |
 | `DolphinSharp`, `Pcsx2Sharp`, `RyujinxSharp` | on | yes | Internal resolution that fits the screen (*Screen*) or native. |
 | `DolphinVSync`, `Pcsx2VSync` | on | yes | Vertical sync. |

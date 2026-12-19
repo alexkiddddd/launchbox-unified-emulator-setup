@@ -14,18 +14,23 @@ public sealed record EmulatorEntry(string Kind, string Name, IReadOnlyList<Emula
 /// </summary>
 public static class EmulatorOptions
 {
-    /// <summary>Options for every emulator the plugin sets up.</summary>
-    public static readonly IReadOnlyList<EmulatorOption> General =
-    [
-        new("MatchDesktopResolution", "MatchDesktopResolution", true, false)
-    ];
-
     public static readonly IReadOnlyList<EmulatorEntry> Emulators =
     [
+        // RetroArch's options are for every game: SDL pads, the gyro light gun and Flycast's resolution.
+        new(GameControls.RetroArch, "RetroArch",
+        [
+            new("RetroArchFlycastSharp", "RetroArchFlycastSharp", true, false),
+            new("RetroArchSdlFallback", "RetroArchSdlFallback", false, false),
+            new("RetroArchGyroAim", "RetroArchGyroAim", true, false),
+            new("RetroArchFbneoStrict", "RetroArchFbneoStrict", false, false),
+            new("RetroArchStickDpad", "RetroArchStickDpad", true, false)
+        ]),
         new(GameControls.Model2, "Model 2 Emulator",
-            [new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true)]),
+            [new("Model2Fullscreen", "Model2Fullscreen", true, false), new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true),
+             new("Model2VSync", "Model2VSync", true, false), new("Model2GyroAim", "RetroArchGyroAim", true, false)]),
         new(GameControls.Supermodel, "Supermodel",
-            [new("SupermodelWidescreen", "SupermodelWidescreen", false, true), new("SupermodelVibration", "SupermodelVibration", true, false)]),
+            [new("SupermodelFullscreen", "SupermodelFullscreen", true, false), new("SupermodelWidescreen", "SupermodelWidescreen", false, true), new("SupermodelVibration", "SupermodelVibration", true, false),
+             new("SupermodelGyroAim", "RetroArchGyroAim", true, false)]),
         new(GameControls.Dolphin, "Dolphin", Console("Dolphin")),
         new(GameControls.Pcsx2, "PCSX2", Console("Pcsx2")),
         new(GameControls.Ryujinx, "Ryujinx",
@@ -59,7 +64,38 @@ public static class EmulatorOptions
 
     /// <summary>Every option key with its default, for <see cref="PluginSettings"/>.</summary>
     public static IEnumerable<(string Key, bool Default)> All =>
-        General.Concat(Emulators.SelectMany(emulator => emulator.Options)).Select(option => (option.Key, option.Default));
+        Emulators.SelectMany(emulator => emulator.Options).Select(option => (option.Key, option.Default));
+
+    /// <summary>
+    /// The option that lets a gyro pad aim this emulator's light-gun games (the same text in each emulator's page);
+    /// null for the emulators without them.
+    /// </summary>
+    public static string? GyroAimKey(string? executableName) => Path.GetFileName(executableName ?? "").ToLowerInvariant() switch
+    {
+        "retroarch.exe" => "RetroArchGyroAim",
+        "emulator.exe" or "emulator_multicpu.exe" => "Model2GyroAim",
+        "supermodel.exe" => "SupermodelGyroAim",
+        _ => null
+    };
+
+    /// <summary>The switch all of these shared before each emulator had its own (see <see cref="ResolutionKey"/>).</summary>
+    public const string OldResolutionKey = "MatchDesktopResolution";
+
+    /// <summary>The three options the old shared switch became; a file that still has it gives them its value.</summary>
+    public static readonly IReadOnlyList<string> ResolutionKeys = ["RetroArchFlycastSharp", "Model2Fullscreen", "SupermodelFullscreen"];
+
+    /// <summary>
+    /// The option that lets the plugin set this emulator's resolution (see <see cref="DisplayResolution.Prepare"/>):
+    /// full screen at the screen's size in the Model 2 Emulator and Supermodel, Flycast's internal resolution in
+    /// RetroArch. Null for the emulators with their own display options.
+    /// </summary>
+    public static string? ResolutionKey(string? executableName) => Path.GetFileName(executableName ?? "").ToLowerInvariant() switch
+    {
+        "retroarch.exe" => "RetroArchFlycastSharp",
+        "emulator.exe" or "emulator_multicpu.exe" => "Model2Fullscreen",
+        "supermodel.exe" => "SupermodelFullscreen",
+        _ => null
+    };
 
     public static EmulatorEntry? For(string? kind) => Emulators.FirstOrDefault(emulator => emulator.Kind == kind);
 

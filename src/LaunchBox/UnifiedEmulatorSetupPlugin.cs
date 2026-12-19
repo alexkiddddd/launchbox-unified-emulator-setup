@@ -43,6 +43,9 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 return pad;
             };
             Func<int?>? findLightgun = canObserve ? () => FindLightgunPort(directory, executable, game, emulator) : null;
+            // Model 2 and Supermodel light-gun games: the gyro aims unless that emulator's switch is off (RetroArch's
+            // own switch is read with its settings, in LaunchPreparation).
+            var gyroAim = canObserve && (EmulatorOptions.GyroAimKey(executable) is not { } gyroKey || PluginSettings.Load(directory).Get(gyroKey));
             Action<int>? observeGyro = canObserve ? _ => StartGyroAim(directory, executable, launchTime, game) : null;
             var prepared = LaunchPreparation.TryPrepare(directory, emulator.Id, executable,
                 WindowsXInput.ReadGamepads, WindowsXInput.ReadSlots, () => game.ApplicationPath,
@@ -55,13 +58,13 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     DiagnosticLog.Write($"Launch: SDL3 pads {(lines is null ? "unknown" : lines.Count == 0 ? "none" : string.Join(" | ", lines))}.");
                     return lines;
                 },
-                canObserve ? keys => StartGyroAim(directory, executable, launchTime, game,
+                gyroAim ? keys => StartGyroAim(directory, executable, launchTime, game,
                     "--keys " + Model2GunPad.Format(keys)) : null,
                 canObserve ? keys => StartGyroAim(directory, executable, launchTime, game,
                     "--keys " + Model2GunPad.Format(keys) + " --gyro off") : null,
                 canObserve ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
                     ("--keys " + Model2GunPad.Format(keys) + " --gyro off " + options).TrimEnd()) : null,
-                canObserve ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
+                gyroAim ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
                     ("--keys " + Model2GunPad.Format(keys) + " " + options).TrimEnd()) : null);
             DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}.");
             if (canObserve)
@@ -77,7 +80,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
             {
                 StartEscapeExit(executable, launchTime, null); // Switch-mode pads: the pad helper's keys send Esc
-                if (PluginSettings.Load(directory) is var display && display.Get("MatchDesktopResolution")
+                if (PluginSettings.Load(directory) is var display && display.Get("Model2Fullscreen")
                     && GameOptions.Read(directory, executable, game.ApplicationPath) is var gameOptions
                     && !Model2Wide(display, gameOptions, game)
                     && Model2FullScreen() is null)
@@ -133,6 +136,27 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             var own = GameOptions.Read(directory, executable, game.ApplicationPath);
             if (own.Count > 0)
                 DiagnosticLog.Write($"Setup: \"{game.Title}\": game options {string.Join(", ", own.Select(entry => entry.Key + "=" + entry.Value))}.");
+            // RetroArch: the video driver, the shader of this game's core and FBNeo's patched-romsets option.
+            if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+                && Path.GetDirectoryName(executable) is { } retroArch)
+                foreach (var changed in RetroArchVideo.Prepare(retroArch, Lightgun.CorePath(CommandLine(game, emulator), retroArch),
+                    settings.Text(RetroArchVideo.DriverKey), settings.Map(RetroArchVideo.ShadersKey), settings.Get("RetroArchFbneoStrict")))
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": RetroArch video and core settings in {changed}.");
+            // RetroArch: the left stick also works the d-pad in games that only read the d-pad.
+            if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+                && Path.GetDirectoryName(executable) is { } stickFolder)
+                foreach (var changed in RetroArchVideo.StickAsDpad(stickFolder, Lightgun.CorePath(CommandLine(game, emulator), stickFolder),
+                    string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath)
+                        ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath)), settings.Get("RetroArchStickDpad")))
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": left stick as d-pad {(settings.Get("RetroArchStickDpad") ? "on" : "off")} in {changed}.");
+            // FBNeo's Model 2 games draw at the screen's size through their own DIP switch.
+            if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+                && Path.GetDirectoryName(executable) is { } fbneoFolder && settings.Get("RetroArchFlycastSharp")
+                && WindowsDisplay.ReadPrimary() is var (_, screenLines)
+                && RetroArchVideo.Model2Resolution(fbneoFolder, Lightgun.CorePath(CommandLine(game, emulator), fbneoFolder),
+                    Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""), screenLines,
+                    (game.Platform ?? "").Contains("Model 2", StringComparison.OrdinalIgnoreCase)) is { } dip)
+                DiagnosticLog.Write($"Setup: \"{game.Title}\": FBNeo resolution {RetroArchVideo.Model2Lines(screenLines)} in {dip}.");
             // Dolphin and PCSX2: their own switches, whatever the resolution switch says.
             var choices = EmulatorOptions.Display(settings, own, GameControls.EmulatorFor(executable) ?? "");
             var screenHeight = WindowsDisplay.ReadPrimary() is var (_, lines) ? lines : 0;
@@ -158,9 +182,11 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             foreach (var changed in DisplayResolution.PrepareConsole(executable, screenHeight, CommandLine(game, emulator), choices,
                 string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath) ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath))))
                 DiagnosticLog.Write($"Setup: \"{game.Title}\": {choices} in {changed}.");
+            foreach (var changed in DisplayResolution.Model2Sync(executable, settings.Get("Model2VSync")))
+                DiagnosticLog.Write($"Setup: \"{game.Title}\": VSync {(settings.Get("Model2VSync") ? "on" : "off")} in {changed}.");
             foreach (var changed in DisplayResolution.SupermodelVibration(executable, settings.Get("SupermodelVibration")))
                 DiagnosticLog.Write($"Setup: \"{game.Title}\": vibration {(settings.Get("SupermodelVibration") ? "on" : "off")} in {changed}.");
-            if (!settings.Get("MatchDesktopResolution"))
+            if (EmulatorOptions.ResolutionKey(executable) is not { } resolutionKey || !settings.Get(resolutionKey))
                 return;
             if (WindowsDisplay.ReadPrimary() is not var (width, height))
             {
@@ -212,7 +238,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
         var texts = Texts.ForPluginDirectory(pluginDirectory);
         var text = string.Join(" ", issues.Select(issue => texts.Format(issue.Key, issue.Values.Cast<object>().ToArray())));
         DiagnosticLog.Write($"Notice: \"{game.Title}\": {text}");
-        KnownIssues.Remember(pluginDirectory, game.Title, text, DateTime.Now);
+        KnownIssues.Remember(pluginDirectory, game.Title, text, DateTime.Now, GameControls.EmulatorFor(executable));
     }
 
     private static int? FindLightgunPort(string pluginDirectory, string executable, IGame game, IEmulator emulator)

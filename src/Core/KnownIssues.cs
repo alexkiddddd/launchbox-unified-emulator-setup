@@ -3,7 +3,8 @@
 namespace UnifiedEmulatorSetup.Core;
 
 /// <summary>A notice shown for one game launch: when, which game, and the text the player saw.</summary>
-public sealed record KnownIssueNotice(DateTime When, string Game, string Text);
+/// <summary>Emulator: its kind as in <see cref="GameControls"/> (the page that shows the notice), null in older files.</summary>
+public sealed record KnownIssueNotice(DateTime When, string Game, string Text, string? Emulator = null);
 
 /// <summary>
 /// Problems some games show with an emulator's factory settings that are not about input, so the plugin only tells
@@ -23,6 +24,10 @@ public static class KnownIssues
     /// in the settings window, and noted when such a game starts.
     /// </summary>
     public static readonly IReadOnlyList<string> Limits = ["LimitLaMachineguns", "LimitBassReel", "LimitSwitchLeds"];
+
+    /// <summary>The limits of one emulator (its kind as in <see cref="GameControls"/>); with null, the ones of no emulator.</summary>
+    public static IReadOnlyList<string> LimitsFor(string? emulator) => Limits.Where(limit =>
+        (limit is "LimitLaMachineguns" or "LimitBassReel" ? GameControls.Supermodel : null) == emulator).ToList();
 
     /// <summary>The notices that apply to this launch.</summary>
     public static IReadOnlyList<Issue> Check(string? executablePath, string? gamePath)
@@ -50,11 +55,11 @@ public static class KnownIssues
     }
 
     /// <summary>Keeps the last notices for the settings window.</summary>
-    public static void Remember(string pluginDirectory, string game, string text, DateTime when)
+    public static void Remember(string pluginDirectory, string game, string text, DateTime when, string? emulator = null)
     {
         var path = Path.Combine(pluginDirectory, FileName);
         var notices = Recent(pluginDirectory).Where(notice => notice.Game != game || notice.Text != text).ToList();
-        notices.Insert(0, new KnownIssueNotice(when, game, text));
+        notices.Insert(0, new KnownIssueNotice(when, game, text, emulator));
         File.WriteAllText(path, JsonSerializer.Serialize(notices.Take(Kept), new JsonSerializerOptions { WriteIndented = true }));
     }
 

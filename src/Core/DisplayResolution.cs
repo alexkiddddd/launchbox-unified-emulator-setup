@@ -118,21 +118,7 @@ public static class DisplayResolution
     /// </summary>
     public static string? FlycastOptionsPath(string retroArch)
     {
-        var cfg = Path.Combine(retroArch, "retroarch.cfg");
-        if (!File.Exists(cfg))
-            return null;
-        var text = File.ReadAllText(cfg, Encoding.Latin1);
-        string? Value(string key) => Regex.Match(text, $@"^\s*{key}\s*=\s*""(?<value>[^""]*)""", RegexOptions.Multiline)
-            is { Success: true } match ? match.Groups["value"].Value : null;
-        string Resolve(string path) => Path.GetFullPath(path.StartsWith(':')
-            ? Path.Combine(retroArch, path.TrimStart(':').TrimStart('\\', '/')) : Path.Combine(retroArch, path));
-
-        if (Value("global_core_options") == "true")
-            return Value("core_options_path") is { Length: > 0 } shared ? Resolve(shared)
-                : Path.Combine(retroArch, "retroarch-core-options.cfg");
-        var config = Value("rgui_config_directory") is { Length: > 0 } directory ? Resolve(directory)
-            : Path.Combine(retroArch, "config");
-        return Path.Combine(config, "Flycast", "Flycast.opt");
+        return RetroArchVideo.CoreOptionsPath(retroArch, "Flycast");
     }
 
     /// <summary>
@@ -324,6 +310,20 @@ public static class DisplayResolution
     /// there is one): the driving games' wheel motor, felt as the pad's vibration with XInput. It needs the game's
     /// drive board ROM in its zip. Returns the files changed.
     /// </summary>
+    /// <summary>
+    /// The Model 2 Emulator's VSync: ForceSync in EMULATOR.INI's [Renderer]. A fresh file has 0, and with the
+    /// automatic frame skip the games then judder as if at 30 frames a second.
+    /// </summary>
+    public static IReadOnlyList<string> Model2Sync(string? executablePath, bool on)
+    {
+        if (string.IsNullOrWhiteSpace(executablePath) || !Path.IsPathFullyQualified(executablePath)
+            || Path.GetFileName(executablePath).ToLowerInvariant() is not ("emulator.exe" or "emulator_multicpu.exe")
+            || Path.GetDirectoryName(Path.GetFullPath(executablePath)) is not { } folder || !IsLocalDirectory(folder) || !IsModel2Folder(folder))
+            return [];
+        return Apply(Path.Combine(folder, "EMULATOR.INI"), text => SetKeys(text, "Renderer", [("ForceSync", on ? "1" : "0")], "=")) is { } done
+            ? [done] : [];
+    }
+
     public static IReadOnlyList<string> SupermodelVibration(string? executablePath, bool on)
     {
         if (string.IsNullOrWhiteSpace(executablePath) || !Path.IsPathFullyQualified(executablePath)
@@ -351,6 +351,12 @@ public static class DisplayResolution
         var script = Path.Combine(emulatorFolder, "scripts", rom.ToLowerInvariant() + ".lua");
         return File.Exists(script) ? Apply(script, text => Model2WideScript(text, wide)) : null;
     }
+
+    /// <summary>Whether the game's LUA script in the emulator's scripts folder can turn widescreen on.</summary>
+    public static bool Model2HasWideScript(string emulatorFolder, string rom) =>
+        rom.Length > 0 && rom.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '-')
+        && Path.Combine(emulatorFolder, "scripts", rom.ToLowerInvariant() + ".lua") is var script && File.Exists(script)
+        && File.ReadAllText(script, Encoding.Latin1).Contains("SetWideScreen(1)");
 
     public static string Model2WideScript(string script, bool wide) => !script.Contains("SetWideScreen(1)")
         ? script

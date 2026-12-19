@@ -1235,6 +1235,138 @@ var cases = new (string Name, Action Run)[]
         KnownIssues.Remember(plugin, "Daytona USA 2", text, new DateTime(2026, 12, 3, 15, 0, 0));
         var recent = KnownIssues.Recent(plugin);
         True(recent.Count == 1 && recent[0].When.Hour == 15 && recent[0].Text == text);
+        // A notice says which emulator it is about, for that emulator's page; older files have none.
+        True(recent[0].Emulator is null);
+        KnownIssues.Remember(plugin, "Daytona USA 2", text, new DateTime(2026, 12, 3, 16, 0, 0), GameControls.Supermodel);
+        True(KnownIssues.Recent(plugin) is [{ Emulator: GameControls.Supermodel, When.Hour: 16 }]);
+        File.WriteAllText(Path.Combine(plugin, KnownIssues.FileName), """[{"When":"2026-12-03T14:00:00","Game":"Old","Text":"old"}]""");
+        True(KnownIssues.Recent(plugin) is [{ Game: "Old", Emulator: null }]);
+        // The problems no setting fixes: Supermodel's on its page, the pad's own on Diagnostics.
+        True(KnownIssues.LimitsFor(GameControls.Supermodel).SequenceEqual(["LimitLaMachineguns", "LimitBassReel"])
+            && KnownIssues.LimitsFor(null).SequenceEqual(["LimitSwitchLeds"]) && KnownIssues.LimitsFor(GameControls.Dolphin).Count == 0);
+    }),
+    ("RetroArch's left stick also works the d-pad for games that only read the d-pad", () =>
+    {
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-stick")).FullName;
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        File.WriteAllText(cfg, "input_player1_analog_dpad_mode = \"0\"\r\ninput_player2_analog_dpad_mode = \"3\"\r\ninput_player5_analog_dpad_mode = \"0\"\r\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "snes9x_libretro.info"), "corename = \"Snes9x\"\n");
+        var core = Path.Combine(retroArch, "cores", "snes9x_libretro.dll");
+        var remaps = Directory.CreateDirectory(Path.Combine(retroArch, "config", "remaps", "Snes9x")).FullName;
+        var gameRemap = Path.Combine(remaps, "Battle Clash (USA).rmp");
+        File.WriteAllText(gameRemap, "input_libretro_device_p2 = \"260\"\ninput_player1_analog_dpad_mode = \"0\"\n");
+        var otherRemap = Path.Combine(remaps, "Other.rmp");
+        File.WriteAllText(otherRemap, "input_player1_analog_dpad_mode = \"0\"\n");
+        var rom = Path.Combine(directory.FullName, "roms", "Battle Clash (USA).sfc");
+
+        // On: players 1-4 get "Left Analog" where it was off or missing; a mode the user picked stays; player 5 too.
+        var files = RetroArchVideo.StickAsDpad(retroArch, core, rom, true);
+        True(File.ReadAllText(cfg) == "input_player1_analog_dpad_mode = \"1\"\r\ninput_player2_analog_dpad_mode = \"3\"\r\ninput_player5_analog_dpad_mode = \"0\"\r\n"
+            + "input_player3_analog_dpad_mode = \"1\"\r\ninput_player4_analog_dpad_mode = \"1\"\r\n" && File.Exists(cfg + ".original"));
+        // The game's remap, which RetroArch loads over retroarch.cfg, keeps its gun and only gains the stick; others stay.
+        True(File.ReadAllText(gameRemap) == "input_libretro_device_p2 = \"260\"\ninput_player1_analog_dpad_mode = \"1\"\n"
+            && File.ReadAllText(otherRemap) == "input_player1_analog_dpad_mode = \"0\"\n" && files.Count == 2);
+        True(RetroArchVideo.StickAsDpad(retroArch, core, rom, true).Count == 0);
+
+        // Off: only the plugin's "Left Analog" goes back to none.
+        RetroArchVideo.StickAsDpad(retroArch, core, rom, false);
+        True(File.ReadAllText(cfg).Contains("input_player1_analog_dpad_mode = \"0\"") && File.ReadAllText(cfg).Contains("input_player2_analog_dpad_mode = \"3\"")
+            && File.ReadAllText(gameRemap).Contains("input_player1_analog_dpad_mode = \"0\""));
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchStickDpad" && option.Default && !option.PerGame));
+    }),
+    ("RetroArch gets its video driver, a shader per core and FBNeo's patched-romsets option", () =>
+    {
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-video")).FullName;
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        File.WriteAllText(cfg, "video_driver = \"d3d11\"\r\nvideo_shader_enable = \"false\"\r\nvideo_shader_dir = \":\\shaders\"\r\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "fbneo_libretro.info"), "display_name = \"Arcade (FinalBurn Neo)\"\ncorename = \"FinalBurn Neo\"\n");
+        var crt = Directory.CreateDirectory(Path.Combine(retroArch, "shaders", "shaders_slang", "crt")).FullName;
+        File.WriteAllText(Path.Combine(crt, "crt-geom.slangp"), "shaders = 1\n");
+        File.WriteAllText(Path.Combine(retroArch, "shaders", "shaders_slang", "stock.slang"), "");
+        Directory.CreateDirectory(Path.Combine(retroArch, "shaders", "shaders_glsl"));
+        File.WriteAllText(Path.Combine(retroArch, "shaders", "shaders_glsl", "old.glslp"), "shaders = 1\n");
+        var core = Path.Combine(retroArch, "cores", "fbneo_libretro.dll");
+
+        True(RetroArchVideo.CoreId(core) == "fbneo" && RetroArchVideo.CoreName(retroArch, core) == "FinalBurn Neo"
+            && RetroArchVideo.CoreName(retroArch, Path.Combine(retroArch, "cores", "other_libretro.dll")) is null);
+        True(RetroArchVideo.Presets(retroArch, "vulkan").SequenceEqual(["shaders_slang/crt/crt-geom.slangp"])
+            && RetroArchVideo.Presets(retroArch, "gl").SequenceEqual(["shaders_glsl/old.glslp"]));
+        True(RetroArchVideo.Driver(retroArch, "") == "d3d11" && RetroArchVideo.Driver(retroArch, "vulkan") == "vulkan");
+        True(RetroArchVideo.SetValue("a = \"1\"\r\nb = \"2\"\r\n", "a", "x") == "a = \"x\"\r\nb = \"2\"\r\n"
+            && RetroArchVideo.SetValue("a = \"1\"", "c", "3") == "a = \"1\"\nc = \"3\"\n");
+
+        // Nothing chosen: nothing changes.
+        var nothing = new Dictionary<string, string>();
+        True(RetroArchVideo.Prepare(retroArch, core, "", nothing, false).Count == 0 && !File.Exists(cfg + ".original"));
+
+        // Vulkan, a CRT preset for FBNeo: the file RetroArch's "Save core preset" writes, and shaders on.
+        var chosen = new Dictionary<string, string> { ["fbneo"] = "shaders_slang/crt/crt-geom.slangp" };
+        var files = RetroArchVideo.Prepare(retroArch, core, "vulkan", chosen, true);
+        var preset = Path.Combine(retroArch, "config", "FinalBurn Neo", "FinalBurn Neo.slangp");
+        var options = Path.Combine(retroArch, "config", "FinalBurn Neo", "FinalBurn Neo.opt");
+        True(File.ReadAllText(preset) == "#reference \"../../shaders/shaders_slang/crt/crt-geom.slangp\"\n");
+        True(File.ReadAllText(cfg) == "video_driver = \"vulkan\"\r\nvideo_shader_enable = \"true\"\r\nvideo_shader_dir = \":\\shaders\"\r\n"
+            && File.ReadAllText(cfg + ".original").Contains("d3d11"));
+        True(File.ReadAllText(options) == "fbneo-allow-patched-romsets = \"disabled\"\n" && files.Count == 3);
+        True(!File.Exists(Path.Combine(retroArch, "config", "global.slangp")));
+        True(RetroArchVideo.Prepare(retroArch, core, "vulkan", chosen, true).Count == 0);
+
+        // Another core's game leaves FBNeo's files; "none" for every core is one pass of the stock shader.
+        var all = new Dictionary<string, string> { [RetroArchVideo.AllCores] = RetroArchVideo.None, ["fbneo"] = "shaders_glsl/old.glslp" };
+        True(RetroArchVideo.Prepare(retroArch, null, "vulkan", all, false).Single().EndsWith("global.slangp"));
+        True(File.ReadAllText(Path.Combine(retroArch, "config", "global.slangp")) == "shaders = \"1\"\nshader0 = \"../shaders/shaders_slang/stock.slang\"\n");
+        // A preset of the other shader format is not written; the option off puts the core's default back.
+        True(RetroArchVideo.Prepare(retroArch, core, "vulkan", all, false).Single() == options
+            && File.ReadAllText(options).Contains("\"enabled\"") && File.ReadAllText(preset).Contains("crt-geom"));
+        // A preset the player saved by hand is kept as .original the first time.
+        File.WriteAllText(preset, "shaders = \"2\"\n");
+        RetroArchVideo.Prepare(retroArch, core, "vulkan", chosen, false);
+        True(File.ReadAllText(preset + ".original") == "shaders = \"2\"\n" && File.ReadAllText(preset).StartsWith("#reference"));
+
+        // Model 2 games in FBNeo: the game's own "Resolution" DIP switch, the largest that fits the screen.
+        True(RetroArchVideo.Model2Lines(1080) == "1080p" && RetroArchVideo.Model2Lines(1200) == "1080p" && RetroArchVideo.Model2Lines(2160) == "2160p"
+            && RetroArchVideo.Model2Lines(1440) == "1440p" && RetroArchVideo.Model2Lines(768) == "720p" && RetroArchVideo.Model2Lines(600) == "Original");
+        True(RetroArchVideo.Model2Resolution(retroArch, core, "srallyc", 1080, model2: true) == options
+            && File.ReadAllText(options).Contains("fbneo-dipswitch-srallyc-Resolution = \"1080p\""));
+        True(RetroArchVideo.Model2Resolution(retroArch, core, "srallyc", 1080, model2: true) is null);
+        // Another platform's game only when the core already listed that switch for it; never another core.
+        True(RetroArchVideo.Model2Resolution(retroArch, core, "outrun", 1080, model2: false) is null && !File.ReadAllText(options).Contains("outrun"));
+        True(RetroArchVideo.Model2Resolution(retroArch, core, "stcc", 1080, model2: false) == options
+            && RetroArchVideo.Model2Resolution(retroArch, core, "vf2b", 1080, model2: false) == options
+            && File.ReadAllText(options).Contains("fbneo-dipswitch-stcc-Resolution = \"1080p\""));
+        File.AppendAllText(options, "fbneo-dipswitch-fvipers-Resolution = \"Original\"\n");
+        True(RetroArchVideo.Model2Resolution(retroArch, core, "fvipers", 2160, model2: false) == options
+            && File.ReadAllText(options).Contains("fbneo-dipswitch-fvipers-Resolution = \"2160p\""));
+        True(RetroArchVideo.Model2Resolution(retroArch, Path.Combine(retroArch, "cores", "other_libretro.dll"), "vf2", 1080, model2: true) is null
+            && RetroArchVideo.Model2Resolution(retroArch, core, "bad name", 1080, model2: true) is null);
+
+        // The choices live in the settings file beside the switches.
+        var folder = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-video-settings")).FullName;
+        var settings = PluginSettings.Load(folder);
+        True(settings.Text(RetroArchVideo.DriverKey) == "" && settings.Map(RetroArchVideo.ShadersKey).Count == 0 && !settings.Get("RetroArchFbneoStrict"));
+        settings.SetText(RetroArchVideo.DriverKey, "vulkan");
+        settings.SetMap(RetroArchVideo.ShadersKey, new Dictionary<string, string> { ["fbneo"] = "a.slangp", ["snes9x"] = "" });
+        settings.Save(folder);
+        var again = PluginSettings.Load(folder);
+        True(again.Text(RetroArchVideo.DriverKey) == "vulkan" && again.Map(RetroArchVideo.ShadersKey) is { Count: 1 } map && map["fbneo"] == "a.slangp");
+        again.SetText(RetroArchVideo.DriverKey, "");
+        again.SetMap(RetroArchVideo.ShadersKey, new Dictionary<string, string>());
+        again.Save(folder);
+        True(!File.ReadAllText(Path.Combine(folder, PluginSettings.FileName)).Contains("RetroArch"));
+    }),
+    ("Gyro aiming has a switch in each emulator with light-gun games", () =>
+    {
+        True(EmulatorOptions.GyroAimKey("retroarch.exe") == "RetroArchGyroAim" && EmulatorOptions.GyroAimKey("EMULATOR.EXE") == "Model2GyroAim"
+            && EmulatorOptions.GyroAimKey("emulator_multicpu.exe") == "Model2GyroAim" && EmulatorOptions.GyroAimKey("supermodel.exe") == "SupermodelGyroAim"
+            && EmulatorOptions.GyroAimKey("dolphin.exe") is null && EmulatorOptions.GyroAimKey(null) is null);
+        var none = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(directory.FullName, "gyro-keys")).FullName);
+        True(none.Get("Model2GyroAim") && none.Get("SupermodelGyroAim") && none.Get("RetroArchGyroAim"));
+        True(EmulatorOptions.For(GameControls.Model2)!.Options.Any(option => option.Key == "Model2GyroAim" && !option.PerGame)
+            && EmulatorOptions.For(GameControls.Supermodel)!.Options.Any(option => option.Key == "SupermodelGyroAim" && !option.PerGame));
+        // The text no longer names emulators: each page has its own switch.
+        True(Texts.Supported.All(language => !Texts.For(language)["RetroArchGyroAim.Detail"].Contains("Supermodel")));
     }),
     ("Supermodel shortcuts fire once when a Select chord is pressed", () =>
     {
@@ -1940,7 +2072,7 @@ var cases = new (string Name, Action Run)[]
         File.WriteAllText(Path.Combine(plugin, "controller-manager.log"), "old");
         File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.log"), "new");
         True(OldPluginNames.Migrate(plugin).Count == 2);
-        True(!PluginSettings.Load(plugin).Get("FindRoms") && PluginSettings.Load(plugin).Get("MatchDesktopResolution"));
+        True(!PluginSettings.Load(plugin).Get("FindRoms") && PluginSettings.Load(plugin).Get("Model2Fullscreen"));
         True(File.Exists(Path.Combine(plugin, "unified-emulator-setup.model2.json")));
         True(File.ReadAllText(Path.Combine(plugin, "unified-emulator-setup.log")) == "new");
         True(OldPluginNames.Migrate(plugin).Count == 0);
@@ -1977,7 +2109,7 @@ var cases = new (string Name, Action Run)[]
         True(DisplayResolution.Prepare(Path.Combine(model2, "EMULATOR.EXE"), 1920, 1080).SequenceEqual([model2Ini]));
         True(File.ReadAllText(model2Ini) == "[Renderer]\r\nFullMode=4\r\nAutoFull=0\r\nWideScreenWindow=0\r\nFullScreenWidth=1920\r\nFullScreenHeight=1080\r\n[Input]\r\n");
         True(DisplayResolution.Prepare(Path.Combine(model2, "pcsx2-qt.exe"), 1920, 1080).Count == 0);
-        True(PluginSettings.EmulatorSwitches.Contains(("MatchDesktopResolution", true)) && PluginSettings.EmulatorSwitches.Contains(("SupermodelWidescreen", false))
+        True(PluginSettings.EmulatorSwitches.Contains(("Model2Fullscreen", true)) && PluginSettings.EmulatorSwitches.Contains(("SupermodelWidescreen", false))
             && PluginSettings.EmulatorSwitches.Contains(("Model2Widescreen", false)));
         True(DisplayResolution.Model2("[Renderer]\nAutoFull=0\nWideScreenWindow=0\n", 1920, 1080, stretch: true)
             == "[Renderer]\nFullScreenWidth=1920\nFullScreenHeight=1080\nFullMode=4\nAutoFull=1\nWideScreenWindow=0\n");
@@ -1995,6 +2127,12 @@ var cases = new (string Name, Action Run)[]
         True(DisplayResolution.Model2WideScript("\twide=false\r\nModel2_SetWideScreen(0)\r\n", true) == "\twide=false\r\nModel2_SetWideScreen(0)\r\n");
         var luaFolder = Directory.CreateDirectory(Path.Combine(directory.FullName, "model2-lua", "scripts")).FullName;
         File.WriteAllText(Path.Combine(luaFolder, "vf2.lua"), luaWide);
+        // The settings window names the games whose script has no widescreen (or that have none); gun games stay 4:3 anyway.
+        File.WriteAllText(Path.Combine(luaFolder, "daytona.lua"), "function Init()\r\nend\r\n");
+        True(DisplayResolution.Model2HasWideScript(Path.GetDirectoryName(luaFolder)!, "VF2")
+            && !DisplayResolution.Model2HasWideScript(Path.GetDirectoryName(luaFolder)!, "daytona")
+            && !DisplayResolution.Model2HasWideScript(Path.GetDirectoryName(luaFolder)!, "fvipers")
+            && !DisplayResolution.Model2HasWideScript(Path.GetDirectoryName(luaFolder)!, "..\\vf2"));
         True(DisplayResolution.Model2Widescreen(Path.GetDirectoryName(luaFolder)!, "VF2", false) is { } luaChanged
             && File.ReadAllText(luaChanged).Contains("\twide=false") && File.ReadAllText(luaChanged + ".original") == luaWide);
         True(DisplayResolution.Model2Widescreen(Path.GetDirectoryName(luaFolder)!, "vf2", false) is null
@@ -2008,12 +2146,53 @@ var cases = new (string Name, Action Run)[]
             && File.ReadAllText(Path.Combine(vibration, "Supermodel.ini")) == "[ Global ]\r\nForceFeedback = 1 ; off\r\nInputSystem = xinput\r\n");
         True(DisplayResolution.SupermodelVibration(vibrationExe, true).Count == 0 && DisplayResolution.SupermodelVibration(null, true).Count == 0);
         True(PluginSettings.EmulatorSwitches.Contains(("SupermodelVibration", true)));
-        var allOptions = EmulatorOptions.General.Concat(EmulatorOptions.Emulators.SelectMany(emulator => emulator.Options)).ToList();
+        // Model 2's VSync: ForceSync in [Renderer], on by default (a fresh EMULATOR.INI has 0 and the games judder).
+        var sync = Directory.CreateDirectory(Path.Combine(directory.FullName, "model2-sync")).FullName;
+        File.WriteAllText(Path.Combine(sync, "EMULATOR.INI"), "[Renderer]\r\nForceSync=0\r\nFrameskip=-1\r\n[Input]\r\nXInput=1\r\n");
+        var syncExe = Path.Combine(sync, "emulator_multicpu.exe");
+        True(DisplayResolution.Model2Sync(syncExe, true).Count == 1
+            && File.ReadAllText(Path.Combine(sync, "EMULATOR.INI")) == "[Renderer]\r\nForceSync=1\r\nFrameskip=-1\r\n[Input]\r\nXInput=1\r\n");
+        True(DisplayResolution.Model2Sync(syncExe, true).Count == 0 && DisplayResolution.Model2Sync(vibrationExe, true).Count == 0
+            && DisplayResolution.Model2Sync(syncExe, false).Count == 1 && File.ReadAllText(Path.Combine(sync, "EMULATOR.INI")).Contains("ForceSync=0"));
+        True(EmulatorOptions.For(GameControls.Model2)!.Options.Any(option => option.Key == "Model2VSync" && option.Default && !option.PerGame));
+        var allOptions = EmulatorOptions.Emulators.SelectMany(emulator => emulator.Options).ToList();
         True(allOptions.All(option => Texts.Supported.All(language =>
             Texts.For(language)[option.Text] != option.Text && Texts.For(language)[option.Text + ".Detail"] != option.Text + ".Detail"
             && (!option.PerGame || Texts.For(language)[option.Text + ".Column"] != option.Text + ".Column"))));
         True(allOptions.Select(option => option.Key).Distinct().Count() == allOptions.Count
             && PluginSettings.EmulatorSwitches.Count == allOptions.Count);
+    }),
+    ("The desktop-resolution switch became one option per emulator, and old files keep their choice", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "resolution-keys")).FullName;
+        var file = Path.Combine(plugin, PluginSettings.FileName);
+        string[] keys = ["RetroArchFlycastSharp", "Model2Fullscreen", "SupermodelFullscreen"];
+        // No file: all on.
+        True(keys.All(key => PluginSettings.Load(plugin).Get(key)));
+        // The old switch off and none of the new ones: all off.
+        File.WriteAllText(file, """{"MatchDesktopResolution":false}""");
+        True(keys.All(key => !PluginSettings.Load(plugin).Get(key)));
+        // A new key beside the old one wins; the others take the old one's value.
+        File.WriteAllText(file, """{"MatchDesktopResolution":false,"Model2Fullscreen":true}""");
+        var mixed = PluginSettings.Load(plugin);
+        True(mixed.Get("Model2Fullscreen") && !mixed.Get("SupermodelFullscreen") && !mixed.Get("RetroArchFlycastSharp"));
+        // Saving writes the new keys and drops the old one.
+        mixed.Save(plugin);
+        var saved = File.ReadAllText(file);
+        True(!saved.Contains("MatchDesktopResolution") && saved.Contains("\"SupermodelFullscreen\": false") && saved.Contains("\"Model2Fullscreen\": true"));
+        True(EmulatorOptions.ResolutionKey("retroarch.exe") == "RetroArchFlycastSharp" && EmulatorOptions.ResolutionKey("EMULATOR.EXE") == "Model2Fullscreen"
+            && EmulatorOptions.ResolutionKey("emulator_multicpu.exe") == "Model2Fullscreen" && EmulatorOptions.ResolutionKey("Supermodel.exe") == "SupermodelFullscreen"
+            && EmulatorOptions.ResolutionKey("dolphin.exe") is null && EmulatorOptions.ResolutionKey(null) is null);
+        // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
+        True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
+        True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchFlycastSharp", "RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad"])
+            && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
+        var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
+        True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));
+        True(EmulatorOptions.For(GameControls.Model2)!.Options[0].Key == "Model2Fullscreen" && EmulatorOptions.For(GameControls.Supermodel)!.Options[0].Key == "SupermodelFullscreen");
+        // Big Box navigation needs the SDL option, which is on RetroArch's page now: its text names it.
+        True(Texts.Supported.All(language => Texts.For(language)["BigBoxSdlNavigation.Detail"].Contains(Texts.For(language)["RetroArchSdlFallback"])));
     }),
     ("A game's own emulator options win over the emulator's defaults; only per-game options are kept", () =>
     {

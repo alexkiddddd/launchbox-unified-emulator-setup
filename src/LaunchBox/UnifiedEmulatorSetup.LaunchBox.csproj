@@ -10,6 +10,8 @@
     <ProjectReference Include="../Core/UnifiedEmulatorSetup.Core.csproj" />
     <!-- Controller line art for the Buttons tab, deployed to Plugins\UnifiedEmulatorSetup\art. -->
     <Content Include="art\*.svg" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The Tools menu entry's icon, drawn for this project. -->
+    <EmbeddedResource Include="Resources\menu-icon.png" LogicalName="UnifiedEmulatorSetup.menu-icon.png" />
     <Reference Include="Unbroken.LaunchBox.Plugins">
       <HintPath>$(LaunchBoxSdk)</HintPath>
       <Private>false</Private>
