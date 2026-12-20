@@ -4,6 +4,11 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### Arcade test menu
+- Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games
+  (it presses Test, key 0, once), as FBNeo's "Hold Start" does in RetroArch. XInput and Switch-mode pads; one switch
+  per emulator, on by default.
+
 ### RetroArch
 - The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
   ParaLLEl-RDP), PlayStation (SwanStation), PSP (PPSSPP), DS (DeSmuME), Flycast and FBNeo's Model 2 games:

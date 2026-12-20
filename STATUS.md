@@ -11,10 +11,10 @@ with every change that lands on `main`.
 | --- | --- |
 | RetroArch | Pad by slot, SDL2 fallback for Switch-mode pads, Select hotkeys, gyro light guns, 3D resolution per platform (automatic: native under a shader, the screen's otherwise; N64 tested, PS1/PSP/DS/Flycast/FBNeo Model 2 not yet), integer scaling per platform, a shader per game over its platform's (tested), PGXP on PlayStation (tested), left stick as d-pad in d-pad-only games (Mega Drive) while N64 games keep the stick, a shader per platform (Picture tab; Master System, Mega Drive and Mega-CD share one core and each kept its own). Works on a new LaunchBox install with no manual setup; Select + Start held 1.5 s closes it (tested on a second PC). |
 | Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
-| Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard. |
+| Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard; Start held 2 s opens the test menu (tested). |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
-| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen (with community scripts; the settings window lists games without one). Full screen tested on a fresh install on a second PC. |
-| Supermodel | All 25 tested Model 3 games except L.A. Machineguns; analog steering and rumble with Switch-mode pads; gyro guns and Star Wars Trilogy. |
+| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen (with community scripts; the settings window lists games without one). Full screen tested on a fresh install on a second PC. Start held 2 s opens the test menu (not tested yet). |
+| Supermodel | All 25 tested Model 3 games except L.A. Machineguns; analog steering and rumble with Switch-mode pads; gyro guns and Star Wars Trilogy; Start held 2 s opens the test menu (tested). |
 | Big Box | Menu and Pause Screen navigation with Switch-mode pads. |
 
 ## Partly tested
@@ -30,7 +30,7 @@ with every change that lands on `main`.
 - **Ryujinx**: set up and installed in a test LaunchBox, not yet played with a game.
 - **Eden (Switch)**: pad by position (Switch-mode order taken from Eden's own mapping), keyboard, display options and
   exit; installed in a test LaunchBox, not yet played with a game. XInput-mode pads not yet confirmed.
-- **Held Select + Start exit** in Dolphin, PCSX2 and Supermodel: written, not yet tested with a game.
+- **Held Select + Start exit** in PCSX2: written, not yet tested with a game (Dolphin and Supermodel tested).
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1 and
   1.1.0 zips are built the same way and were not installed separately); a game launch from the
   zip install has not been tried yet.

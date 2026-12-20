@@ -42,7 +42,9 @@ internal static class EmulatorInputSession
     /// closes it the way its window's close button does, and so does Back + Start on a pad, as with the other emulators.
     /// </summary>
     /// <param name="sdlPadHelper">The plugin folder: its pad helper watches the pads only SDL reads (Switch mode) too.</param>
-    internal static void RunEscapeExit(string executable, DateTime launchTime, Func<bool> isCurrent, string? sdlPadHelper = null)
+    /// <param name="testHold">Arcade games: Start held alone 2 s presses Test once (see <see cref="TestHold"/>).</param>
+    internal static void RunEscapeExit(string executable, DateTime launchTime, Func<bool> isCurrent, string? sdlPadHelper = null,
+        bool testHold = false)
     {
         using var process = WaitForProcess(executable, launchTime, isCurrent);
         if (process is null)
@@ -51,7 +53,7 @@ internal static class EmulatorInputSession
         {
             try
             {
-                using var helper = PadHelper.Start(sdlPadHelper, "--exit-pad " + process.Id);
+                using var helper = PadHelper.Start(sdlPadHelper, "--exit-pad " + process.Id + (testHold ? " --test on" : ""));
             }
             catch (Win32Exception ex)
             {
@@ -60,14 +62,29 @@ internal static class EmulatorInputSession
         }
         var wasEscape = true; // a press already held when the game appears does not count
         var hold = new ExitHold();
+        var test = new TestHold();
+        if (testHold)
+            DiagnosticLog.Write("Start held: opens the test menu (key 0).");
         while (isCurrent() && !process.HasExited)
         {
             // Esc at once, or Back + Start held on any pad (see ExitHold).
-            var pad = false;
-            for (var slot = 0; slot < 4 && !pad; slot++)
-                pad = WindowsXInput.TryReadInput(slot, out var buttons, out _) && (buttons & PadExit) == PadExit;
+            bool pad = false, start = false, select = false;
+            for (var slot = 0; slot < 4; slot++)
+                if (WindowsXInput.TryReadInput(slot, out var buttons, out _))
+                {
+                    pad |= (buttons & PadExit) == PadExit;
+                    start |= (buttons & PadStart) != 0;
+                    select |= (buttons & PadBack) != 0;
+                }
             var escape = GetAsyncKeyState(EscapeKey) < 0;
             var front = OwnsForeground(process.Id);
+            if (testHold && test.Update(start && front, select, Environment.TickCount64) && TestHold.TryTakeGate())
+            {
+                DiagnosticLog.Write("Start held: pressing Test.");
+                SendDirectInputKey(TestHold.TestKey, released: false);
+                Thread.Sleep(80);
+                SendDirectInputKey(TestHold.TestKey, released: true);
+            }
             var padExit = hold.Update(pad && front, Environment.TickCount64);
             if (padExit || escape && !wasEscape && front)
             {
@@ -141,7 +158,7 @@ internal static class EmulatorInputSession
     }
 
     private const int EscapeKey = 0x1B;
-    private const ushort PadExit = 0x0010 | 0x0020; // XInput Start + Back
+    private const ushort PadStart = 0x0010, PadBack = 0x0020, PadExit = PadStart | PadBack; // XInput
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern short GetAsyncKeyState(int key);

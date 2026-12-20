@@ -42,6 +42,7 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | `Model2Widescreen` | off | yes | Model 2 widescreen through each game's LUA script. |
 | `SupermodelWidescreen` | off | yes | Supermodel's widescreen hack. |
 | `SupermodelVibration` | on | no | Supermodel force feedback as pad rumble. |
+| `SupermodelTestHold` | on | no | Supermodel: Start held alone 2 s presses Test (key 0) once, opening the game's test menu, as FBNeo's "Hold Start" in RetroArch. Select + Start still closes the game. |
 | `RetroArchFbneoStrict` | off | no | Turns off FBNeo's "Allow patched romsets" core option; off puts the core's default back. |
 | `RetroArchStickDpad` | on | no | Sets RetroArch's "Analog to Digital Type" to "Left Analog" for players 1-4 (retroarch.cfg and the game's remap), so the left stick moves d-pad-only games; cores that read the stick keep it. Off puts "Left Analog" back to none. |
 | `RetroArchPgxp` | on | no | SwanStation (PlayStation): PGXP geometry, texture correction and culling on, in the core's options file; off sets them to false. The CPU mode and depth buffer are left alone. |
@@ -50,12 +51,14 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | `RetroArchPlatformShaders` | (unset) | no | Object: a shader preset per LaunchBox platform (`"Sega Genesis": "shaders_slang/crt/crt-geom.slangp"`). Before each game it is written as the core's preset (`config\Core\Core.slangp`, first line marks it as the plugin's); a core preset the user had is kept as `.user` and restored for a platform without a choice. |
 | `RetroArchGameShaders` | (unset) | no | Object: a shader preset per RetroArch game, keyed `"retroarch/" + the ROM's file name in lower case`; wins over the platform's and is written the same way (the core's preset). Empty or missing: the platform's. |
 | `Model2VSync` | on | no | `ForceSync=1` in the Model 2 Emulator's `EMULATOR.INI` (a fresh file has 0, and the games judder). |
+| `Model2TestHold` | on | no | Model 2 Emulator: Start held alone 2 s presses Test (key 0) once, opening the game's test menu, as FBNeo's "Hold Start" in RetroArch. Select + Start still closes the game. |
 | `Model2GyroAim`, `SupermodelGyroAim` | on | no | Gyro aiming in that emulator's light-gun games (RetroArch has `RetroArchGyroAim`). |
 | `DolphinFullscreen`, `Pcsx2Fullscreen`, `RyujinxFullscreen` | on | no | Start full screen. |
 | `DolphinSharp`, `Pcsx2Sharp`, `RyujinxSharp` | on | yes | Internal resolution that fits the screen (*Screen*) or native. |
 | `DolphinVSync`, `Pcsx2VSync` | on | yes | Vertical sync. |
 | `DolphinQuietExit`, `Pcsx2QuietExit`, `RyujinxQuietExit` | on | no | Stop the game without a confirmation dialog. |
 | `DolphinWidescreen`, `Pcsx2Widescreen` | off | yes | 16:9 (see the emulator pages). |
+| `DolphinTestHold` | on | no | Dolphin, Triforce games only: Start held alone 2 s presses Test (key 0) once, opening the game's test menu, as FBNeo's "Hold Start" in RetroArch. Select + Start still closes the game. |
 
 Per-game choices are stored in `game-options.json`, only where they differ from the default.
 

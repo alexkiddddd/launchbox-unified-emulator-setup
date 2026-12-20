@@ -28,10 +28,11 @@ public static class EmulatorOptions
         ]),
         new(GameControls.Model2, "Model 2 Emulator",
             [new("Model2Fullscreen", "Model2Fullscreen", true, false), new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true),
-             new("Model2VSync", "Model2VSync", true, false), new("Model2GyroAim", "RetroArchGyroAim", true, false)]),
+             new("Model2VSync", "Model2VSync", true, false), new("Model2GyroAim", "RetroArchGyroAim", true, false),
+             new("Model2TestHold", "OptTestHold", true, false)]),
         new(GameControls.Supermodel, "Supermodel",
             [new("SupermodelFullscreen", "SupermodelFullscreen", true, false), new("SupermodelWidescreen", "SupermodelWidescreen", false, true), new("SupermodelVibration", "SupermodelVibration", true, false),
-             new("SupermodelGyroAim", "RetroArchGyroAim", true, false)]),
+             new("SupermodelGyroAim", "RetroArchGyroAim", true, false), new("SupermodelTestHold", "OptTestHold", true, false)]),
         new(GameControls.Dolphin, "Dolphin", Console("Dolphin")),
         new(GameControls.Pcsx2, "PCSX2", Console("Pcsx2")),
         new(GameControls.Ryujinx, "Ryujinx",
@@ -60,8 +61,22 @@ public static class EmulatorOptions
         new(prefix + "Sharp", "OptSharp", true, true, "ResolutionScreen", "ResolutionNative"),
         new(prefix + "VSync", "OptVSync", true, true),
         new(prefix + "QuietExit", "OptQuietExit", true, false),
-        new(prefix + "Widescreen", prefix == "Dolphin" ? "OptWidescreenDolphin" : "OptWidescreenPcsx2", false, true)
+        new(prefix + "Widescreen", prefix == "Dolphin" ? "OptWidescreenDolphin" : "OptWidescreenPcsx2", false, true),
+        // Dolphin runs the Triforce arcade games.
+        .. prefix == "Dolphin" ? new[] { new EmulatorOption("DolphinTestHold", "OptTestHoldTriforce", true, false) } : []
     ];
+
+    /// <summary>
+    /// The option for Start held 2 s opening the test menu (see <see cref="TestHold"/>) of an arcade emulator; null for
+    /// the others.
+    /// </summary>
+    public static string? TestHoldKey(string? executableName) => Path.GetFileName(executableName ?? "").ToLowerInvariant() switch
+    {
+        "emulator.exe" or "emulator_multicpu.exe" => "Model2TestHold",
+        "supermodel.exe" => "SupermodelTestHold",
+        "dolphin.exe" => "DolphinTestHold",
+        _ => null
+    };
 
     /// <summary>Every option key with its default, for <see cref="PluginSettings"/>.</summary>
     public static IEnumerable<(string Key, bool Default)> All =>

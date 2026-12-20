@@ -348,6 +348,27 @@ var cases = new (string Name, Action Run)[]
         var quick = new ExitHold(releaseFirst: false);
         True(!quick.Update(true, 0) && quick.Update(true, 1500));
     }),
+    ("Start held 2 s alone opens an arcade game's test menu, once per hold; with Select it is the exit's", () =>
+    {
+        var hold = new TestHold();
+        True(!hold.Update(true, false, 0) && !hold.Update(true, false, 5000));     // held when watching starts: ignored
+        True(!hold.Update(false, false, 5100) && !hold.Update(true, false, 5200));
+        True(!hold.Update(true, false, 7100) && hold.Update(true, false, 7200));   // fires at 2 s, once
+        True(!hold.Update(true, false, 9000));
+        True(!hold.Update(false, false, 9100) && !hold.Update(true, false, 9200) && !hold.Update(true, true, 9400)
+            && !hold.Update(true, false, 9500) && !hold.Update(true, false, 12000)); // Select joined: not until let go
+        True(!hold.Update(false, false, 12100) && !hold.Update(true, false, 12200) && hold.Update(true, false, 14200));
+        True(EmulatorOptions.Emulators.Single(emulator => emulator.Kind == GameControls.Model2).Options.Any(option => option.Key == "Model2TestHold" && option.Default)
+            && EmulatorOptions.Emulators.Single(emulator => emulator.Kind == GameControls.Supermodel).Options.Any(option => option.Key == "SupermodelTestHold" && option.Default)
+            && EmulatorOptions.Emulators.Single(emulator => emulator.Kind == GameControls.Dolphin).Options.Any(option => option.Key == "DolphinTestHold" && option.Default)
+            && !EmulatorOptions.Emulators.Single(emulator => emulator.Kind == GameControls.Pcsx2).Options.Any(option => option.Key.EndsWith("TestHold")));
+        True(EmulatorOptions.TestHoldKey("supermodel.exe") == "SupermodelTestHold" && EmulatorOptions.TestHoldKey("emulator_multicpu.exe") == "Model2TestHold"
+            && EmulatorOptions.TestHoldKey("Dolphin.exe") == "DolphinTestHold" && EmulatorOptions.TestHoldKey("retroarch.exe") is null);
+        // One press per hold even when two watchers see it; the gate opens again after a second.
+        True(TestHold.TryTakeGate() && !TestHold.TryTakeGate());
+        Thread.Sleep(1300);
+        True(TestHold.TryTakeGate());
+    }),
     ("Cemu gets the Wii U GamePad on the XInput slot or on an SDL pad with motion", () =>
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "cemu-plugin")).FullName;

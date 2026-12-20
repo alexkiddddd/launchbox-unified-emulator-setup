@@ -9,7 +9,8 @@ internal static class ExitPad
 {
     private const int Back = 4, Start = 6, StartDelayMilliseconds = 10000;
 
-    internal static int Run(int emulatorId, string sdl, Action<string> write)
+    /// <param name="testHold">Arcade games: Start held alone 2 s presses Test (key 0) once (see TestHold).</param>
+    internal static int Run(int emulatorId, string sdl, Action<string> write, bool testHold = false)
     {
         using var emulator = Process.GetProcessById(emulatorId);
         // Let the emulator's own SDL open the pad first. A Switch-mode pad answers each reader's calibration request;
@@ -31,6 +32,7 @@ internal static class ExitPad
         write($"Pad exit: watching pid {emulatorId}, pad open={open} ({name}).");
         long nextScan = 0;
         var hold = new UnifiedEmulatorSetup.Core.ExitHold(); // held 1.5 s; a press held at the start must be let go first
+        var test = testHold ? new UnifiedEmulatorSetup.Core.TestHold() : null;
         // Diagnostics: the first button changes and read failures, so a pad that opens but never reports shows up.
         int lastButtons = -1, changesLogged = 0, failures = 0;
         while (!emulator.HasExited)
@@ -55,7 +57,15 @@ internal static class ExitPad
                 write($"Pad exit: buttons 0x{state.Buttons:X}, left stick {state.LeftX},{state.LeftY}, in front={Keyboard.OwnsForeground(emulatorId)}.");
             }
             lastButtons = state.Buttons;
-            var down = state.Pressed(Back) && state.Pressed(Start) && Keyboard.OwnsForeground(emulatorId);
+            var front = Keyboard.OwnsForeground(emulatorId);
+            if (test?.Update(state.Pressed(Start) && front, state.Pressed(Back), Environment.TickCount64) == true && UnifiedEmulatorSetup.Core.TestHold.TryTakeGate())
+            {
+                write("Pad exit: Start held, pressing Test.");
+                Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.TestKey, released: false);
+                Thread.Sleep(80);
+                Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.TestKey, released: true);
+            }
+            var down = state.Pressed(Back) && state.Pressed(Start) && front;
             if (hold.Update(down, Environment.TickCount64))
             {
                 write("Pad exit: Back + Start held, closing the emulator.");

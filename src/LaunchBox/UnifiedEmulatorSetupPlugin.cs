@@ -75,11 +75,12 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "retroarch.exe" or "dolphin.exe"
                     or "pcsx2-qt.exe" or "supermodel.exe"
                 && PluginSettings.Load(directory).Get("Enabled"))
-                StartEscapeExit(executable, launchTime, directory);
+                StartEscapeExit(executable, launchTime, directory, TestHoldOn(directory, executable, game));
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
             {
-                StartEscapeExit(executable, launchTime, null); // Switch-mode pads: the pad helper's keys send Esc
+                // Switch-mode pads: the pad helper's keys send Esc (and Test, see StartGyroAim).
+                StartEscapeExit(executable, launchTime, null, TestHoldOn(directory, executable, game));
                 if (PluginSettings.Load(directory) is var display && display.Get("Model2Fullscreen")
                     && GameOptions.Read(directory, executable, game.ApplicationPath) is var gameOptions
                     && !Model2Wide(display, gameOptions, game)
@@ -282,6 +283,9 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
         var session = Interlocked.Increment(ref gyroSession);
         var path = Path.GetFullPath(executable);
         var key = $"{game.Platform}/{game.Title}";
+        // The helper presses the game's keys for the pad (Switch-mode pads, gun games): it presses Test too.
+        if (extraArguments.Contains("--keys") && TestHoldOn(pluginDirectory, executable, game))
+            extraArguments += " --test on";
         new Thread(() => GyroAimSession.Run(pluginDirectory, path, launchTime, key,
             () => Volatile.Read(ref gyroSession) == session, extraArguments))
         { IsBackground = true, Name = "Unified Emulator Setup gyro aim" }.Start();
@@ -290,12 +294,20 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
     private int escapeSession;
     private int model2WindowSession;
 
-    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory)
+    /// <summary>
+    /// Whether Start held 2 s opens this game's test menu: its arcade emulator's switch (Dolphin: Triforce games only).
+    /// </summary>
+    private static bool TestHoldOn(string directory, string executable, IGame game) =>
+        EmulatorOptions.TestHoldKey(executable) is { } key && PluginSettings.Load(directory).Get(key)
+        && (!Path.GetFileName(executable).Equals("dolphin.exe", StringComparison.OrdinalIgnoreCase)
+            || (game.Platform ?? "").Contains("Triforce", StringComparison.OrdinalIgnoreCase));
+
+    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory, bool testHold = false)
     {
         var session = Interlocked.Increment(ref escapeSession);
         var path = Path.GetFullPath(executable);
         new Thread(() => EmulatorInputSession.RunEscapeExit(path, launchTime, () => Volatile.Read(ref escapeSession) == session,
-            pluginDirectory))
+            pluginDirectory, testHold))
         { IsBackground = true, Name = "Unified Emulator Setup Esc exit" }.Start();
     }
 

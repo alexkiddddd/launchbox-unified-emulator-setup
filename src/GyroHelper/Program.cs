@@ -81,7 +81,8 @@ if (arguments.TryGetValue("exit-pad", out var exitText) && int.TryParse(exitText
 {
     try
     {
-        return ExitPad.Run(exitPid, Path.Combine(directory, "SDL3.dll"), Write);
+        return ExitPad.Run(exitPid, Path.Combine(directory, "SDL3.dll"), Write,
+            string.Equals(arguments.GetValueOrDefault("test"), "on", StringComparison.OrdinalIgnoreCase));
     }
     catch (Exception ex)
     {
@@ -130,6 +131,8 @@ try
     long nextReel = 0;
     bool heldTrigger = false, heldReload = false;
     var exitHold = new ExitHold(releaseFirst: false);
+    // --test on (Model 2, Supermodel): Start held alone 2 s presses Test (key 0) once.
+    var testHold = string.Equals(arguments.GetValueOrDefault("test"), "on", StringComparison.OrdinalIgnoreCase) ? new TestHold(releaseFirst: false) : null;
     var open = pad.TryOpen(out var name, gyro);
     Write($"Gyro aim: watching pid {pid}, pad open={open} ({name}), speed={aim.Speed:F0}{(reel ? ", reel parked" : "")}.");
     using var osd = new Osd();
@@ -215,12 +218,20 @@ try
                     Thread.Sleep(60);
                     Win32.SendDirectInputKey(Model2GunPad.Escape, released: true);
                 }
+                if (testHold?.Update(pressed.Contains("start"), pressed.Contains("select"), now) == true && TestHold.TryTakeGate())
+                {
+                    Write("Gyro aim: Start held, pressing Test.");
+                    Win32.SendDirectInputKey(TestHold.TestKey, released: false);
+                    Thread.Sleep(80);
+                    Win32.SendDirectInputKey(TestHold.TestKey, released: true);
+                }
             }
             else
             {
                 ReleaseButtons();
                 lastSteer = null;
                 exitHold.Update(false, now);
+                testHold?.Update(false, false, now);
             }
         }
         if (outputs is not null)
