@@ -150,14 +150,27 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath)
                         ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath)), settings.Get("RetroArchStickDpad")))
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": left stick as d-pad {(settings.Get("RetroArchStickDpad") ? "on" : "off")} in {changed}.");
-            // FBNeo's Model 2 games draw at the screen's size through their own DIP switch.
+            // RetroArch's 3D cores: the platform's resolution (native under a CRT shader, else the screen's size), and
+            // the platform's integer scaling when it has a choice.
             if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
-                && Path.GetDirectoryName(executable) is { } fbneoFolder && settings.Get("RetroArchFlycastSharp")
-                && WindowsDisplay.ReadPrimary() is var (_, screenLines)
-                && RetroArchVideo.Model2Resolution(fbneoFolder, Lightgun.CorePath(CommandLine(game, emulator), fbneoFolder),
-                    Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""), screenLines,
-                    (game.Platform ?? "").Contains("Model 2", StringComparison.OrdinalIgnoreCase)) is { } dip)
-                DiagnosticLog.Write($"Setup: \"{game.Title}\": FBNeo resolution {RetroArchVideo.Model2Lines(screenLines)} in {dip}.");
+                && Path.GetDirectoryName(executable) is { } resolutionFolder)
+            {
+                var platformName = game.Platform ?? "";
+                var core = Lightgun.CorePath(CommandLine(game, emulator), resolutionFolder);
+                var coreShaders = settings.Map(RetroArchVideo.ShadersKey);
+                var shader = settings.Map(RetroArchVideo.PlatformShadersKey).GetValueOrDefault(platformName)
+                    ?? (core is null ? null : coreShaders.GetValueOrDefault(RetroArchVideo.CoreId(core)))
+                    ?? coreShaders.GetValueOrDefault(RetroArchVideo.AllCores);
+                var mode = settings.Map(RetroArchResolution.ModesKey).GetValueOrDefault(platformName);
+                var hasShader = shader is { Length: > 0 } && shader != RetroArchVideo.None;
+                if (WindowsDisplay.ReadPrimary() is var (screenWidth, screenLines))
+                    foreach (var changed in RetroArchResolution.Prepare(resolutionFolder, core, Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""),
+                        platformName.Contains("Model 2", StringComparison.OrdinalIgnoreCase), mode, hasShader, screenWidth, screenLines))
+                        DiagnosticLog.Write($"Setup: \"{game.Title}\": 3D resolution {(RetroArchResolution.UseScreen(mode, hasShader) ? "of the screen" : "native")} in {changed}.");
+                if (settings.Map(RetroArchResolution.IntegerKey).GetValueOrDefault(platformName) is { } integer
+                    && RetroArchResolution.IntegerScale(resolutionFolder, integer == "true") is { } scaled)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": integer scaling {(integer == "true" ? "on" : "off")} in {scaled}.");
+            }
             // Dolphin and PCSX2: their own switches, whatever the resolution switch says.
             var choices = EmulatorOptions.Display(settings, own, GameControls.EmulatorFor(executable) ?? "");
             var screenHeight = WindowsDisplay.ReadPrimary() is var (_, lines) ? lines : 0;

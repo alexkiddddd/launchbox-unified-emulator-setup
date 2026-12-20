@@ -36,7 +36,8 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | `FindRoms` | on | no | Model 2: add the game's ROM folder to `EMULATOR.INI`. |
 | `Model2Fullscreen` | on | no | Model 2: full screen at the main screen's resolution. |
 | `SupermodelFullscreen` | on | no | Supermodel: full screen at the main screen's resolution. |
-| `RetroArchFlycastSharp` | on | no | RetroArch's Flycast core: internal resolution that fits the main screen; FBNeo's Sega Model 2 games: their `Resolution` DIP switch. |
+| `RetroArchPlatformResolution` | (unset) | no | Object: per LaunchBox platform, `"screen"` or `"native"` internal resolution for RetroArch's 3D cores (Flycast, Mupen64Plus-Next, SwanStation, PPSSPP, DeSmuME; FBNeo's Sega Model 2 games through their `Resolution` DIP switch). A platform without an entry is automatic: native when a shader applies to it, the largest size that fits the screen otherwise. Replaces `RetroArchFlycastSharp`. |
+| `RetroArchPlatformInteger` | (unset) | no | Object: per LaunchBox platform, `"true"` or `"false"` for RetroArch's `video_scale_integer`, written before each of its games; a platform without an entry leaves RetroArch's setting. |
 | `MatchDesktopResolution` | – | – | Older name for the three above; a file that still has it gives them its value and loses it on the next save. |
 | `Model2Widescreen` | off | yes | Model 2 widescreen through each game's LUA script. |
 | `SupermodelWidescreen` | off | yes | Supermodel's widescreen hack. |

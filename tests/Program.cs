@@ -1245,6 +1245,55 @@ var cases = new (string Name, Action Run)[]
         True(KnownIssues.LimitsFor(GameControls.Supermodel).SequenceEqual(["LimitLaMachineguns", "LimitBassReel"])
             && KnownIssues.LimitsFor(null).SequenceEqual(["LimitSwitchLeds"]) && KnownIssues.LimitsFor(GameControls.Dolphin).Count == 0);
     }),
+    ("RetroArch's 3D cores get their resolution per platform: the screen's, or native under a CRT shader", () =>
+    {
+        // Automatic: the screen's size without a shader, native with one; a choice wins.
+        True(RetroArchResolution.UseScreen(null, false) && !RetroArchResolution.UseScreen(null, true)
+            && RetroArchResolution.UseScreen(RetroArchResolution.Screen, true) && !RetroArchResolution.UseScreen(RetroArchResolution.Native, false));
+        True(RetroArchResolution.Supports("mupen64plus_next") && RetroArchResolution.Supports("swanstation") && RetroArchResolution.Supports("ppsspp")
+            && RetroArchResolution.Supports("desmume") && RetroArchResolution.Supports("flycast") && RetroArchResolution.Supports("fbneo")
+            && !RetroArchResolution.Supports("yabause") && !RetroArchResolution.Supports("snes9x"));
+        string Values(string core, bool screen, int height) =>
+            string.Join("; ", RetroArchResolution.Values(core, screen, height * 16 / 9, height).Select(entry => entry.Key + "=" + entry.Value));
+        True(Values("mupen64plus_next", true, 1080) == "mupen64plus-43screensize=1440x1080; mupen64plus-EnableNativeResFactor=0; mupen64plus-parallel-rdp-upscaling=4x");
+        True(Values("mupen64plus_next", true, 2160) == "mupen64plus-43screensize=2880x2160; mupen64plus-EnableNativeResFactor=0; mupen64plus-parallel-rdp-upscaling=8x");
+        True(Values("mupen64plus_next", false, 1080) == "mupen64plus-43screensize=320x240; mupen64plus-EnableNativeResFactor=0; mupen64plus-parallel-rdp-upscaling=1x");
+        True(Values("swanstation", true, 1080) == "swanstation_GPU_ResolutionScale=5" && Values("swanstation", true, 2160) == "swanstation_GPU_ResolutionScale=9"
+            && Values("swanstation", true, 720) == "swanstation_GPU_ResolutionScale=3" && Values("swanstation", false, 1080) == "swanstation_GPU_ResolutionScale=1");
+        True(Values("ppsspp", true, 1080) == "ppsspp_internal_resolution=1920x1088" && Values("ppsspp", false, 1080) == "ppsspp_internal_resolution=480x272");
+        True(Values("desmume", true, 1080) == "desmume_internal_resolution=512x384" && Values("desmume", true, 2160) == "desmume_internal_resolution=1280x960");
+        True(Values("flycast", true, 1080) == "reicast_internal_resolution=1440x1080" && Values("flycast", false, 1080) == "reicast_internal_resolution=640x480");
+        True(Values("snes9x", true, 1080) == "");
+
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-resolution")).FullName;
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        File.WriteAllText(cfg, "video_scale_integer = \"false\"\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "mupen64plus_next_libretro.info"), "corename = \"Mupen64Plus-Next\"\n");
+        File.WriteAllText(Path.Combine(retroArch, "info", "fbneo_libretro.info"), "corename = \"FinalBurn Neo\"\n");
+        var n64 = Path.Combine(retroArch, "cores", "mupen64plus_next_libretro.dll");
+        var options = Path.Combine(retroArch, "config", "Mupen64Plus-Next", "Mupen64Plus-Next.opt");
+
+        // No options file yet: only these lines; then the user's other lines stay.
+        True(RetroArchResolution.Prepare(retroArch, n64, "mario", false, null, false, 1920, 1080).Single() == options
+            && File.ReadAllText(options).Contains("mupen64plus-43screensize = \"1440x1080\""));
+        File.AppendAllText(options, "mupen64plus-rdp-plugin = \"parallel\"\n");
+        True(RetroArchResolution.Prepare(retroArch, n64, "mario", false, null, true, 1920, 1080).Count == 1
+            && File.ReadAllText(options).Contains("mupen64plus-parallel-rdp-upscaling = \"1x\"") && File.ReadAllText(options).Contains("rdp-plugin = \"parallel\""));
+        True(RetroArchResolution.Prepare(retroArch, n64, "mario", false, null, true, 1920, 1080).Count == 0);
+        // FBNeo: only the Model 2 games' DIP switch, Original when native.
+        var fbneo = Path.Combine(retroArch, "cores", "fbneo_libretro.dll");
+        var fbneoOptions = Path.Combine(retroArch, "config", "FinalBurn Neo", "FinalBurn Neo.opt");
+        RetroArchResolution.Prepare(retroArch, fbneo, "vf2", false, null, false, 1920, 1080);
+        True(File.ReadAllText(fbneoOptions).Contains("fbneo-dipswitch-vf2-Resolution = \"1080p\""));
+        RetroArchResolution.Prepare(retroArch, fbneo, "vf2", false, null, true, 1920, 1080);
+        True(File.ReadAllText(fbneoOptions).Contains("fbneo-dipswitch-vf2-Resolution = \"Original\""));
+        True(RetroArchResolution.Prepare(retroArch, fbneo, "sf2", false, null, false, 1920, 1080).Count == 0);
+        // Integer scaling: only when the platform has a choice.
+        True(RetroArchResolution.IntegerScale(retroArch, true) == cfg && File.ReadAllText(cfg) == "video_scale_integer = \"true\"\n"
+            && RetroArchResolution.IntegerScale(retroArch, true) is null);
+        True(!EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchFlycastSharp") && EmulatorOptions.ResolutionKey("retroarch.exe") is null);
+    }),
     ("A RetroArch shader chosen for the game's platform is written as its core's preset", () =>
     {
         var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-platform-shader")).FullName;
@@ -2201,7 +2250,7 @@ var cases = new (string Name, Action Run)[]
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "resolution-keys")).FullName;
         var file = Path.Combine(plugin, PluginSettings.FileName);
-        string[] keys = ["RetroArchFlycastSharp", "Model2Fullscreen", "SupermodelFullscreen"];
+        string[] keys = ["Model2Fullscreen", "SupermodelFullscreen"];
         // No file: all on.
         True(keys.All(key => PluginSettings.Load(plugin).Get(key)));
         // The old switch off and none of the new ones: all off.
@@ -2210,18 +2259,18 @@ var cases = new (string Name, Action Run)[]
         // A new key beside the old one wins; the others take the old one's value.
         File.WriteAllText(file, """{"MatchDesktopResolution":false,"Model2Fullscreen":true}""");
         var mixed = PluginSettings.Load(plugin);
-        True(mixed.Get("Model2Fullscreen") && !mixed.Get("SupermodelFullscreen") && !mixed.Get("RetroArchFlycastSharp"));
+        True(mixed.Get("Model2Fullscreen") && !mixed.Get("SupermodelFullscreen"));
         // Saving writes the new keys and drops the old one.
         mixed.Save(plugin);
         var saved = File.ReadAllText(file);
         True(!saved.Contains("MatchDesktopResolution") && saved.Contains("\"SupermodelFullscreen\": false") && saved.Contains("\"Model2Fullscreen\": true"));
-        True(EmulatorOptions.ResolutionKey("retroarch.exe") == "RetroArchFlycastSharp" && EmulatorOptions.ResolutionKey("EMULATOR.EXE") == "Model2Fullscreen"
+        True(EmulatorOptions.ResolutionKey("retroarch.exe") is null && EmulatorOptions.ResolutionKey("EMULATOR.EXE") == "Model2Fullscreen"
             && EmulatorOptions.ResolutionKey("emulator_multicpu.exe") == "Model2Fullscreen" && EmulatorOptions.ResolutionKey("Supermodel.exe") == "SupermodelFullscreen"
             && EmulatorOptions.ResolutionKey("dolphin.exe") is null && EmulatorOptions.ResolutionKey(null) is null);
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchFlycastSharp", "RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));

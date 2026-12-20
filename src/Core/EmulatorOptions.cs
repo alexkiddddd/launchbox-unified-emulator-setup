@@ -16,10 +16,10 @@ public static class EmulatorOptions
 {
     public static readonly IReadOnlyList<EmulatorEntry> Emulators =
     [
-        // RetroArch's options are for every game: SDL pads, the gyro light gun and Flycast's resolution.
+        // RetroArch's options are for every game: SDL pads, the gyro light gun, FBNeo and the stick. Its 3D
+        // resolution is chosen per platform (see RetroArchResolution).
         new(GameControls.RetroArch, "RetroArch",
         [
-            new("RetroArchFlycastSharp", "RetroArchFlycastSharp", true, false),
             new("RetroArchSdlFallback", "RetroArchSdlFallback", false, false),
             new("RetroArchGyroAim", "RetroArchGyroAim", true, false),
             new("RetroArchFbneoStrict", "RetroArchFbneoStrict", false, false),
@@ -81,8 +81,8 @@ public static class EmulatorOptions
     /// <summary>The switch all of these shared before each emulator had its own (see <see cref="ResolutionKey"/>).</summary>
     public const string OldResolutionKey = "MatchDesktopResolution";
 
-    /// <summary>The three options the old shared switch became; a file that still has it gives them its value.</summary>
-    public static readonly IReadOnlyList<string> ResolutionKeys = ["RetroArchFlycastSharp", "Model2Fullscreen", "SupermodelFullscreen"];
+    /// <summary>The options the old shared switch became (RetroArch's is now per platform); a file that still has it gives them its value.</summary>
+    public static readonly IReadOnlyList<string> ResolutionKeys = ["Model2Fullscreen", "SupermodelFullscreen"];
 
     /// <summary>
     /// The option that lets the plugin set this emulator's resolution (see <see cref="DisplayResolution.Prepare"/>):
@@ -91,7 +91,6 @@ public static class EmulatorOptions
     /// </summary>
     public static string? ResolutionKey(string? executableName) => Path.GetFileName(executableName ?? "").ToLowerInvariant() switch
     {
-        "retroarch.exe" => "RetroArchFlycastSharp",
         "emulator.exe" or "emulator_multicpu.exe" => "Model2Fullscreen",
         "supermodel.exe" => "SupermodelFullscreen",
         _ => null

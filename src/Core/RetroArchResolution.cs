@@ -1,0 +1,103 @@
+using System.Globalization;
+using System.Text;
+
+namespace UnifiedEmulatorSetup.Core;
+
+/// <summary>
+/// The internal resolution of RetroArch's 3D cores and integer scaling, per LaunchBox platform. A CRT shader draws
+/// one scanline per line of the picture it gets, so under a shader the core draws at its native size; without one it
+/// draws at the largest size that fits the screen.
+/// </summary>
+public static class RetroArchResolution
+{
+    public const string ModesKey = "RetroArchPlatformResolution", IntegerKey = "RetroArchPlatformInteger";
+
+    /// <summary>A platform's choice; none is automatic (native under a shader, the screen's size without).</summary>
+    public const string Screen = "screen", Native = "native";
+
+    private static readonly string[] Cores = ["flycast", "mupen64plus_next", "swanstation", "ppsspp", "desmume", "fbneo"];
+
+    /// <summary>Whether the plugin sets this core's internal resolution (FBNeo: its Sega Model 2 games).</summary>
+    public static bool Supports(string coreId) => Cores.Contains(coreId);
+
+    public static bool UseScreen(string? mode, bool hasShader) => mode == Screen || (mode != Native && !hasShader);
+
+    private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
+
+    /// <summary>The core options that give this core the screen's size or its native one. Empty for other cores.</summary>
+    public static IReadOnlyList<(string Key, string Value)> Values(string coreId, bool screen, int width, int height)
+    {
+        switch (coreId)
+        {
+            case "flycast":
+                return [("reicast_internal_resolution", screen ? DisplayResolution.FlycastResolution(width, height) : "640x480")];
+            case "mupen64plus_next":
+            {
+                // GLideN64 draws at the 4:3 size; ParaLLEl-RDP multiplies 240 lines by 1, 2, 4 or 8.
+                int[] lines = [240, 480, 720, 960, 1080, 1200, 1440, 1680, 1920, 2160, 2400, 2640, 2880];
+                var size = screen ? lines.Where(line => line <= height && line * 4 / 3 <= width).DefaultIfEmpty(240).Max() : 240;
+                var upscale = screen ? new[] { 1, 2, 4, 8 }.Where(factor => 240 * factor <= height).DefaultIfEmpty(1).Max() : 1;
+                return [("mupen64plus-43screensize", $"{Number(size * 4 / 3)}x{Number(size)}"),
+                    ("mupen64plus-EnableNativeResFactor", "0"), ("mupen64plus-parallel-rdp-upscaling", Number(upscale) + "x")];
+            }
+            case "swanstation":
+                // The scales the core itself names for each screen: 3x for 720p, 5x for 1080p, 6x for 1440p, 9x for 4K.
+                var scale = !screen ? 1 : height >= 2160 ? 9 : height >= 1440 ? 6 : height >= 1080 ? 5 : height >= 720 ? 3 : 2;
+                return [("swanstation_GPU_ResolutionScale", Number(scale))];
+            case "ppsspp":
+            {
+                // 480x272 times 1 to 10; 1920x1088 counts as fitting 1080 lines.
+                var factor = screen ? Enumerable.Range(1, 10).Where(k => 272 * k <= height + 16).DefaultIfEmpty(1).Max() : 1;
+                return [("ppsspp_internal_resolution", $"{Number(480 * factor)}x{Number(272 * factor)}")];
+            }
+            case "desmume":
+            {
+                // Two 256x192 screens one above the other.
+                var factor = screen ? Enumerable.Range(1, 10).Where(k => 384 * k <= height).DefaultIfEmpty(1).Max() : 1;
+                return [("desmume_internal_resolution", $"{Number(256 * factor)}x{Number(192 * factor)}")];
+            }
+            default:
+                return [];
+        }
+    }
+
+    /// <summary>
+    /// Before a RetroArch game: the internal resolution of its core for the platform's choice (see
+    /// <see cref="UseScreen"/>), in the core's options file; FBNeo only for Sega Model 2 games (their "Resolution"
+    /// DIP switch). Other options stay. Returns the files changed.
+    /// </summary>
+    public static IReadOnlyList<string> Prepare(string retroArch, string? corePath, string? rom, bool model2Platform,
+        string? mode, bool hasShader, int width, int height)
+    {
+        if (corePath is null || width < 320 || height < 240 || !Path.IsPathFullyQualified(retroArch)
+            || !DisplayResolution.IsLocalDirectory(retroArch))
+            return [];
+        var screen = UseScreen(mode, hasShader);
+        var id = RetroArchVideo.CoreId(corePath);
+        if (id == "fbneo")
+            return RetroArchVideo.Model2Resolution(retroArch, corePath, rom, screen ? height : 0, model2Platform) is { } dip ? [dip] : [];
+        var values = Values(id, screen, width, height);
+        if (values.Count == 0 || RetroArchVideo.CoreName(retroArch, corePath) is not { } coreName
+            || RetroArchVideo.CoreOptionsPath(retroArch, coreName) is not { } options)
+            return [];
+        string Change(string text) => values.Aggregate(text, (current, entry) => RetroArchVideo.SetValue(current, entry.Key, entry.Value));
+        if (!File.Exists(options))
+        {
+            // Not made yet (RetroArch writes it when the core's options first change): only these lines, which
+            // RetroArch keeps when it adds the rest.
+            Directory.CreateDirectory(Path.GetDirectoryName(options)!);
+            File.WriteAllText(options, Change(""), Encoding.Latin1);
+            return [options];
+        }
+        return DisplayResolution.Apply(options, Change) is { } changed ? [changed] : [];
+    }
+
+    /// <summary>RetroArch's integer scaling (video_scale_integer) on or off. Returns retroarch.cfg when it changed.</summary>
+    public static string? IntegerScale(string retroArch, bool on)
+    {
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        if (!Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch) || !File.Exists(cfg))
+            return null;
+        return DisplayResolution.Apply(cfg, text => RetroArchVideo.SetValue(text, "video_scale_integer", on ? "true" : "false"));
+    }
+}

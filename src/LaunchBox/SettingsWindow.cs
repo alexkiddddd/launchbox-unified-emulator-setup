@@ -33,6 +33,8 @@ internal sealed class SettingsWindow : Window
         videoDriver = settings.Text(RetroArchVideo.DriverKey);
         shaderChoices = settings.Map(RetroArchVideo.ShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value);
         platformShaders = settings.Map(RetroArchVideo.PlatformShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
+        platformModes = settings.Map(RetroArchResolution.ModesKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
+        platformInteger = settings.Map(RetroArchResolution.IntegerKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         Title = t["Title"];
         Width = 1000;
         Height = 640;
@@ -544,6 +546,8 @@ internal sealed class SettingsWindow : Window
             settings.SetText(RetroArchVideo.DriverKey, videoDriver);
             settings.SetMap(RetroArchVideo.ShadersKey, shaderChoices);
             settings.SetMap(RetroArchVideo.PlatformShadersKey, platformShaders);
+            settings.SetMap(RetroArchResolution.ModesKey, platformModes);
+            settings.SetMap(RetroArchResolution.IntegerKey, platformInteger);
             settings.Save(directory);
             var entries = speeds.ToDictionary(row => row.Game, row => row.Value);
             var stored = GyroSpeeds.ReadAll(SpeedsPath);
@@ -640,7 +644,7 @@ internal sealed class SettingsWindow : Window
     }
 
     private string videoDriver;
-    private readonly Dictionary<string, string> shaderChoices, platformShaders;
+    private readonly Dictionary<string, string> shaderChoices, platformShaders, platformModes, platformInteger;
 
     /// <summary>RetroArch's folder: LaunchBox's RetroArch emulator, else Emulators\RetroArch under LaunchBox.</summary>
     private string? RetroArchFolder()
@@ -700,22 +704,33 @@ internal sealed class SettingsWindow : Window
         }
         // LaunchBox's RetroArch platforms with the cores they use (the emulator's own command line when the platform
         // has none). A platform's shader is written as its core's preset before each of its games.
-        var platforms = new SortedDictionary<string, SortedSet<string>>(StringComparer.CurrentCultureIgnoreCase);
+        var platforms = new SortedDictionary<string, (SortedSet<string> Names, bool Resolution)>(StringComparer.CurrentCultureIgnoreCase);
         foreach (var emulator in InLaunchBox(GameControls.RetroArch))
             foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
                 if (!string.IsNullOrWhiteSpace(platform.Platform)
                     && Lightgun.CorePath(string.IsNullOrWhiteSpace(platform.CommandLine) ? emulator.CommandLine : platform.CommandLine, retroArch) is { } path)
                 {
-                    if (!platforms.TryGetValue(platform.Platform, out var names))
-                        platforms[platform.Platform] = names = new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase);
-                    names.Add(RetroArchVideo.CoreName(retroArch, path) ?? RetroArchVideo.CoreId(path));
+                    if (!platforms.TryGetValue(platform.Platform, out var entry))
+                        entry = (new SortedSet<string>(StringComparer.CurrentCultureIgnoreCase), false);
+                    entry.Names.Add(RetroArchVideo.CoreName(retroArch, path) ?? RetroArchVideo.CoreId(path));
+                    platforms[platform.Platform] = (entry.Names, entry.Resolution || RetroArchResolution.Supports(RetroArchVideo.CoreId(path)));
                 }
+        panel.Children.Add(Note(t["ResolutionHelp"], new Thickness(0, 0, 0, 6)));
 
         var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(260) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
         grid.ColumnDefinitions.Add(new ColumnDefinition());
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        void Row(Dictionary<string, string> store, string key, string name, string? detail)
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var (text, column) in new[] { (t["ColumnPlatform"], 0), (t["ColumnShader"], 1), (t["ColumnResolution"], 3), (t["ColumnInteger"], 4) })
+        {
+            var head = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(column >= 3 ? 10 : 0, 0, 0, 2) };
+            Grid.SetColumn(head, column);
+            grid.Children.Add(head);
+        }
+        void Row(Dictionary<string, string> store, string key, string name, string? detail, string? platform = null, bool resolution = false)
         {
             var row = grid.RowDefinitions.Count;
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -745,7 +760,32 @@ internal sealed class SettingsWindow : Window
                 store[key] = picked;
                 Show();
             };
-            foreach (var (element, column) in new (UIElement, int)[] { (label, 0), (value, 1), (choose, 2) })
+            var cells = new List<(UIElement, int)> { (label, 0), (value, 1), (choose, 2) };
+            if (platform is not null && resolution)
+            {
+                // Automatic (no entry), the screen's size or native.
+                var modes = new ComboBox { Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, MinWidth = 110 };
+                foreach (var (mode, text) in new[] { ("", t["ResolutionAuto"]), (RetroArchResolution.Screen, t["ResolutionScreen"]), (RetroArchResolution.Native, t["ResolutionNative"]) })
+                    modes.Items.Add(new ComboBoxItem { Content = text, Tag = mode });
+                var current = platformModes.GetValueOrDefault(platform, "");
+                modes.SelectedItem = modes.Items.Cast<ComboBoxItem>().FirstOrDefault(item => (string)item.Tag == current) ?? modes.Items[0];
+                modes.SelectionChanged += (_, _) => platformModes[platform] = (string)((ComboBoxItem)modes.SelectedItem).Tag;
+                cells.Add((modes, 3));
+            }
+            if (platform is not null)
+            {
+                // Three states: on, off, or RetroArch's own setting (no entry).
+                var integer = new CheckBox { IsThreeState = true, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center,
+                    HorizontalAlignment = HorizontalAlignment.Center, ToolTip = t["ColumnInteger"] };
+                integer.IsChecked = platformInteger.GetValueOrDefault(platform) switch { "true" => true, "false" => false, _ => null };
+                void Store(object sender, RoutedEventArgs e) =>
+                    platformInteger[platform] = integer.IsChecked switch { true => "true", false => "false", _ => "" };
+                integer.Checked += Store;
+                integer.Unchecked += Store;
+                integer.Indeterminate += Store;
+                cells.Add((integer, 4));
+            }
+            foreach (var (element, column) in cells)
             {
                 Grid.SetRow(element, row);
                 Grid.SetColumn(element, column);
@@ -753,11 +793,11 @@ internal sealed class SettingsWindow : Window
             }
         }
         Row(shaderChoices, RetroArchVideo.AllCores, t["ShaderAllCores"], null);
-        foreach (var (platform, names) in platforms)
-            Row(platformShaders, platform, platform, string.Join(", ", names));
+        foreach (var (platform, entry) in platforms)
+            Row(platformShaders, platform, platform, string.Join(", ", entry.Names), platform, entry.Resolution);
         // Platforms no longer on RetroArch, and the per-core choices of earlier versions, while they hold a choice.
         foreach (var platform in platformShaders.Keys.Where(key => !platforms.ContainsKey(key)).Order(StringComparer.CurrentCultureIgnoreCase).ToList())
-            Row(platformShaders, platform, platform, null);
+            Row(platformShaders, platform, platform, null, platform);
         foreach (var id in shaderChoices.Keys.Where(id => id != RetroArchVideo.AllCores).Order(StringComparer.Ordinal).ToList())
             Row(shaderChoices, id, t.Format("ShaderCoreRow", RetroArchVideo.CoreName(retroArch, id) ?? id), null);
         panel.Children.Add(grid);

@@ -4,6 +4,13 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### RetroArch
+- The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
+  ParaLLEl-RDP), PlayStation (SwanStation), PSP (PPSSPP), DS (DeSmuME), Flycast and FBNeo's Model 2 games:
+  automatic (native under a shader, since CRT shaders draw one scanline per line of the game; the largest size that
+  fits the screen without one), screen or native. It replaces the "3D resolution matching the screen" option.
+- Integer scaling per platform (on, off, or RetroArch's own setting).
+
 ## [1.1.0] — 2026-12-19
 
 ### Exit
