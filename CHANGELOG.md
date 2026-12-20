@@ -12,7 +12,9 @@ All notable changes to this project. Dates are when the change was first used in
 - Integer scaling per platform (on, off, or RetroArch's own setting).
 - A shader per game (RetroArch's Per game tab), over its platform's: for example a 480i preset for a
   high-resolution PlayStation game.
-- The Picture tab's table keeps its column names in place while its rows scroll.
+- The Picture tab's table keeps its column names in place while its rows scroll. Shaders are shown by name; the full
+  path is the tooltip. PGXP sits on the Picture tab.
+- Emulator pages list only the platforms LaunchBox has, on one line.
 - PGXP on PlayStation (SwanStation), on by default: steady polygons and textures that no longer bend, also at the
   native resolution under a CRT shader.
 
