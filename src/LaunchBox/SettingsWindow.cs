@@ -720,7 +720,19 @@ internal sealed class SettingsWindow : Window
 
     /// <summary>A shader choice as the tables show it: the preset's name without its folder (the full path is the tooltip).</summary>
     private string ShaderName(string choice) => choice.Length == 0 ? t["ChoiceLeave"] : choice == RetroArchVideo.None ? t["ShaderNone"]
-        : Path.GetFileNameWithoutExtension(choice.Replace('\\', '/').Split('/')[^1]);
+        : Path.GetFileNameWithoutExtension(choice.Replace('\\', '/').Split('/')[^1]) + (PresetFound(choice) ? "" : " " + t["ShaderMissing"]);
+
+    private readonly Dictionary<string, bool> presetFound = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether RetroArch's shader folder has this preset (also when its folder was renamed); remembered per choice.</summary>
+    private bool PresetFound(string choice)
+    {
+        if (presetFound.TryGetValue(choice, out var found))
+            return found;
+        var retroArch = RetroArchFolder();
+        found = retroArch is null || RetroArchVideo.FindPreset(retroArch, choice, RetroArchVideo.Driver(retroArch, videoDriver)) is not null;
+        return presetFound[choice] = found;
+    }
 
     private FrameworkElement BuildRetroArchGames()
     {

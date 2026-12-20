@@ -164,7 +164,12 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     ?? (core is null ? null : coreShaders.GetValueOrDefault(RetroArchVideo.CoreId(core)))
                     ?? coreShaders.GetValueOrDefault(RetroArchVideo.AllCores);
                 var mode = settings.Map(RetroArchResolution.ModesKey).GetValueOrDefault(platformName);
-                var hasShader = shader is { Length: > 0 } && shader != RetroArchVideo.None;
+                // A preset that cannot be found is no shader (the core's preset goes back to what it was).
+                var driver = RetroArchVideo.Driver(resolutionFolder, settings.Text(RetroArchVideo.DriverKey));
+                var hasShader = shader is { Length: > 0 } && shader != RetroArchVideo.None
+                    && RetroArchVideo.FindPreset(resolutionFolder, shader, driver) is not null;
+                if (shader is { Length: > 0 } && shader != RetroArchVideo.None && !hasShader)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": shader {shader} not found in RetroArch's shader folder; none used.");
                 if (RetroArchResolution.Pgxp(resolutionFolder, core, settings.Get("RetroArchPgxp")) is { } pgxp)
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": PGXP {(settings.Get("RetroArchPgxp") ? "on" : "off")} in {pgxp}.");
                 if (WindowsDisplay.ReadPrimary() is var (screenWidth, screenLines))

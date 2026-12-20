@@ -15,6 +15,9 @@ All notable changes to this project. Dates are when the change was first used in
 - The Picture tab's table keeps its column names in place while its rows scroll. Shaders are shown by name; the full
   path is the tooltip. PGXP sits on the Picture tab.
 - Emulator pages list only the platforms LaunchBox has, on one line.
+- A chosen shader preset whose folder was renamed is found by its name (same subfolder when there are several);
+  one gone for good counts as no choice (the core's own preset comes back, never another platform's), is
+  logged, and shows as "(not found)" in the tables.
 - PGXP on PlayStation (SwanStation), on by default: steady polygons and textures that no longer bend, also at the
   native resolution under a CRT shader.
 

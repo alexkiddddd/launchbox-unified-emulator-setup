@@ -116,10 +116,34 @@ public static class RetroArchVideo
                 .OrderBy(file => file.Length).FirstOrDefault() : null;
             return stock is null ? null : $"shaders = \"1\"\nshader0 = \"{Relative(stock)}\"\n";
         }
+        return FindPreset(retroArch, choice, driver) is { } preset ? $"#reference \"{Relative(preset)}\"\n" : null;
+    }
+
+    /// <summary>
+    /// The preset file of a choice (a path under RetroArch's shader folder) for this driver. When it is gone, as after
+    /// renaming a folder (retro_crisis to retrocrisis), a preset of the same name elsewhere in the shader folder, in a
+    /// folder of the same name when there are several (1080p Flat, 4K Flat). Null when there is none.
+    /// </summary>
+    public static string? FindPreset(string retroArch, string choice, string driver)
+    {
+        var shaders = Path.GetFullPath(ShaderDirectory(retroArch));
+        if (choice.Length == 0 || choice == None || !choice.EndsWith(Extension(driver), StringComparison.OrdinalIgnoreCase))
+            return null;
         var preset = Path.GetFullPath(Path.Combine(shaders, choice));
-        return choice.EndsWith(Extension(driver), StringComparison.OrdinalIgnoreCase) && File.Exists(preset)
-            && preset.StartsWith(Path.GetFullPath(shaders), StringComparison.OrdinalIgnoreCase)
-            ? $"#reference \"{Relative(preset)}\"\n" : null;
+        if (!preset.StartsWith(shaders, StringComparison.OrdinalIgnoreCase))
+            return null;
+        if (File.Exists(preset))
+            return preset;
+        var parts = choice.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        var name = parts[^1];
+        if (!Directory.Exists(shaders) || name.IndexOfAny(['*', '?']) >= 0)
+            return null;
+        var found = Directory.EnumerateFiles(shaders, name, SearchOption.AllDirectories)
+            .Where(file => Path.GetFileName(file).Equals(name, StringComparison.OrdinalIgnoreCase)).ToList();
+        var folder = parts.Length > 1 ? parts[^2] : null;
+        var same = found.Where(file => folder is not null
+            && Path.GetFileName(Path.GetDirectoryName(file)!).Equals(folder, StringComparison.OrdinalIgnoreCase)).ToList();
+        return (same.Count > 0 ? same : found.Count == 1 ? found : []).OrderBy(file => file.Length).FirstOrDefault();
     }
 
     /// <summary>Settings map of the shader chosen for one game, by <see cref="GameShaderKey"/>.</summary>
@@ -248,7 +272,9 @@ public static class RetroArchVideo
             if (key.Length == 0 || target.Length == 0)
                 continue;
             var forPlatform = byPlatform && key != AllCores;
-            if (!shaders.TryGetValue(key, out var choice) || choice.Length == 0)
+            // A preset that cannot be found counts as no choice, so another platform's shader is not left on the core.
+            var text = shaders.TryGetValue(key, out var choice) && choice.Length > 0 ? PresetText(retroArch, target, choice, active) : null;
+            if (text is null)
             {
                 // A platform's shader left on a core this game's platform shares: back to what was there before.
                 if (key != AllCores && File.Exists(target) && File.ReadAllText(target, Encoding.Latin1).StartsWith(PlatformMark))
@@ -261,8 +287,6 @@ public static class RetroArchVideo
                 }
                 continue;
             }
-            if (PresetText(retroArch, target, choice, active) is not { } text)
-                continue;
             if (forPlatform)
             {
                 text = PlatformMark + text;

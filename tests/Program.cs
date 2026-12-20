@@ -1,4 +1,4 @@
-﻿using UnifiedEmulatorSetup.Core;
+using UnifiedEmulatorSetup.Core;
 
 const string guid = "03000000aabb0000ccdd000000000000";
 const string emulatorId = "test-emulator";
@@ -1320,6 +1320,32 @@ var cases = new (string Name, Action Run)[]
         RetroArchVideo.Prepare(retroArch, core, null, new Dictionary<string, string>(), false,
             RetroArchVideo.ShaderFor(games, @"E:\Roms\Crash Bandicoot.chd", platforms, "Sony Playstation"));
         True(File.ReadAllText(preset).Contains("ps1-240.slangp") && !File.ReadAllText(preset).Contains("ps1-480"));
+    }),
+    ("A chosen preset whose folder was renamed is found by name; a preset gone for good counts as no choice", () =>
+    {
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-moved-shader")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "video_driver = \"vulkan\"\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "genesis_plus_gx_libretro.info"), "corename = \"Genesis Plus GX\"\n");
+        var flat = Directory.CreateDirectory(Path.Combine(retroArch, "shaders", "retrocrisis", "1080p Flat")).FullName;
+        var fourK = Directory.CreateDirectory(Path.Combine(retroArch, "shaders", "retrocrisis", "4K Flat")).FullName;
+        File.WriteAllText(Path.Combine(flat, "RC - Mega Drive.slangp"), "shaders = 1\n");
+        File.WriteAllText(Path.Combine(fourK, "RC - Mega Drive.slangp"), "shaders = 1\n");
+        // Chosen when the folder was still retro_crisis.
+        const string old = "retro_crisis/1080p Flat/RC - Mega Drive.slangp";
+        True(RetroArchVideo.FindPreset(retroArch, old, "vulkan") == Path.Combine(flat, "RC - Mega Drive.slangp"));
+        True(RetroArchVideo.FindPreset(retroArch, "retrocrisis/4K Flat/RC - Mega Drive.slangp", "vulkan") == Path.Combine(fourK, "RC - Mega Drive.slangp"));
+        True(RetroArchVideo.FindPreset(retroArch, "retro_crisis/1080p Flat/Gone.slangp", "vulkan") is null);
+        True(RetroArchVideo.FindPreset(retroArch, old, "d3d11") is not null && RetroArchVideo.FindPreset(retroArch, old, "gl") is null);
+
+        var core = Path.Combine(retroArch, "cores", "genesis_plus_gx_libretro.dll");
+        var preset = Path.Combine(retroArch, "config", "Genesis Plus GX", "Genesis Plus GX.slangp");
+        RetroArchVideo.Prepare(retroArch, core, null, new Dictionary<string, string>(), false, old);
+        True(File.ReadAllText(preset).StartsWith(RetroArchVideo.PlatformMark)
+            && File.ReadAllText(preset).Contains("retrocrisis/1080p Flat/RC - Mega Drive.slangp"));
+        // Another platform's preset left on the core: a missing choice puts back what was there, not keeps it.
+        RetroArchVideo.Prepare(retroArch, core, null, new Dictionary<string, string>(), false, "retro_crisis/1080p Flat/Gone.slangp");
+        True(!File.Exists(preset));
     }),
     ("PGXP in SwanStation: geometry, texture correction and culling on or off; other options and cores untouched", () =>
     {
