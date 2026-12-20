@@ -141,7 +141,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 && Path.GetDirectoryName(executable) is { } retroArch)
                 foreach (var changed in RetroArchVideo.Prepare(retroArch, Lightgun.CorePath(CommandLine(game, emulator), retroArch),
                     settings.Text(RetroArchVideo.DriverKey), settings.Map(RetroArchVideo.ShadersKey), settings.Get("RetroArchFbneoStrict"),
-                    settings.Map(RetroArchVideo.PlatformShadersKey).GetValueOrDefault(game.Platform ?? "")))
+                    RetroArchVideo.ShaderFor(settings.Map(RetroArchVideo.GameShadersKey), game.ApplicationPath,
+                        settings.Map(RetroArchVideo.PlatformShadersKey), game.Platform)))
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": RetroArch video and core settings in {changed}.");
             // RetroArch: the left stick also works the d-pad in games that only read the d-pad.
             if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
@@ -158,11 +159,14 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 var platformName = game.Platform ?? "";
                 var core = Lightgun.CorePath(CommandLine(game, emulator), resolutionFolder);
                 var coreShaders = settings.Map(RetroArchVideo.ShadersKey);
-                var shader = settings.Map(RetroArchVideo.PlatformShadersKey).GetValueOrDefault(platformName)
+                var shader = RetroArchVideo.ShaderFor(settings.Map(RetroArchVideo.GameShadersKey), game.ApplicationPath,
+                        settings.Map(RetroArchVideo.PlatformShadersKey), platformName)
                     ?? (core is null ? null : coreShaders.GetValueOrDefault(RetroArchVideo.CoreId(core)))
                     ?? coreShaders.GetValueOrDefault(RetroArchVideo.AllCores);
                 var mode = settings.Map(RetroArchResolution.ModesKey).GetValueOrDefault(platformName);
                 var hasShader = shader is { Length: > 0 } && shader != RetroArchVideo.None;
+                if (RetroArchResolution.Pgxp(resolutionFolder, core, settings.Get("RetroArchPgxp")) is { } pgxp)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": PGXP {(settings.Get("RetroArchPgxp") ? "on" : "off")} in {pgxp}.");
                 if (WindowsDisplay.ReadPrimary() is var (screenWidth, screenLines))
                     foreach (var changed in RetroArchResolution.Prepare(resolutionFolder, core, Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""),
                         platformName.Contains("Model 2", StringComparison.OrdinalIgnoreCase), mode, hasShader, screenWidth, screenLines))

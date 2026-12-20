@@ -10,6 +10,11 @@ All notable changes to this project. Dates are when the change was first used in
   automatic (native under a shader, since CRT shaders draw one scanline per line of the game; the largest size that
   fits the screen without one), screen or native. It replaces the "3D resolution matching the screen" option.
 - Integer scaling per platform (on, off, or RetroArch's own setting).
+- A shader per game (RetroArch's Per game tab), over its platform's: for example a 480i preset for a
+  high-resolution PlayStation game.
+- The Picture tab's table keeps its column names in place while its rows scroll.
+- PGXP on PlayStation (SwanStation), on by default: steady polygons and textures that no longer bend, also at the
+  native resolution under a CRT shader.
 
 ## [1.1.0] — 2026-12-19
 

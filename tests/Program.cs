@@ -1294,6 +1294,54 @@ var cases = new (string Name, Action Run)[]
             && RetroArchResolution.IntegerScale(retroArch, true) is null);
         True(!EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchFlycastSharp") && EmulatorOptions.ResolutionKey("retroarch.exe") is null);
     }),
+    ("A RetroArch game's own shader wins over its platform's, and goes back to the platform's when cleared", () =>
+    {
+        var games = new Dictionary<string, string> { [RetroArchVideo.GameShaderKey(@"C:\Roms\PS1\Tekken 3 (Europe).chd")] = "rc/ps1-480.slangp" };
+        var platforms = new Dictionary<string, string> { ["Sony Playstation"] = "rc/ps1-240.slangp" };
+        True(RetroArchVideo.GameShaderKey(@"D:\x\Tekken 3 (Europe).cue") == "retroarch/tekken 3 (europe)");
+        True(RetroArchVideo.ShaderFor(games, @"E:\Roms\Tekken 3 (Europe).chd", platforms, "Sony Playstation") == "rc/ps1-480.slangp");
+        True(RetroArchVideo.ShaderFor(games, @"E:\Roms\Crash Bandicoot.chd", platforms, "Sony Playstation") == "rc/ps1-240.slangp");
+        True(RetroArchVideo.ShaderFor(games, @"E:\Roms\Crash Bandicoot.chd", platforms, "Nintendo 64") is null);
+        True(RetroArchVideo.ShaderFor(new Dictionary<string, string> { ["retroarch/crash"] = "" }, @"E:\crash.chd", platforms, "Sony Playstation") == "rc/ps1-240.slangp");
+        True(RetroArchVideo.ShaderFor(games, null, platforms, null) is null);
+
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-game-shader")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "video_driver = \"vulkan\"\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "swanstation_libretro.info"), "corename = \"SwanStation\"\n");
+        var rc = Directory.CreateDirectory(Path.Combine(retroArch, "shaders", "rc")).FullName;
+        File.WriteAllText(Path.Combine(rc, "ps1-480.slangp"), "shaders = 1\n");
+        File.WriteAllText(Path.Combine(rc, "ps1-240.slangp"), "shaders = 1\n");
+        var core = Path.Combine(retroArch, "cores", "swanstation_libretro.dll");
+        var preset = Path.Combine(retroArch, "config", "SwanStation", "SwanStation.slangp");
+        RetroArchVideo.Prepare(retroArch, core, null, new Dictionary<string, string>(), false,
+            RetroArchVideo.ShaderFor(games, @"E:\Roms\Tekken 3 (Europe).chd", platforms, "Sony Playstation"));
+        True(File.ReadAllText(preset).StartsWith(RetroArchVideo.PlatformMark) && File.ReadAllText(preset).Contains("ps1-480.slangp"));
+        RetroArchVideo.Prepare(retroArch, core, null, new Dictionary<string, string>(), false,
+            RetroArchVideo.ShaderFor(games, @"E:\Roms\Crash Bandicoot.chd", platforms, "Sony Playstation"));
+        True(File.ReadAllText(preset).Contains("ps1-240.slangp") && !File.ReadAllText(preset).Contains("ps1-480"));
+    }),
+    ("PGXP in SwanStation: geometry, texture correction and culling on or off; other options and cores untouched", () =>
+    {
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchPgxp" && option.Default && !option.PerGame));
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-pgxp")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "swanstation_libretro.info"), "corename = \"SwanStation\"\n");
+        var swan = Path.Combine(retroArch, "cores", "swanstation_libretro.dll");
+        var options = Path.Combine(retroArch, "config", "SwanStation", "SwanStation.opt");
+        True(RetroArchResolution.Pgxp(retroArch, swan, true) == options);
+        var text = File.ReadAllText(options);
+        True(text.Contains("swanstation_GPU_PGXPEnable = \"true\"") && text.Contains("swanstation_GPU_PGXPTextureCorrection = \"true\"")
+            && text.Contains("swanstation_GPU_PGXPCulling = \"true\"") && !text.Contains("PGXPCPU") && !text.Contains("PGXPDepthBuffer"));
+        File.AppendAllText(options, "swanstation_GPU_PGXPCPU = \"true\"\n");
+        True(RetroArchResolution.Pgxp(retroArch, swan, true) is null);
+        True(RetroArchResolution.Pgxp(retroArch, swan, false) == options);
+        text = File.ReadAllText(options);
+        True(text.Contains("swanstation_GPU_PGXPEnable = \"false\"") && text.Contains("swanstation_GPU_PGXPCulling = \"false\"")
+            && text.Contains("swanstation_GPU_PGXPCPU = \"true\""));
+        True(RetroArchResolution.Pgxp(retroArch, Path.Combine(retroArch, "cores", "mupen64plus_next_libretro.dll"), true) is null);
+    }),
     ("A RetroArch shader chosen for the game's platform is written as its core's preset", () =>
     {
         var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-platform-shader")).FullName;
@@ -2270,7 +2318,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));

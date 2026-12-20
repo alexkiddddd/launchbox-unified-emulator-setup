@@ -35,6 +35,7 @@ internal sealed class SettingsWindow : Window
         platformShaders = settings.Map(RetroArchVideo.PlatformShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         platformModes = settings.Map(RetroArchResolution.ModesKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         platformInteger = settings.Map(RetroArchResolution.IntegerKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
+        gameShaders = settings.Map(RetroArchVideo.GameShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         Title = t["Title"];
         Width = 1000;
         Height = 640;
@@ -156,18 +157,30 @@ internal sealed class SettingsWindow : Window
             ? found : EmulatorOptions.Emulators;
 
     /// <summary>The top of an emulator's page: its name, the platforms LaunchBox runs on it and whether it is set up.</summary>
+    /// <summary>
+    /// Whether LaunchBox has this platform: an emulator keeps the platforms it was set up for (RetroArch's list names
+    /// dozens LaunchBox may not have). Every platform counts when LaunchBox's list cannot be read.
+    /// </summary>
+    private Func<string, bool> InLaunchBoxPlatforms()
+    {
+        var names = (PluginHelper.DataManager?.GetAllPlatforms() ?? []).Select(platform => platform.Name)
+            .Where(name => !string.IsNullOrWhiteSpace(name)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return name => names.Count == 0 || names.Contains(name);
+    }
+
     private StackPanel EmulatorHeader(string kind)
     {
         var head = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
         head.Children.Add(new TextBlock { Text = EmulatorOptions.For(kind)!.Name, FontSize = 16, FontWeight = FontWeights.SemiBold });
+        var known = InLaunchBoxPlatforms();
         var platforms = InLaunchBox(kind).SelectMany(emulator => emulator.GetAllEmulatorPlatforms() ?? [])
-            .Select(platform => platform.Platform).Where(name => !string.IsNullOrWhiteSpace(name))
+            .Select(platform => platform.Platform).Where(name => !string.IsNullOrWhiteSpace(name) && known(name))
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase).ToList();
         if (platforms.Count > 0)
         {
-            // Two lines at most (RetroArch runs dozens); the tooltip has them all.
+            // One line (RetroArch runs dozens); the tooltip has them all.
             var line = Note(string.Join(", ", platforms), new Thickness(0, 2, 0, 0));
-            line.MaxHeight = 36;
+            line.TextWrapping = TextWrapping.NoWrap;
             line.TextTrimming = TextTrimming.CharacterEllipsis;
             line.ToolTip = string.Join(Environment.NewLine, platforms);
             head.Children.Add(line);
@@ -546,6 +559,7 @@ internal sealed class SettingsWindow : Window
             settings.SetText(RetroArchVideo.DriverKey, videoDriver);
             settings.SetMap(RetroArchVideo.ShadersKey, shaderChoices);
             settings.SetMap(RetroArchVideo.PlatformShadersKey, platformShaders);
+            settings.SetMap(RetroArchVideo.GameShadersKey, gameShaders);
             settings.SetMap(RetroArchResolution.ModesKey, platformModes);
             settings.SetMap(RetroArchResolution.IntegerKey, platformInteger);
             settings.Save(directory);
@@ -644,7 +658,204 @@ internal sealed class SettingsWindow : Window
     }
 
     private string videoDriver;
-    private readonly Dictionary<string, string> shaderChoices, platformShaders, platformModes, platformInteger;
+    private readonly Dictionary<string, string> shaderChoices, platformShaders, platformModes, platformInteger, gameShaders;
+
+    /// <summary>A RetroArch game in the per-game shader table; its text follows its choice.</summary>
+    private sealed class ShaderGameRow(string key, string label, string platform) : System.ComponentModel.INotifyPropertyChanged
+    {
+        private string shader = "";
+        public string Key { get; } = key;
+        public string Label { get; } = label;
+        public string Platform { get; } = platform;
+        public string Shader
+        {
+            get => shader;
+            set
+            {
+                shader = value;
+                PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(nameof(Shader)));
+            }
+        }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    }
+
+    /// <summary>LaunchBox's games that run on RetroArch (their own emulator, else their platform's default).</summary>
+    private List<(string Key, string Label, string Platform)> FindRetroArchGames()
+    {
+        var emulators = PluginHelper.DataManager?.GetAllEmulators() ?? [];
+        var defaults = new Dictionary<string, IEmulator>(StringComparer.OrdinalIgnoreCase);
+        foreach (var emulator in emulators)
+            foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
+                if (platform.IsDefault && platform.Platform is { } name && !defaults.ContainsKey(name))
+                    defaults[name] = emulator;
+        static bool IsRetroArch(IEmulator? emulator) =>
+            Path.GetFileName(emulator?.ApplicationPath ?? "").Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase);
+        // Each emulator and platform looked up once, not once per game.
+        var byId = emulators.Where(emulator => emulator.Id is not null).GroupBy(emulator => emulator.Id)
+            .ToDictionary(group => group.Key, group => IsRetroArch(group.First()), StringComparer.OrdinalIgnoreCase);
+        var byPlatform = defaults.ToDictionary(entry => entry.Key, entry => IsRetroArch(entry.Value), StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>();
+        var games = new List<(string Key, string Label, string Platform)>();
+        foreach (var game in PluginHelper.DataManager?.GetAllGames() ?? [])
+        {
+            var id = game.EmulatorId;
+            var retroArch = !string.IsNullOrEmpty(id) && byId.TryGetValue(id, out var own) ? own
+                : game.Platform is { } platform && byPlatform.GetValueOrDefault(platform);
+            if (!retroArch || string.IsNullOrWhiteSpace(game.ApplicationPath) || Path.GetFileNameWithoutExtension(game.ApplicationPath).Length == 0)
+                continue;
+            var key = RetroArchVideo.GameShaderKey(game.ApplicationPath);
+            if (seen.Add(key))
+                games.Add((key, game.Title ?? key, game.Platform ?? ""));
+        }
+        return games.OrderBy(game => game.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// RetroArch's per-game shaders: a table of the games with a shader of their own and of those the search finds
+    /// (at most <see cref="ShownGames"/>), where each can keep its platform's shader or have its own (a 480i
+    /// PlayStation game, say). Under LaunchBox's Fluent theme each DataGrid row costs about 19 ms (1840 games took
+    /// 35 s), so the table holds only these rows, and a note says it is loading while they are drawn.
+    /// </summary>
+    private const int ShownGames = 50;
+
+    /// <summary>A shader choice as the tables show it: the preset's name without its folder (the full path is the tooltip).</summary>
+    private string ShaderName(string choice) => choice.Length == 0 ? t["ChoiceLeave"] : choice == RetroArchVideo.None ? t["ShaderNone"]
+        : Path.GetFileNameWithoutExtension(choice.Replace('\\', '/').Split('/')[^1]);
+
+    private FrameworkElement BuildRetroArchGames()
+    {
+        var head = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+        head.Children.Add(Note(t["ShaderGameHelp"], new Thickness(0, 0, 0, 6)));
+        var search = new TextBox { Margin = new Thickness(0, 0, 0, 6), MinWidth = 260, HorizontalAlignment = HorizontalAlignment.Left };
+        var searchBar = new StackPanel { Orientation = Orientation.Horizontal };
+        searchBar.Children.Add(new TextBlock { Text = t["Search"], VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 6) });
+        searchBar.Children.Add(search);
+        head.Children.Add(searchBar);
+        var page = new DockPanel();
+        DockPanel.SetDock(head, Dock.Top);
+        page.Children.Add(head);
+        if (RetroArchFolder() is not { } retroArch)
+        {
+            page.Children.Add(Note(t["RetroArchNotFound"], new Thickness(0)));
+            return page;
+        }
+        string Text(string choice, string platform) => choice.Length > 0 ? ShaderName(choice)
+            : t.Format("ShaderOfPlatform", ShaderName(platformShaders.GetValueOrDefault(platform, "")));
+        // The games are read off the UI thread when the tab is first shown, so LaunchBox does not stop meanwhile.
+        var loading = Note(t["LoadingGames"], new Thickness(0, 4, 0, 0));
+        page.Children.Add(loading);
+        var started = false;
+        page.IsVisibleChanged += async (_, _) =>
+        {
+            if (started || !page.IsVisible)
+                return;
+            started = true;
+            var clock = Stopwatch.StartNew();
+            DiagnosticLog.Write("Settings: reading RetroArch games.");
+            List<(string Key, string Label, string Platform)> games;
+            try
+            {
+                games = await Task.Run(FindRetroArchGames);
+            }
+            catch (Exception ex)
+            {
+                DiagnosticLog.Write($"Settings: RetroArch games not read: {ex.Message}");
+                games = [];
+            }
+            var read = clock.ElapsedMilliseconds;
+            page.Children.Remove(loading);
+            Fill(games);
+            _ = page.Dispatcher.BeginInvoke(() => DiagnosticLog.Write(
+                $"Settings: {games.Count} RetroArch games read in {read} ms, table shown in {clock.ElapsedMilliseconds - read} ms."),
+                System.Windows.Threading.DispatcherPriority.ContextIdle);
+        };
+        return page;
+
+        void Fill(List<(string Key, string Label, string Platform)> games)
+        {
+            if (games.Count == 0)
+            {
+                page.Children.Add(Note(t["EmulatorNoGames"], new Thickness(0, 4, 0, 0)));
+                return;
+            }
+            var count = Note("", new Thickness(0, 0, 0, 4));
+            DockPanel.SetDock(count, Dock.Top);
+            page.Children.Add(count);
+            var busy = Note(t["LoadingGames"], new Thickness(0, 0, 0, 4));
+            busy.Visibility = Visibility.Collapsed;
+            DockPanel.SetDock(busy, Dock.Top);
+            page.Children.Add(busy);
+            var rows = new ObservableCollection<ShaderGameRow>();
+            var table = new DataGrid
+            {
+                ItemsSource = rows, AutoGenerateColumns = false, CanUserAddRows = false, HeadersVisibility = DataGridHeadersVisibility.Column
+            };
+            table.Columns.Add(new DataGridTextColumn
+            {
+                Header = t["ColumnGame"], Binding = new System.Windows.Data.Binding(nameof(ShaderGameRow.Label)), IsReadOnly = true,
+                Width = new DataGridLength(2, DataGridLengthUnitType.Star), MinWidth = 200
+            });
+            table.Columns.Add(new DataGridTextColumn
+            {
+                Header = t["ColumnPlatform"], Binding = new System.Windows.Data.Binding(nameof(ShaderGameRow.Platform)), IsReadOnly = true, Width = 170
+            });
+            table.Columns.Add(new DataGridTextColumn
+            {
+                Header = t["ColumnShader"], Binding = new System.Windows.Data.Binding(nameof(ShaderGameRow.Shader)), IsReadOnly = true,
+                Width = new DataGridLength(1.4, DataGridLengthUnitType.Star), MinWidth = 160
+            });
+            var button = new FrameworkElementFactory(typeof(Button));
+            button.SetValue(ContentControl.ContentProperty, t["ShaderChoose"]);
+            button.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((sender, _) =>
+            {
+                if (sender is not FrameworkElement { DataContext: ShaderGameRow row }
+                    || PickShader(retroArch, row.Label, gameShaders.GetValueOrDefault(row.Key, "")) is not { } picked)
+                    return;
+                gameShaders[row.Key] = picked;
+                row.Shader = Text(picked, row.Platform);
+            }));
+            table.Columns.Add(new DataGridTemplateColumn { Header = "", CellTemplate = new DataTemplate { VisualTree = button }, Width = 100 });
+            page.Children.Add(table);
+            // The games with their own shader, then those the search finds (two letters at least), up to ShownGames.
+            // The note is drawn first: drawing the rows holds the window.
+            async Task Update()
+            {
+                var text = search.Text.Trim();
+                var found = text.Length < 2 ? [] : games.Where(game => game.Label.Contains(text, StringComparison.CurrentCultureIgnoreCase)
+                    || game.Platform.Contains(text, StringComparison.CurrentCultureIgnoreCase)).ToList();
+                var shown = games.Where(game => gameShaders.GetValueOrDefault(game.Key, "").Length > 0)
+                    .Concat(found).DistinctBy(game => game.Key).Take(ShownGames).ToList();
+                count.Text = found.Count > ShownGames ? t.Format("ShaderGameMore", ShownGames, found.Count)
+                    : t.Format("ShaderGameCount", games.Count);
+                if (shown.Count > 0)
+                {
+                    busy.Visibility = Visibility.Visible;
+                    await page.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                }
+                var clock = Stopwatch.StartNew();
+                rows.Clear();
+                foreach (var game in shown)
+                    rows.Add(new ShaderGameRow(game.Key, game.Label, game.Platform) { Shader = Text(gameShaders.GetValueOrDefault(game.Key, ""), game.Platform) });
+                await page.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
+                busy.Visibility = Visibility.Collapsed;
+                if (shown.Count > 0)
+                    DiagnosticLog.Write($"Settings: {shown.Count} RetroArch games shown in {clock.ElapsedMilliseconds} ms.");
+            }
+            // Typing redraws the table only after a short pause.
+            var pause = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+            pause.Tick += async (_, _) =>
+            {
+                pause.Stop();
+                await Update();
+            };
+            search.TextChanged += (_, _) =>
+            {
+                pause.Stop();
+                pause.Start();
+            };
+            _ = Update();
+        }
+    }
 
     /// <summary>RetroArch's folder: LaunchBox's RetroArch emulator, else Emulators\RetroArch under LaunchBox.</summary>
     private string? RetroArchFolder()
@@ -675,10 +886,17 @@ internal sealed class SettingsWindow : Window
             .Select(row => row.Game.Label).Distinct().OrderBy(label => label, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    /// <summary>The video driver and the shader of each core LaunchBox's RetroArch platforms use.</summary>
-    private StackPanel BuildRetroArchVideo()
+    /// <summary>
+    /// The video driver and, per LaunchBox RetroArch platform, the shader, 3D resolution and integer scaling. The
+    /// help and the table's column names stay in place; only the table's rows scroll.
+    /// </summary>
+    private FrameworkElement BuildRetroArchVideo()
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 10) };
+        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
+        var page = new DockPanel();
+        Grid.SetIsSharedSizeScope(page, true);
+        DockPanel.SetDock(panel, Dock.Top);
+        page.Children.Add(panel);
         var driverLine = new StackPanel { Orientation = Orientation.Horizontal };
         driverLine.Children.Add(new TextBlock { Text = t["VideoDriver"], FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         var drivers = new ComboBox { MinWidth = 180, Margin = new Thickness(10, 0, 0, 0) };
@@ -694,20 +912,23 @@ internal sealed class SettingsWindow : Window
         driverLine.Children.Add(drivers);
         panel.Children.Add(driverLine);
         panel.Children.Add(Note(t["VideoDriver.Detail"], new Thickness(0, 2, 0, 12)));
+        panel.Children.Add(OptionBox("RetroArchPgxp", "RetroArchPgxp"));
+        panel.Children.Add(Note(t["RetroArchPgxp.Detail"], new Thickness(22, 2, 0, 12)));
 
         panel.Children.Add(new TextBlock { Text = t["ShaderHeading"], FontWeight = FontWeights.SemiBold });
         panel.Children.Add(Note(t["ShaderHelp"], new Thickness(0, 2, 0, 6)));
         if (RetroArchFolder() is not { } retroArch)
         {
             panel.Children.Add(Note(t["RetroArchNotFound"], new Thickness(0, 0, 0, 0)));
-            return panel;
+            return Scroll(page);
         }
         // LaunchBox's RetroArch platforms with the cores they use (the emulator's own command line when the platform
         // has none). A platform's shader is written as its core's preset before each of its games.
         var platforms = new SortedDictionary<string, (SortedSet<string> Names, bool Resolution)>(StringComparer.CurrentCultureIgnoreCase);
+        var known = InLaunchBoxPlatforms();
         foreach (var emulator in InLaunchBox(GameControls.RetroArch))
             foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
-                if (!string.IsNullOrWhiteSpace(platform.Platform)
+                if (!string.IsNullOrWhiteSpace(platform.Platform) && known(platform.Platform)
                     && Lightgun.CorePath(string.IsNullOrWhiteSpace(platform.CommandLine) ? emulator.CommandLine : platform.CommandLine, retroArch) is { } path)
                 {
                     if (!platforms.TryGetValue(platform.Platform, out var entry))
@@ -717,19 +938,33 @@ internal sealed class SettingsWindow : Window
                 }
         panel.Children.Add(Note(t["ResolutionHelp"], new Thickness(0, 0, 0, 6)));
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        foreach (var (text, column) in new[] { (t["ColumnPlatform"], 0), (t["ColumnShader"], 1), (t["ColumnResolution"], 3), (t["ColumnInteger"], 4) })
+        // The column names in a grid of their own above the scrolling rows; shared sizes keep the columns aligned,
+        // and the names leave room for the rows' scroll bar.
+        Grid Columns()
         {
-            var head = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(column >= 3 ? 10 : 0, 0, 0, 2) };
-            Grid.SetColumn(head, column);
-            grid.Children.Add(head);
+            var columns = new Grid();
+            columns.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(230) });
+            columns.ColumnDefinitions.Add(new ColumnDefinition());
+            foreach (var group in new[] { "Choose", "Resolution", "Integer" })
+                columns.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto, SharedSizeGroup = group });
+            return columns;
         }
+        var heads = Columns();
+        heads.Margin = new Thickness(0, 0, SystemParameters.VerticalScrollBarWidth, 0);
+        heads.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var (text, column, help) in new[] { (t["ColumnPlatform"], 0, (string?)null), (t["ColumnShader"], 1, t["ShaderHelp"]),
+            (t["ColumnResolution"], 3, t["ResolutionHelp"]), (t["ColumnInteger"], 4, t["ResolutionHelp"]) })
+        {
+            var head = new TextBlock { Text = text, FontWeight = FontWeights.SemiBold, Margin = new Thickness(column >= 3 ? 10 : 0, 0, 0, 4),
+                ToolTip = help is null ? null : new TextBlock { Text = help, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 } };
+            Grid.SetColumn(head, column);
+            heads.Children.Add(head);
+        }
+        var line = new Border { BorderThickness = new Thickness(0, 0, 0, 1), Child = heads };
+        line.SetResourceReference(Border.BorderBrushProperty, NoteBrushKey);
+        DockPanel.SetDock(line, Dock.Top);
+        page.Children.Add(line);
+        var grid = Columns();
         void Row(Dictionary<string, string> store, string key, string name, string? detail, string? platform = null, bool resolution = false)
         {
             var row = grid.RowDefinitions.Count;
@@ -748,8 +983,8 @@ internal sealed class SettingsWindow : Window
             void Show()
             {
                 var choice = store.GetValueOrDefault(key, "");
-                value.Text = choice.Length == 0 ? t["ChoiceLeave"] : choice == RetroArchVideo.None ? t["ShaderNone"] : choice;
-                value.ToolTip = value.Text;
+                value.Text = ShaderName(choice);
+                value.ToolTip = choice.Length == 0 || choice == RetroArchVideo.None ? value.Text : choice;
             }
             Show();
             var choose = new Button { Content = t["ShaderChoose"], Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center };
@@ -800,8 +1035,8 @@ internal sealed class SettingsWindow : Window
             Row(platformShaders, platform, platform, null, platform);
         foreach (var id in shaderChoices.Keys.Where(id => id != RetroArchVideo.AllCores).Order(StringComparer.Ordinal).ToList())
             Row(shaderChoices, id, t.Format("ShaderCoreRow", RetroArchVideo.CoreName(retroArch, id) ?? id), null);
-        panel.Children.Add(grid);
-        return panel;
+        page.Children.Add(new ScrollViewer { Content = grid, VerticalScrollBarVisibility = ScrollBarVisibility.Visible });
+        return page;
     }
 
     /// <summary>
@@ -886,7 +1121,8 @@ internal sealed class SettingsWindow : Window
         var header = EmulatorHeader(kind);
         DockPanel.SetDock(header, Dock.Top);
         whole.Children.Add(header);
-        foreach (var option in options)
+        // RetroArch's PGXP is a picture option: it sits on the Picture tab.
+        foreach (var option in options.Where(option => option.Key != "RetroArchPgxp"))
         {
             var box = OptionBox(option.Key, option.Text);
             top.Children.Add(box);
@@ -932,7 +1168,8 @@ internal sealed class SettingsWindow : Window
             // RetroArch has no per-game options; its picture (driver and shaders) gets a tab of its own.
             var pictureTabs = new TabControl();
             pictureTabs.Items.Add(new TabItem { Header = t["EmulatorDefaults"], Content = Scroll(top) });
-            pictureTabs.Items.Add(new TabItem { Header = t["TabPicture"], Content = Scroll(BuildRetroArchVideo()) });
+            pictureTabs.Items.Add(new TabItem { Header = t["TabPicture"], Content = BuildRetroArchVideo() });
+            pictureTabs.Items.Add(new TabItem { Header = t["EmulatorPerGame"], Content = BuildRetroArchGames() });
             whole.Children.Add(pictureTabs);
             return whole;
         }

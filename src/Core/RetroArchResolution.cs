@@ -76,10 +76,30 @@ public static class RetroArchResolution
         var id = RetroArchVideo.CoreId(corePath);
         if (id == "fbneo")
             return RetroArchVideo.Model2Resolution(retroArch, corePath, rom, screen ? height : 0, model2Platform) is { } dip ? [dip] : [];
-        var values = Values(id, screen, width, height);
+        return WriteOptions(retroArch, corePath, Values(id, screen, width, height)) is { } changed ? [changed] : [];
+    }
+
+    /// <summary>
+    /// SwanStation's PGXP (steady polygons and textures that no longer warp), on or off: the geometry, texture
+    /// correction and culling. The CPU mode and the depth buffer stay as they are (slow, and glitchy in many games).
+    /// Returns the options file when it changed; null for other cores.
+    /// </summary>
+    public static string? Pgxp(string retroArch, string? corePath, bool on)
+    {
+        if (corePath is null || !Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch)
+            || RetroArchVideo.CoreId(corePath) != "swanstation")
+            return null;
+        var value = on ? "true" : "false";
+        return WriteOptions(retroArch, corePath, [("swanstation_GPU_PGXPEnable", value),
+            ("swanstation_GPU_PGXPTextureCorrection", value), ("swanstation_GPU_PGXPCulling", value)]);
+    }
+
+    /// <summary>These lines in the core's options file, the others kept. Returns the file when it changed.</summary>
+    private static string? WriteOptions(string retroArch, string corePath, IReadOnlyList<(string Key, string Value)> values)
+    {
         if (values.Count == 0 || RetroArchVideo.CoreName(retroArch, corePath) is not { } coreName
             || RetroArchVideo.CoreOptionsPath(retroArch, coreName) is not { } options)
-            return [];
+            return null;
         string Change(string text) => values.Aggregate(text, (current, entry) => RetroArchVideo.SetValue(current, entry.Key, entry.Value));
         if (!File.Exists(options))
         {
@@ -87,9 +107,9 @@ public static class RetroArchResolution
             // RetroArch keeps when it adds the rest.
             Directory.CreateDirectory(Path.GetDirectoryName(options)!);
             File.WriteAllText(options, Change(""), Encoding.Latin1);
-            return [options];
+            return options;
         }
-        return DisplayResolution.Apply(options, Change) is { } changed ? [changed] : [];
+        return DisplayResolution.Apply(options, Change);
     }
 
     /// <summary>RetroArch's integer scaling (video_scale_integer) on or off. Returns retroarch.cfg when it changed.</summary>

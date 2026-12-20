@@ -122,6 +122,24 @@ public static class RetroArchVideo
             ? $"#reference \"{Relative(preset)}\"\n" : null;
     }
 
+    /// <summary>Settings map of the shader chosen for one game, by <see cref="GameShaderKey"/>.</summary>
+    public const string GameShadersKey = "RetroArchGameShaders";
+
+    /// <summary>A game's key in <see cref="GameShadersKey"/>: "retroarch/" and its ROM's name, lower case.</summary>
+    public static string GameShaderKey(string gamePath) => GameControls.Key(GameControls.RetroArch, Path.GetFileNameWithoutExtension(gamePath));
+
+    /// <summary>
+    /// The shader a game gets as its core's preset: its own choice, else its platform's; null for neither. Written
+    /// the same way as a platform's (see <see cref="PlatformMark"/>), so the next game gets its own or its platform's.
+    /// </summary>
+    public static string? ShaderFor(IReadOnlyDictionary<string, string> gameShaders, string? gamePath,
+        IReadOnlyDictionary<string, string> platformShaders, string? platform)
+    {
+        if (!string.IsNullOrEmpty(gamePath) && gameShaders.GetValueOrDefault(GameShaderKey(gamePath)) is { Length: > 0 } own)
+            return own;
+        return string.IsNullOrEmpty(platform) ? null : platformShaders.GetValueOrDefault(platform) is { Length: > 0 } shared ? shared : null;
+    }
+
     /// <summary>The first line of a core preset the plugin wrote for one platform.</summary>
     public const string PlatformMark = "# Unified Emulator Setup: shader of the game's platform\n";
 

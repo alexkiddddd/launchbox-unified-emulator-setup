@@ -16,14 +16,15 @@ public static class EmulatorOptions
 {
     public static readonly IReadOnlyList<EmulatorEntry> Emulators =
     [
-        // RetroArch's options are for every game: SDL pads, the gyro light gun, FBNeo and the stick. Its 3D
+        // RetroArch's options are for every game: SDL pads, the gyro light gun, FBNeo, the stick and PGXP. Its 3D
         // resolution is chosen per platform (see RetroArchResolution).
         new(GameControls.RetroArch, "RetroArch",
         [
             new("RetroArchSdlFallback", "RetroArchSdlFallback", false, false),
             new("RetroArchGyroAim", "RetroArchGyroAim", true, false),
             new("RetroArchFbneoStrict", "RetroArchFbneoStrict", false, false),
-            new("RetroArchStickDpad", "RetroArchStickDpad", true, false)
+            new("RetroArchStickDpad", "RetroArchStickDpad", true, false),
+            new("RetroArchPgxp", "RetroArchPgxp", true, false)
         ]),
         new(GameControls.Model2, "Model 2 Emulator",
             [new("Model2Fullscreen", "Model2Fullscreen", true, false), new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true),
