@@ -235,6 +235,8 @@ internal sealed class SettingsWindow : Window
     {
         var foreground = (Brush)root.GetValue(System.Windows.Documents.TextElement.ForegroundProperty);
         var art = Path.Combine(directory, "art");
+        var changesFile = Path.Combine(directory, SystemControls.FileName);
+        const int PressSeconds = 10;
 
         // Two views, picked at the top: a system's pad (consoles, then arcade panels) with a box per button, or a
         // list of what the plugin adds to the player's pad in one emulator. The list beside them changes with the view.
@@ -252,6 +254,7 @@ internal sealed class SettingsWindow : Window
         foreach (var emulator in emulatorList)
             emulators.Items.Add(emulator.Name);
         var pickers = new[] { systems, emulators };
+        var reset = new Button { Content = t["ButtonsReset"], Margin = new Thickness(16, 0, 0, 0), Padding = new Thickness(10, 2, 10, 2) };
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
         foreach (var mode in modes)
             bar.Children.Add(mode);
@@ -260,6 +263,7 @@ internal sealed class SettingsWindow : Window
             picker.Margin = new Thickness(8, 0, 0, 0);
             bar.Children.Add(picker);
         }
+        bar.Children.Add(reset);
         DockPanel.SetDock(bar, Dock.Top);
         root.Children.Add(bar);
 
@@ -275,17 +279,39 @@ internal sealed class SettingsWindow : Window
 
         ControllerArt? drawing = null;
         CalloutView? view = null;
+        ButtonLayout? shownLayout = null;
         Dictionary<string, string> details = [];
         HashSet<string> used = [];
-        string? clicked = null;
+        string? kind = null; // the pad's names (see PadNames), once the helper has said which pad it is
+        var waiting = false;
         var hint = "";
         foreach (var mode in modes)
             mode.Checked += (_, _) => Load();
         foreach (var picker in pickers)
             picker.SelectionChanged += (_, _) => Load();
+        reset.Click += (_, _) =>
+        {
+            if (shownLayout is null)
+                return;
+            var all = SystemControls.ReadAll(changesFile);
+            all.Remove(SystemControls.Key(shownLayout));
+            Save(all);
+            Load();
+        };
         systems.SelectedIndex = 2; // SNES: the most familiar layout to start from.
         emulators.SelectedIndex = emulatorList.Count > 0 ? 0 : -1;
         modes[0].IsChecked = true;
+        _ = FindPadKind();
+
+        async Task FindPadKind()
+        {
+            var lines = await Task.Run(() => PadHelper.Ask(directory, "--press 0", 6000));
+            if (PadNames.KindFromHelper(lines) is { } found && found != kind && !waiting)
+            {
+                kind = found;
+                Load();
+            }
+        }
 
         void Load()
         {
@@ -294,35 +320,100 @@ internal sealed class SettingsWindow : Window
                 return;
             for (var i = 0; i < pickers.Length; i++)
                 pickers[i].Visibility = i == mode ? Visibility.Visible : Visibility.Collapsed;
+            reset.Visibility = mode == 0 ? Visibility.Visible : Visibility.Collapsed;
             if (pickers[mode].SelectedIndex < 0)
                 return;
             drawing = null;
             view = null;
+            shownLayout = null;
             details = [];
             if (mode == 1)
             {
                 ShowShortcuts(PadShortcuts.For(emulatorList[emulators.SelectedIndex].Kind));
                 return;
             }
-            var layout = layouts[systems.SelectedIndex];
+            var layout = shownLayout = layouts[systems.SelectedIndex];
+            var remap = SystemControls.Read(changesFile, SystemControls.Key(layout));
+            reset.IsEnabled = remap.Count > 0;
             var shown = drawing = new ControllerArt(Path.Combine(art, layout.Art + ".svg"), foreground, t);
-            // A box per console button: the player's buttons that press it.
-            var callouts = drawing.Buttons.Select(id => new Callout(id, [string.Join(" / ",
-                ButtonLayouts.Sources.Where(source => layout.Map.TryGetValue(source, out var targets) && targets.Contains(id)).Select(PadLabel))]))
-                .Select(callout => callout.Lines[0].Length == 0 ? callout with { Lines = [] } : callout).ToList();
+            // The pad button that now presses this console button: the default one, or the one the player picked.
+            string Pad(string target, string source) =>
+                SystemControls.CanChange(layout, target, source) ? SystemControls.Actual(remap, source) : source;
+            IEnumerable<string> SourcesOf(string target) =>
+                ButtonLayouts.Sources.Where(source => layout.Map.TryGetValue(source, out var targets) && targets.Contains(target));
+            var callouts = drawing.Buttons.Select(id => SourcesOf(id).Select(source => Name(Pad(id, source))).ToList() is { Count: > 0 } names
+                ? new Callout(id, [string.Join(" / ", names)]) : new Callout(id, [])).ToList();
+            var changed = drawing.Buttons.Where(id => SourcesOf(id).Any(source => Pad(id, source) != source)).ToHashSet();
             foreach (var callout in callouts)
                 details[callout.Id] = callout.Lines.Count == 0 ? t.Format("ButtonsUnused", shown.NameOf(callout.Id))
                     : $"{shown.NameOf(callout.Id)}   ←   {callout.Lines[0]}";
             hint = t["ButtonsHint"];
-            var spare = ButtonLayouts.Sources.Where(source => !layout.Map.ContainsKey(source)).Select(PadLabel).ToList();
+            var pressing = layout.Map.SelectMany(entry => entry.Value.Select(target => Pad(target, entry.Key))).ToHashSet();
+            var spare = ButtonLayouts.Sources.Where(source => !pressing.Contains(source)).Select(Name).ToList();
             note.Text = t[layout.NoteKey] + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)));
             used = callouts.Where(callout => callout.Lines.Count > 0).Select(callout => callout.Id).ToHashSet();
-            view = new CalloutView(drawing, layout.Art, callouts, foreground);
-            view.Hovered += id => Highlight(id ?? clicked);
-            view.Clicked += id => { clicked = clicked == id ? null : id; Highlight(clicked); };
+            view = new CalloutView(drawing, layout.Art, callouts, foreground, changed);
+            view.Hovered += id =>
+            {
+                if (!waiting)
+                    Highlight(id);
+            };
+            view.Clicked += id => _ = Change(layout, id);
             picture.Content = view.View;
-            clicked = null;
             Highlight(null);
+        }
+
+        // A box was clicked: wait for a button on the pad and give it that console button, swapping with the one it had.
+        async Task Change(ButtonLayout layout, string target)
+        {
+            if (waiting || drawing is null)
+                return;
+            var name = drawing.NameOf(target);
+            var source = ButtonLayouts.Sources.FirstOrDefault(source => layout.Map.TryGetValue(source, out var targets)
+                && targets.Contains(target) && SystemControls.CanChange(layout, target, source));
+            if (source is null)
+            {
+                info.Text = t.Format("ButtonsFixed", name);
+                return;
+            }
+            waiting = true;
+            Highlight(target);
+            info.Text = t.Format("ButtonsPress", name, PressSeconds);
+            var lines = await Task.Run(() => PadHelper.Ask(directory, "--press " + PressSeconds, (PressSeconds + 5) * 1000));
+            waiting = false;
+            kind = PadNames.KindFromHelper(lines) ?? kind;
+            var pressed = lines?.Select(PadNames.FromHelper).FirstOrDefault(button => button is not null);
+            if (PadNames.KindFromHelper(lines) is null)
+            {
+                Load();
+                info.Text = t["ButtonsNoPad"];
+                return;
+            }
+            if (pressed is null or "dpad")
+            {
+                Load();
+                info.Text = t["ButtonsPressNone"];
+                return;
+            }
+            var all = SystemControls.ReadAll(changesFile);
+            var key = SystemControls.Key(layout);
+            all[key] = SystemControls.Assign(all.GetValueOrDefault(key) ?? [], source, pressed);
+            Save(all);
+            Load();
+            info.Text = t.Format("ButtonsSaved", key == SystemControls.Arcade ? "Arcade" : layout.Name);
+        }
+
+        void Save(Dictionary<string, Dictionary<string, string>> all)
+        {
+            try
+            {
+                SystemControls.WriteAll(changesFile, all);
+                DiagnosticLog.Write("Buttons tab: system button changes saved.");
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, t.Format("Failed", ex.Message), t["Title"], MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
 
         // The emulator's shortcuts as a list: the buttons, then what they do.
@@ -364,21 +455,16 @@ internal sealed class SettingsWindow : Window
             info.Text = id is not null && details.TryGetValue(id, out var detail) ? detail : hint;
         }
 
-        // The player's buttons by their Xbox names (the d-pad by name; the sticks pressed in as L3/R3).
-        string PadLabel(string id) => id switch
+        // The player's buttons by the names on their pad (Xbox names until the helper says otherwise; the d-pad by name).
+        string Name(string id) => id == "dpad" ? t["Btn.dpad"] : PadNames.Of(kind, id);
+
+        // A shortcut's button (pad names: select, start, up…) as printed on the player's pad, the d-pad by its arrows.
+        string ButtonLabel(string button) => button switch
         {
-            "dpad" => t["Btn.dpad"], "ls" => "L3", "rs" => "R3", "view" => "View", "menu" => "Menu",
-            _ => id.ToUpperInvariant()
+            "up" => "↑", "down" => "↓", "left" => "←", "right" => "→",
+            _ => Name(PadShortcuts.ArtId(button))
         };
     }
-
-    /// <summary>A pad button's name as printed on an Xbox pad, the d-pad by its arrows.</summary>
-    private static string ButtonLabel(string button) => button switch
-    {
-        "select" => "Select", "start" => "Start", "ls" => "L3", "rs" => "R3",
-        "up" => "↑", "down" => "↓", "left" => "←", "right" => "→",
-        _ => button.ToUpperInvariant()
-    };
 
     private DockPanel BuildSpeeds()
     {

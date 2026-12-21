@@ -227,6 +227,9 @@ public static class LaunchPreparation
         var releaseCoin = isRetroArch && generic && settings.RetroBatHotkeys
             && settings.RetroArchCoinOnSelectRelease && observeRetroArchCoin is not null;
         var contents = generic ? RenderGeneric(selected) : RenderCustom(selected);
+        // The system's button changes from the Buttons tab (RetroArch gets no per-game ones from the plugin).
+        if (isRetroArch)
+            contents = RetroArchOverlay.ApplyRemap(contents, controls?.Remap);
 
         var hotkeyConfig = isDolphin && generic ? ReadDolphinHotkeys(Path.GetDirectoryName(output)!, selected, settings.RetroBatHotkeys) : null;
         var changed = previous != contents;

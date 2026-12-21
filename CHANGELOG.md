@@ -23,6 +23,14 @@ All notable changes to this project. Dates are when the change was first used in
   panels in one list) and *Plugin shortcuts* are now two choices at the top instead of entries at the end of the
   console list, and the note lists your buttons the system does not use. Point at a box or a button to see both
   highlighted. *Plugin shortcuts* is now a plain list (buttons, then what they do), with no pad drawn.
+- **Buttons: change a system's buttons.** Click a box, then press a button on your controller (read by the helper
+  through SDL3, any pad): that console button moves to it and the one it had swaps over, so none is lost. Changed
+  boxes turn orange; *Reset this system* puts the defaults back. Saved per system in `system-controls.json` and used
+  by every game of the system from the next launch: RetroArch gets them in its pad file, PCSX2, Dolphin, Model 2 and
+  Supermodel through the same changes as a game's own (which still win). Arcade panels share one set. Sticks, the
+  d-pad and analogue pedals do not move.
+- The boxes and the shortcut list use the names on your pad: B/A/Y/X, L/R/ZL/ZR and −/+ on a Switch-mode pad,
+  ✕○□△ and L1/R1/L2/R2 on a PlayStation pad, Xbox names otherwise. Buttons still go by position.
 
 ### Arcade test menu
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games

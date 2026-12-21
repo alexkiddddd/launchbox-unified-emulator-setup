@@ -17,7 +17,8 @@ internal sealed class CalloutView
 {
     private const double FontSize = 19, Gap = 10, ColumnGap = 46, RowGap = 34;
     private readonly Dictionary<string, (Rectangle Box, Line Line, Ellipse Dot)> parts = [];
-    private readonly Brush line, faint, accent;
+    private readonly Brush line, faint, accent, changedLine;
+    private readonly IReadOnlySet<string> changed;
 
     public Viewbox View { get; }
 
@@ -26,12 +27,15 @@ internal sealed class CalloutView
 
     public event Action<string>? Clicked;
 
-    public CalloutView(ControllerArt art, string artName, IReadOnlyList<Callout> callouts, Brush foreground)
+    public CalloutView(ControllerArt art, string artName, IReadOnlyList<Callout> callouts, Brush foreground,
+        IReadOnlySet<string>? changed = null)
     {
         var colour = (foreground as SolidColorBrush)?.Color ?? Colors.White;
         line = new SolidColorBrush(Color.FromArgb(0x90, colour.R, colour.G, colour.B));
         faint = new SolidColorBrush(Color.FromArgb(0x10, colour.R, colour.G, colour.B));
         accent = new SolidColorBrush(Color.FromRgb(0x4D, 0x9F, 0xFF));
+        changedLine = new SolidColorBrush(Color.FromRgb(0xF0, 0x96, 0x2A));
+        this.changed = changed ?? new HashSet<string>();
         art.ButtonHovered += id => Hovered?.Invoke(id);
         art.ButtonClicked += id => Clicked?.Invoke(id);
 
@@ -132,13 +136,13 @@ internal sealed class CalloutView
         }
     }
 
-    /// <summary>Draws the box and line of one button in the highlight colour (null: none).</summary>
+    /// <summary>Draws the box and line of one button in the highlight colour (null: none); changed boxes are orange.</summary>
     public void Highlight(string? id)
     {
         foreach (var (key, (box, link, dot)) in parts)
         {
             var on = key == id;
-            box.Stroke = on ? accent : line;
+            box.Stroke = on ? accent : changed.Contains(key) ? changedLine : line;
             box.StrokeThickness = on ? 3 : 1.6;
             link.Stroke = dot.Fill = on ? accent : line;
             link.StrokeThickness = on ? 2.6 : 1.6;

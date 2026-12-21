@@ -115,15 +115,22 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
             .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
 
-    /// <summary>The game's own control changes, for the emulators that copy RetroArch's controls; null for the others.</summary>
+    /// <summary>
+    /// The button changes for this game: its system's from the Buttons tab, with the game's own on top (only for the
+    /// emulators that copy RetroArch's controls). Null when there is nothing for this emulator.
+    /// </summary>
     private static ControlSetup? ReadControls(string directory, string executable, IGame game)
     {
+        var system = SystemControls.SystemFor(game.Platform, executable);
+        var systemRemap = SystemControls.Read(Path.Combine(directory, SystemControls.FileName), system);
+        if (systemRemap.Count > 0)
+            DiagnosticLog.Write($"Launch: {system} button changes {string.Join(", ", systemRemap.Select(entry => entry.Key + "→" + entry.Value))}.");
         if (GameControls.EmulatorFor(executable) is null)
-            return null;
+            return systemRemap.Count == 0 ? null : ControlSetup.Default with { Remap = systemRemap };
         var controls = GameControls.For(directory, executable, game.ApplicationPath);
         if (controls.Remap.Count > 0)
             DiagnosticLog.Write($"Launch: game control changes {string.Join(", ", controls.Remap.Select(entry => entry.Key + "→" + entry.Value))}.");
-        return controls;
+        return controls with { Remap = SystemControls.Merge(systemRemap, controls.Remap) };
     }
 
     /// <summary>

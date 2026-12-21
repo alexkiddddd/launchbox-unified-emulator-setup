@@ -49,6 +49,48 @@ if (args is ["--probe"])
         Console.WriteLine($"{name.Replace('\t', ' ')}\t{(xinput ? "xinput" : "other")}\t{(gamepad ? "gamepad" : "joystick")}\t{(gyro ? "gyro" : "nogyro")}");
     return 0;
 }
+if (args is ["--press", var secondsText] && int.TryParse(secondsText, out var seconds))
+{
+    // For the settings window's Buttons tab: "kind xbox|nintendo|playstation|none" for the first gamepad SDL3 sees,
+    // then (with seconds > 0) "button <id>" for the next button pressed on it within that time, by position (Xbox
+    // names: a is the bottom face button on any pad), or "button none".
+    using var reader = GyroPad.Load(Path.Combine(directory, "SDL3.dll"));
+    if (reader is null || !reader.TryOpen(out _, requireGyro: false))
+    {
+        Console.WriteLine("kind none");
+        return reader is null ? 1 : 0;
+    }
+    Console.WriteLine("kind " + reader.Kind());
+    if (seconds <= 0)
+        return 0;
+    var deadline = DateTime.UtcNow.AddSeconds(seconds);
+    var released = false;
+    string? pressed = null;
+    while (pressed is null && DateTime.UtcNow < deadline)
+    {
+        Thread.Sleep(15);
+        if (!reader.TryRead(out var state))
+            continue;
+        pressed = PressedButton(state);
+        // A button still held from before the question does not count.
+        if (!released)
+        {
+            released = pressed is null;
+            pressed = null;
+        }
+    }
+    Console.WriteLine("button " + (pressed ?? "none"));
+    return 0;
+
+    static string? PressedButton(GyroState state)
+    {
+        string[] names = ["a", "b", "x", "y", "view", "", "menu", "ls", "rs", "lb", "rb", "dpad", "dpad", "dpad", "dpad"];
+        for (var index = 0; index < names.Length; index++)
+            if (names[index].Length > 0 && (state.Buttons & (1 << index)) != 0)
+                return names[index];
+        return state.LeftTrigger ? "lt" : state.RightTrigger ? "rt" : null;
+    }
+}
 if (args is ["--sdl-pads", var emulatorSdl])
 {
     // For emulators that name pads by their SDL3 GUID (Ryujinx): their own SDL3.dll with their joystick hints, one
@@ -436,6 +478,14 @@ internal sealed class GyroPad : IDisposable
         rumble = Resolve<RumbleGamepad>("SDL_RumbleGamepad");
     }
 
+    /// <summary>The open pad's button names: nintendo (Switch layout), playstation or xbox (the rest).</summary>
+    internal string Kind() => gamepad == 0 ? "none" : Resolve<GamepadType>("SDL_GetGamepadType")(gamepad) switch
+    {
+        >= 4 and <= 6 => "playstation",
+        >= 7 and <= 11 => "nintendo",
+        _ => "xbox"
+    };
+
     /// <summary>Rumbles the open pad for the given time (0, 0 stops it).</summary>
     internal bool Rumble(ushort low, ushort high, uint milliseconds) => gamepad != 0 && rumble(gamepad, low, high, milliseconds);
 
@@ -672,6 +722,9 @@ internal sealed class GyroPad : IDisposable
     private delegate bool SensorData(nint gamepad, int type, [Out] float[] data, int count);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.U1)]
     private delegate bool GamepadButton(nint gamepad, int button);
+
+    [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+    private delegate int GamepadType(nint gamepad);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
     private delegate short GamepadAxis(nint gamepad, int axis);
     [UnmanagedFunctionPointer(CallingConvention.Cdecl)] [return: MarshalAs(UnmanagedType.U1)]

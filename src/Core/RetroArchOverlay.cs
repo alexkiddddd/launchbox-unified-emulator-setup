@@ -146,6 +146,40 @@ public static class RetroArchOverlay
             .Append(value).Append("\"\n");
     }
 
+    /// <summary>
+    /// The overlay with a system's button changes (see <see cref="SystemControls"/>): RetroPad input "from" takes the
+    /// pad binds "to" had. Hotkeys keep their buttons.
+    /// </summary>
+    public static string ApplyRemap(string overlay, IReadOnlyDictionary<string, string>? remap)
+    {
+        if (remap is null || remap.Count == 0)
+            return overlay;
+        var lines = overlay.Split('\n');
+        var values = new Dictionary<string, string>();
+        foreach (var line in lines)
+            if (line.StartsWith(Player, StringComparison.Ordinal) && line.IndexOf(" = ", StringComparison.Ordinal) is var at and > 0)
+                values[line[Player.Length..at]] = line[(at + 3)..];
+        var changed = new Dictionary<string, string>();
+        foreach (var (from, to) in remap)
+            foreach (var kind in new[] { "_btn", "_axis" })
+                if (values.ContainsKey(from + kind) || values.ContainsKey(to + kind))
+                    changed[from + kind] = values.GetValueOrDefault(to + kind) ?? "\"nul\"";
+        var result = new StringBuilder();
+        for (var index = 0; index < lines.Length; index++)
+        {
+            var line = lines[index];
+            if (line.StartsWith(Player, StringComparison.Ordinal) && line.IndexOf(" = ", StringComparison.Ordinal) is var at and > 0
+                && changed.Remove(line[Player.Length..at], out var value))
+                line = line[..(at + 3)] + value;
+            result.Append(line);
+            if (index < lines.Length - 1)
+                result.Append('\n');
+        }
+        foreach (var (key, value) in changed)
+            result.Append(Player).Append(key).Append(" = ").Append(value).Append('\n');
+        return result.ToString();
+    }
+
     private static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
     private static string Signed(int sign, int id) => (sign < 0 ? "-" : "+") + Number(id);
 

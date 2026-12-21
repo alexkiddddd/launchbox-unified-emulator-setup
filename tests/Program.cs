@@ -100,7 +100,50 @@ var cases = new (string Name, Action Run)[]
         var crowded = CalloutPlacement.Spread([10, 10, 10, 10], [80, 80, 80, 80], 10, 0, 200);
         True(crowded[0] == 0 && crowded[3] == 270); // too many to fit: they run past the end, still apart
         True(Texts.Supported.All(language => Texts.For(language) is var texts
-            && new[] { "ButtonsSystems", "ButtonsNotUsed" }.All(key => texts[key] != key)));
+            && new[] { "ButtonsSystems", "ButtonsNotUsed", "ButtonsPress", "ButtonsPressNone", "ButtonsNoPad", "ButtonsFixed", "ButtonsSaved", "ButtonsReset" }.All(key => texts[key] != key)));
+    }),
+    ("System button changes: pressing a pad button for a console button swaps the two, per system", () =>
+    {
+        var ps = ButtonLayouts.Consoles.First(layout => layout.Name == "PlayStation");
+        True(SystemControls.Key(ps) == "playstation" && SystemControls.Key(ButtonLayouts.Arcade[2]) == "arcade");
+        // Cross is pressed by A (bottom); pressing RB for it swaps: Cross on RB, R1 on A.
+        var changed = SystemControls.Assign(new Dictionary<string, string>(), "a", "rb");
+        True(changed.Count == 2 && changed["b"] == "r" && changed["r"] == "b");
+        True(SystemControls.Actual(changed, "a") == "rb" && SystemControls.Actual(changed, "rb") == "a");
+        // Pressing A again for Cross puts both back.
+        True(SystemControls.Assign(changed, "a", "a").Count == 0 && SystemControls.Assign(changed, "a", "rb").Count == 2);
+        True(SystemControls.Assign(changed, "rb", "rb").Count == 0);
+        // Sticks, the d-pad and analogue pedals stay; L3/R3 as buttons can move.
+        True(SystemControls.CanChange(ps, "cro", "a") && SystemControls.CanChange(ps, "l3", "ls"));
+        True(!SystemControls.CanChange(ps, "dpad", "dpad"));
+        var n64 = ButtonLayouts.Consoles.First(layout => layout.Name == "Nintendo 64");
+        True(!SystemControls.CanChange(n64, "stick", "ls") && !SystemControls.CanChange(n64, "cu", "rs"));
+        True(!SystemControls.CanChange(ButtonLayouts.Arcade.First(layout => layout.Art == "arcade-drive"), "gas", "rt"));
+        // Which system a launch belongs to.
+        True(SystemControls.SystemFor("Super Nintendo Entertainment System", "retroarch.exe") == "snes");
+        True(SystemControls.SystemFor("Nintendo Entertainment System", "retroarch.exe") == "nes");
+        True(SystemControls.SystemFor("Sega Genesis", "retroarch.exe") == "mega drive");
+        True(SystemControls.SystemFor("Sony Playstation 2", "pcsx2-qt.exe") == "playstation 2");
+        True(SystemControls.SystemFor("Sony Playstation", "retroarch.exe") == "playstation");
+        True(SystemControls.SystemFor("Nintendo Wii U", "cemu.exe") is null);
+        True(SystemControls.SystemFor("Sega Model 2", "emulator_multicpu.exe") == "arcade");
+        True(SystemControls.SystemFor("Arcade", "retroarch.exe") == "arcade");
+        // Saved per system; unknown or non-button entries are dropped; a game's own changes win.
+        var file = Path.Combine(directory.FullName, SystemControls.FileName);
+        SystemControls.WriteAll(file, new Dictionary<string, Dictionary<string, string>> { ["playstation"] = changed, ["snes"] = new() { ["b"] = "l_x" } });
+        True(SystemControls.Read(file, "playstation")["b"] == "r" && SystemControls.Read(file, "snes").Count == 0);
+        var merged = SystemControls.Merge(SystemControls.Read(file, "playstation"), new Dictionary<string, string> { ["r"] = "l" });
+        True(merged["b"] == "r" && merged["r"] == "l");
+        // RetroArch: RetroPad B takes the binds R had, and R takes B's.
+        const string overlay = "input_player1_b_btn = \"0\"\ninput_player1_b_axis = \"nul\"\ninput_player1_r_btn = \"5\"\ninput_player1_r_axis = \"nul\"\ninput_hold_fast_forward_btn = \"5\"\n";
+        var swapped = RetroArchOverlay.ApplyRemap(overlay, changed);
+        True(swapped.Contains("input_player1_b_btn = \"5\"") && swapped.Contains("input_player1_r_btn = \"0\"")
+            && swapped.Contains("input_hold_fast_forward_btn = \"5\""));
+        True(RetroArchOverlay.ApplyRemap(overlay, new Dictionary<string, string>()) == overlay);
+        // The pad's own names: a Switch-mode pad's bottom button is B, a PlayStation pad's is the cross.
+        True(PadNames.Of("nintendo", "a") == "B" && PadNames.Of("nintendo", "b") == "A" && PadNames.Of("nintendo", "lt") == "ZL");
+        True(PadNames.Of("playstation", "a") == "✕" && PadNames.Of("xbox", "a") == "A" && PadNames.Of(null, "view") == "View");
+        True(PadNames.FromHelper("button rb") == "rb" && PadNames.FromHelper("button none") is null && PadNames.FromHelper("kind nintendo") is null);
     }),
     ("Plugin shortcuts per emulator, from the tables written into each emulator", () =>
     {

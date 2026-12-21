@@ -24,8 +24,9 @@ with every change that lands on `main`.
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.
 - **Plugin shortcuts picture** (Buttons tab): unit tested against the emulators' tables, seen in LaunchBox.
-- **Buttons tab with boxes beside each button**: box placement unit tested and every layout rendered offscreen; not
-  yet seen in LaunchBox.
+- **Buttons tab with boxes beside each button**: seen in LaunchBox.
+- **System button changes (Buttons tab)**: swap, storage, RetroArch pad file and launch merge unit tested; the
+  helper's button reading and the changes in real games not yet tested with a pad.
 - **Model 2 VSync option** (`ForceSync=1`, on by default): setting it by hand fixed judder in Virtua Fighter 2; the
   option itself has not yet been seen to set it on a launch.
 
