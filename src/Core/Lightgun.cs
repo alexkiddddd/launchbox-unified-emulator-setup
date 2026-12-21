@@ -211,6 +211,38 @@ public sealed class GyroAim
 /// Remembers the cursor speed chosen for each game ("Platform/Title") in a small JSON file, plus an optional
 /// <see cref="DefaultKey"/> entry for games without their own speed.
 /// </summary>
+/// <summary>
+/// Aims a light gun with a stick when the pad has no gyro (Model 2 Emulator, which only aims with the mouse): the
+/// stick's tilt is the cursor's speed, past a dead zone and on a curve so small tilts aim finely. The speed is the
+/// gyro's (<see cref="GyroAim.Speed"/>), so R3 + d-pad up/down changes both and each game keeps its own.
+/// </summary>
+public sealed class StickAim
+{
+    /// <summary>Pixels a second at full tilt for each unit of speed (the default speed: 1500 pixels a second).</summary>
+    public const float PixelsPerSpeed = 0.75f;
+    public const float DeadZone = 0.15f;
+
+    public float Speed { get; set; } = GyroAim.DefaultSpeed;
+    private float restX, restY;
+
+    /// <summary>The cursor's move for this reading: the stick from -32768 to 32767, Y growing downwards (SDL).</summary>
+    public (int X, int Y) Update(short x, short y, float dt)
+    {
+        restX += Curve(x) * Speed * PixelsPerSpeed * dt;
+        restY += Curve(y) * Speed * PixelsPerSpeed * dt;
+        var (moveX, moveY) = ((int)restX, (int)restY);
+        (restX, restY) = (restX - moveX, restY - moveY);
+        return (moveX, moveY);
+    }
+
+    private static float Curve(short raw)
+    {
+        var value = Math.Clamp(raw / 32767f, -1f, 1f);
+        var past = (Math.Abs(value) - DeadZone) / (1 - DeadZone);
+        return past <= 0 ? 0 : Math.Sign(value) * past * past;
+    }
+}
+
 public static class GyroSpeeds
 {
     public const string FileName = "gyro-speeds.json";

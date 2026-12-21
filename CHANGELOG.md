@@ -14,6 +14,8 @@ All notable changes to this project. Dates are when the change was first used in
   folder or its own roms folder, so a second romset (FBNeo's, where LaunchBox points) can live beside the emulator's.
 - Light-gun games: when the plugin sets its own sight, the emulator's sight (`DrawCross` in EMULATOR.INI) is turned
   off, so only one shows.
+- Light-gun games with a pad without a gyro (an Xbox pad): the left stick moves the sight, as in RetroArch; RT fires
+  and RB reloads (mouse buttons). R3 recentres and R3 + d-pad changes the speed, as with the gyro.
 
 ### RetroArch
 - The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and

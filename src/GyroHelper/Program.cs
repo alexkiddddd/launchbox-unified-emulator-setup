@@ -133,8 +133,23 @@ try
     var exitHold = new ExitHold(releaseFirst: false);
     // --test on (Model 2, Supermodel): Start held alone 2 s presses Test (key 0) once.
     var testHold = string.Equals(arguments.GetValueOrDefault("test"), "on", StringComparison.OrdinalIgnoreCase) ? new TestHold(releaseFirst: false) : null;
-    var open = pad.TryOpen(out var name, gyro);
-    Write($"Gyro aim: watching pid {pid}, pad open={open} ({name}), speed={aim.Speed:F0}{(reel ? ", reel parked" : "")}.");
+    // Light guns with keys (Model 2): a pad without a gyro aims with its left stick instead (see StickAim).
+    var stickAim = new StickAim { Speed = aim.Speed };
+    var stickMode = false;
+    // An XInput pad's buttons are pressed by the plugin itself (and its exit and test hold): then only aim and click.
+    var xinputPad = false;
+    bool OpenPad(out string padName)
+    {
+        stickMode = false;
+        if (pad.TryOpen(out padName, gyro))
+            return true;
+        if (!gyro || !mouseButtons || !pad.TryOpen(out padName, requireGyro: false))
+            return false;
+        (stickMode, xinputPad) = (true, Win32.AnyXInputPad());
+        return true;
+    }
+    var open = OpenPad(out var name);
+    Write($"Gyro aim: watching pid {pid}, pad open={open} ({name}), speed={aim.Speed:F0}{(stickMode ? $", left stick aims (XInput pad={xinputPad})" : "")}{(reel ? ", reel parked" : "")}.");
     using var osd = new Osd();
     var texts = Texts.ForPluginDirectory(directory);
     long nextScan = 0, last = Environment.TickCount64;
@@ -152,8 +167,8 @@ try
             if (now >= nextScan)
             {
                 nextScan = now + 1000;
-                if (pad.TryOpen(out name, gyro))
-                    Write($"Gyro aim: pad reopened ({name}).");
+                if (OpenPad(out name))
+                    Write($"Gyro aim: pad reopened ({name}){(stickMode ? ", left stick aims" : "")}.");
             }
             Thread.Sleep(20);
             continue;
@@ -167,21 +182,23 @@ try
             lastFront = front;
             Write($"Gyro aim: in front now {Win32.Describe(front)}, game active={active}.");
         }
-        if (gyro && active && !hinted)
+        if (gyro && !stickMode && active && !hinted)
         {
             hinted = true;
             osd.Show(texts.Format("OsdHint", GyroAim.ToPercent(aim.Speed)),
                 Win32.Foreground(), 4000);
         }
-        var (dx, dy) = gyro ? aim.Update(state.Pitch, state.Yaw, dt) : (0, 0);
+        stickAim.Speed = aim.Speed;
+        var (dx, dy) = stickMode ? stickAim.Update(state.LeftX, state.LeftY, dt) : gyro ? aim.Update(state.Pitch, state.Yaw, dt) : (0, 0);
         if (active && (dx != 0 || dy != 0))
             Win32.MoveCursor(dx, dy);
         if (mouseButtons)
         {
             if (active)
             {
+                // Aiming with the left stick: it presses no direction keys.
                 var pressed = Model2GunPad.Pressed(state.Buttons, state.LeftTrigger, state.RightTrigger, gyro,
-                    state.LeftX, state.LeftY, state.RightX, state.RightY);
+                    stickMode ? (short)0 : state.LeftX, stickMode ? (short)0 : state.LeftY, state.RightX, state.RightY);
                 if (steer is not null || steerY is not null)
                 {
                     // The steering stick moves the cursor instead of holding its keys (the d-pad steers fully).
@@ -211,14 +228,15 @@ try
                 }
                 HoldButtons(pressed);
                 // Select + Start held leaves the game as Esc does (the plugin closes the emulator on Esc).
-                if (exitHold.Update(Model2GunPad.IsExit(pressed), now))
+                if (!(stickMode && xinputPad) && exitHold.Update(Model2GunPad.IsExit(pressed), now))
                 {
                     Write("Gyro aim: Select + Start held, sending Esc.");
                     Win32.SendDirectInputKey(Model2GunPad.Escape, released: false);
                     Thread.Sleep(60);
                     Win32.SendDirectInputKey(Model2GunPad.Escape, released: true);
                 }
-                if (testHold?.Update(pressed.Contains("start"), pressed.Contains("select"), now) == true && TestHold.TryTakeGate())
+                if (!(stickMode && xinputPad) && testHold?.Update(pressed.Contains("start"), pressed.Contains("select"), now) == true
+                    && TestHold.TryTakeGate())
                 {
                     Write("Gyro aim: Start held, pressing Test.");
                     Win32.SendDirectInputKey(TestHold.TestKey, released: false);
@@ -291,7 +309,7 @@ try
 
     void HoldButtons(HashSet<string> pressed)
     {
-        var wanted = Model2GunPad.Keys(gunKeys, pressed, gyro, mouseClicks);
+        var wanted = stickMode && xinputPad ? new HashSet<byte>() : Model2GunPad.Keys(gunKeys, pressed, gyro, mouseClicks);
         foreach (var key in heldKeys.Except(wanted).ToList())
             if (Win32.SendDirectInputKey(key, released: true))
                 heldKeys.Remove(key);
@@ -682,6 +700,34 @@ internal static class Win32
         var text = title.ToString().Trim();
         return text.Length > 0 && !string.Equals(text, "RetroArch", StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>Whether any XInput slot has a pad.</summary>
+    internal static bool AnyXInputPad()
+    {
+        for (uint slot = 0; slot < 4; slot++)
+            try
+            {
+                if (XInputGetState(slot, out _) == 0)
+                    return true;
+            }
+            catch (DllNotFoundException)
+            {
+                return false;
+            }
+        return false;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct XInputState
+    {
+        public uint Packet;
+        public ushort Buttons;
+        public byte LeftTrigger, RightTrigger;
+        public short LeftX, LeftY, RightX, RightY;
+    }
+
+    [DllImport("xinput1_4.dll")]
+    private static extern uint XInputGetState(uint slot, out XInputState state);
 
     internal static void MoveCursor(int dx, int dy)
     {

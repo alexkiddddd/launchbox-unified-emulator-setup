@@ -28,7 +28,7 @@ public static class EmulatorOptions
         ]),
         new(GameControls.Model2, "Model 2 Emulator",
             [new("Model2Fullscreen", "Model2Fullscreen", true, false), new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true),
-             new("Model2VSync", "Model2VSync", true, false), new("Model2GyroAim", "RetroArchGyroAim", true, false),
+             new("Model2VSync", "Model2VSync", true, false), new("Model2GyroAim", "Model2GyroAim", true, false),
              new("Model2TestHold", "OptTestHold", true, false)]),
         new(GameControls.Supermodel, "Supermodel",
             [new("SupermodelFullscreen", "SupermodelFullscreen", true, false), new("SupermodelWidescreen", "SupermodelWidescreen", false, true), new("SupermodelVibration", "SupermodelVibration", true, false),

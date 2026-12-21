@@ -13,7 +13,7 @@ with every change that lands on `main`.
 | Dolphin (GameCube, Wii) | Pad and Wii Remote by position, XInput and Switch-mode pads (the pad's gyro also moves the Wii Remote), hotkeys, display options. |
 | Dolphin (Triforce) | All 8 tested games boot and play. Coin / test / service on the pad and keyboard; Start held 2 s opens the test menu (tested). |
 | PCSX2 | DualShock 2 by position, hotkeys, display options. |
-| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen (with community scripts; the settings window lists games without one). Full screen tested on a fresh install on a second PC. Start held 2 s opens the test menu (tested). Its own romset can sit beside FBNeo's (tested). |
+| Model 2 Emulator | Every known game, analog driving with XInput, Switch-mode pads as keys, gyro light guns, 4:3 window / widescreen (with community scripts; the settings window lists games without one). Full screen tested on a fresh install on a second PC. Start held 2 s opens the test menu (tested). Its own romset can sit beside FBNeo's (tested). Light guns aim with the left stick on pads without a gyro (tested). |
 | Supermodel | All 25 tested Model 3 games except L.A. Machineguns; analog steering and rumble with Switch-mode pads; gyro guns and Star Wars Trilogy; Start held 2 s opens the test menu (tested). |
 | Big Box | Menu and Pause Screen navigation with Switch-mode pads. |
 

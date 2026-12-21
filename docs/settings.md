@@ -52,7 +52,7 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | `RetroArchGameShaders` | (unset) | no | Object: a shader preset per RetroArch game, keyed `"retroarch/" + the ROM's file name in lower case`; wins over the platform's and is written the same way (the core's preset). Empty or missing: the platform's. |
 | `Model2VSync` | on | no | `ForceSync=1` in the Model 2 Emulator's `EMULATOR.INI` (a fresh file has 0, and the games judder). |
 | `Model2TestHold` | on | no | Model 2 Emulator: Start held alone 2 s presses Test (key 0) once, opening the game's test menu, as FBNeo's "Hold Start" in RetroArch. Select + Start still closes the game. |
-| `Model2GyroAim`, `SupermodelGyroAim` | on | no | Gyro aiming in that emulator's light-gun games (RetroArch has `RetroArchGyroAim`). |
+| `Model2GyroAim`, `SupermodelGyroAim` | on | no | Gyro aiming in that emulator's light-gun games (RetroArch has `RetroArchGyroAim`). In the Model 2 Emulator a pad without a gyro aims with its left stick (Supermodel and RetroArch read the stick themselves). |
 | `DolphinFullscreen`, `Pcsx2Fullscreen`, `RyujinxFullscreen` | on | no | Start full screen. |
 | `DolphinSharp`, `Pcsx2Sharp`, `RyujinxSharp` | on | yes | Internal resolution that fits the screen (*Screen*) or native. |
 | `DolphinVSync`, `Pcsx2VSync` | on | yes | Vertical sync. |

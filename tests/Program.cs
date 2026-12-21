@@ -348,6 +348,23 @@ var cases = new (string Name, Action Run)[]
         var quick = new ExitHold(releaseFirst: false);
         True(!quick.Update(true, 0) && quick.Update(true, 1500));
     }),
+    ("A pad without a gyro aims Model 2 light guns with the left stick: speed by tilt, nothing in the dead zone", () =>
+    {
+        var stick = new StickAim { Speed = GyroAim.DefaultSpeed };
+        True(stick.Update(0, 0, 1) == (0, 0) && stick.Update(3000, -3000, 1) == (0, 0));      // dead zone
+        var (x, y) = stick.Update(32767, 0, 1);                                                    // full right, 1 s
+        True(x == (int)(GyroAim.DefaultSpeed * StickAim.PixelsPerSpeed) && y == 0);
+        var (_, down) = stick.Update(0, 32767, 0.5f);                                              // SDL's Y grows downwards
+        True(down == (int)(GyroAim.DefaultSpeed * StickAim.PixelsPerSpeed * 0.5f));
+        var (half, _) = stick.Update(16384, 0, 1);                                                 // half way: slower than half speed
+        True(half > 0 && half < x / 2);
+        var moved = 0;                                                                             // small steps add up
+        for (var i = 0; i < 100; i++)
+            moved += stick.Update(32767, 0, 0.004f).X;
+        True(Math.Abs(moved - x * 0.4f) <= 1);
+        var faster = new StickAim { Speed = GyroAim.DefaultSpeed * 2 };
+        True(faster.Update(-32768, 0, 1).X == -2 * x);                                              // R3 + d-pad speed applies too
+    }),
     ("Start held 2 s alone opens an arcade game's test menu, once per hold; with Select it is the exit's", () =>
     {
         var hold = new TestHold();
