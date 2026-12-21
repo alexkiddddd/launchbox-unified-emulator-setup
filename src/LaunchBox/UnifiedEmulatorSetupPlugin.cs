@@ -21,6 +21,21 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             return;
 
         OldPluginNames.Migrate(directory);
+        // An emulator whose originals were put back stays as the player left it until it is turned back on.
+        var launched = string.IsNullOrWhiteSpace(emulator.ApplicationPath) || Path.IsPathRooted(emulator.ApplicationPath)
+            ? emulator.ApplicationPath : Path.GetFullPath(Path.Combine(directory, "..", "..", emulator.ApplicationPath));
+        try
+        {
+            if (LaunchPreparation.Paused(directory, launched))
+            {
+                DiagnosticLog.Write($"Launch: \"{game.Title}\" with {launched}: paused in the settings window, nothing set up.");
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            DiagnosticLog.Write($"Launch: could not read the paused emulators: {ex.Message}");
+        }
         PrepareEmulator(directory, game, emulator);
         try
         {

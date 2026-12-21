@@ -1155,6 +1155,7 @@ internal sealed class SettingsWindow : Window
         if (kind == GameControls.Supermodel)
             top.Children.Add(Note(t["SupermodelSdlDigital"], new Thickness(0, 0, 0, 10)));
         top.Children.Add(Note(t["AppliesNextGame"], new Thickness(0, 0, 0, 10)));
+        top.Children.Add(RestoreSection(kind, refresh));
         // What the plugin told the player about this emulator's games, and its problems no setting fixes.
         var notices = KnownIssues.Recent(directory).Where(notice => notice.Emulator == kind).ToList();
         if (notices.Count > 0)
@@ -1298,6 +1299,76 @@ internal sealed class SettingsWindow : Window
         return whole;
 
         void Refresh(object sender, RoutedEventArgs e) => refresh();
+    }
+
+    /// <summary>
+    /// Restore originals: the files of this emulator's folders go back to their .original copies and the emulator is
+    /// paused (see <see cref="EmulatorRestore"/>); a paused one only offers to be turned back on.
+    /// </summary>
+    private StackPanel RestoreSection(string kind, Action refresh)
+    {
+        var name = EmulatorOptions.For(kind)!.Name;
+        var section = new StackPanel { Margin = new Thickness(0, 6, 0, 10) };
+        section.Children.Add(new TextBlock { Text = t["RestoreTitle"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        var paused = EmulatorRestore.IsPaused(directory, kind);
+        section.Children.Add(Note(paused ? t["PausedNote"] : t["RestoreHelp"], new Thickness(0, 0, 0, 6)));
+        var button = new Button
+        {
+            Content = paused ? t["ResumeButton"] : t["RestoreButton"], HorizontalAlignment = HorizontalAlignment.Left,
+            Padding = new Thickness(12, 3, 12, 3)
+        };
+        button.Click += (_, _) =>
+        {
+            try
+            {
+                if (paused)
+                    EmulatorRestore.SetPaused(directory, kind, false);
+                else if (!Restore(kind, name))
+                    return;
+                DiagnosticLog.Write($"Settings: {name} {(paused ? "turned back on" : "paused")}.");
+                refresh();
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                MessageBox.Show(this, t.Format("RestoreFailed", ex.Message), Title, MessageBoxButton.OK, MessageBoxImage.Error);
+            }
+        };
+        section.Children.Add(button);
+        return section;
+    }
+
+    /// <summary>Asks, then restores this emulator's originals and pauses it; false when nothing was done.</summary>
+    private bool Restore(string kind, string name)
+    {
+        var executables = ExecutablesOf(kind);
+        if (executables.Select(Path.GetFileNameWithoutExtension).Any(process =>
+            {
+                var running = Process.GetProcessesByName(process);
+                foreach (var each in running)
+                    each.Dispose();
+                return running.Length > 0;
+            }))
+        {
+            MessageBox.Show(this, t.Format("RestoreRunning", name), Title, MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        var root = Path.GetFullPath(Path.Combine(directory, "..", ".."));
+        var folders = InLaunchBox(kind).Select(emulator => emulator.ApplicationPath!)
+            .Select(path => Path.GetDirectoryName(Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path))))
+            .OfType<string>().ToList();
+        var pairs = EmulatorRestore.Find(folders);
+        var list = string.Join(Environment.NewLine, pairs.Take(15).Select(pair => pair.Target))
+            + (pairs.Count > 15 ? Environment.NewLine + "…" : "");
+        var question = pairs.Count == 0 ? t.Format("RestoreNone", name)
+            : t.Format("RestoreConfirm", pairs.Count, name, Environment.NewLine, list);
+        if (MessageBox.Show(this, question, Title, MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes)
+            return false;
+        var restored = EmulatorRestore.Restore(pairs);
+        EmulatorRestore.SetPaused(directory, kind, true);
+        foreach (var file in restored)
+            DiagnosticLog.Write($"Settings: {name} original restored: {file}.");
+        MessageBox.Show(this, t.Format("RestoreDone", restored.Count, name), Title, MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
     }
 
     /// <summary>LaunchBox's games on the emulators the plugin sets up, with the controls each game has.</summary>

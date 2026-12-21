@@ -173,10 +173,7 @@ public static class LaunchPreparation
             : isPcsx2 ? "unified-emulator-setup.pcsx2.json" : "unified-emulator-setup.json");
         if (settings is null && isRetroArch)
         {
-            // Off: RetroArch still reads the overlay through --appendconfig, so it must not keep the last game's pad.
-            var overlay = Path.Combine(directory, OverlayName);
-            if (File.Exists(overlay) && File.ReadAllText(overlay) != OffOverlay)
-                Publish(overlay, Encoding.UTF8.GetBytes(OffOverlay));
+            EmptyOverlay(directory);
             return false;
         }
         if (settings is null)
@@ -569,6 +566,28 @@ public static class LaunchPreparation
 
     private static bool IsLocalDirectory(string path) =>
         Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
+
+    // Off: RetroArch still reads the overlay through --appendconfig, so it must not keep the last game's pad.
+    private static void EmptyOverlay(string directory)
+    {
+        var overlay = Path.Combine(directory, OverlayName);
+        if (File.Exists(overlay) && File.ReadAllText(overlay) != OffOverlay)
+            Publish(overlay, Encoding.UTF8.GetBytes(OffOverlay));
+    }
+
+    /// <summary>
+    /// True when this emulator is paused (see <see cref="EmulatorRestore"/>): the plugin leaves it and its game alone,
+    /// and RetroArch's overlay is emptied so the last game's pad does not stay.
+    /// </summary>
+    public static bool Paused(string directory, string? executablePath)
+    {
+        var kind = EmulatorRestore.KindOf(executablePath);
+        if (!EmulatorRestore.IsPaused(directory, kind))
+            return false;
+        if (kind == GameControls.RetroArch)
+            EmptyOverlay(directory);
+        return true;
+    }
 
     private static void Publish(string output, byte[] contents, bool overwrite = true)
     {

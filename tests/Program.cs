@@ -40,6 +40,35 @@ var cases = new (string Name, Action Run)[]
         File.WriteAllText(json, """{"Enabled":true,"RetroArchSdlFallback":true}""");
         True(BigBoxNavigation.ReadEmulatorId(plugin) == "");
     }),
+    ("Restore originals: every .original goes back over its file, and the emulator is paused until turned on", () =>
+    {
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "restore-plugin")).FullName;
+        var emulator = Directory.CreateDirectory(Path.Combine(directory.FullName, "restore-eden", "user", "config")).FullName;
+        var config = Path.Combine(emulator, "qt-config.ini");
+        File.WriteAllText(config, "plugin's");
+        File.WriteAllText(config + ".original", "player's");
+        File.WriteAllText(Path.Combine(emulator, "made-by-plugin.ini"), "new");
+        var found = EmulatorRestore.Find([Path.Combine(directory.FullName, "restore-eden"), Path.Combine(directory.FullName, "missing")]);
+        True(found.Count == 1 && found[0].Target == config);
+        True(EmulatorRestore.Restore(found).SequenceEqual([config]));
+        True(File.ReadAllText(config) == "player's" && !File.Exists(config + ".original") && File.Exists(Path.Combine(emulator, "made-by-plugin.ini")));
+        True(EmulatorRestore.Find([Path.Combine(directory.FullName, "restore-eden")]).Count == 0);
+        // Paused: kept in the plugin folder, one emulator at a time.
+        True(!EmulatorRestore.IsPaused(plugin, GameControls.Eden));
+        EmulatorRestore.SetPaused(plugin, GameControls.Eden, true);
+        EmulatorRestore.SetPaused(plugin, GameControls.RetroArch, true);
+        True(EmulatorRestore.IsPaused(plugin, GameControls.Eden) && EmulatorRestore.IsPaused(plugin, GameControls.RetroArch));
+        EmulatorRestore.SetPaused(plugin, GameControls.Eden, false);
+        True(!EmulatorRestore.IsPaused(plugin, GameControls.Eden) && EmulatorRestore.IsPaused(plugin, GameControls.RetroArch));
+        True(EmulatorRestore.KindOf(@"C:\x\RetroArch.exe") == GameControls.RetroArch && EmulatorRestore.KindOf(@"C:\x\eden.exe") == GameControls.Eden
+            && EmulatorRestore.KindOf(@"C:\x\other.exe") is null);
+        // A paused RetroArch: nothing set up, and the last game's pad emptied from the overlay.
+        File.WriteAllText(Path.Combine(plugin, LaunchPreparation.OverlayName), "input_player1_joypad_index = \"0\"\n");
+        True(LaunchPreparation.Paused(plugin, @"C:\x\retroarch.exe") && !LaunchPreparation.Paused(plugin, @"C:\x\eden.exe"));
+        True(!File.ReadAllText(Path.Combine(plugin, LaunchPreparation.OverlayName)).Contains("joypad_index"));
+        File.WriteAllText(Path.Combine(plugin, EmulatorRestore.FileName), "not json");
+        True(EmulatorRestore.Paused(plugin).Count == 0);
+    }),
     ("Eden anywhere: player 1 on the pad by position (HIDAPI order or SDL's mapping), the keyboard without one", () =>
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "eden-plugin")).FullName;

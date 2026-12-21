@@ -4,6 +4,12 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### Restore originals
+- Each emulator's page has **Restore originals**: after listing the files and asking, it puts back the `.original`
+  copies the plugin kept before its first change to each file, and pauses the emulator, so the plugin leaves it and
+  its games alone until **Turn back on**. Refused while the emulator is open. A paused RetroArch gets an empty
+  `--appendconfig` file, so the last game's pad does not stay.
+
 ### Arcade test menu
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games
   (it presses Test, key 0, once), as FBNeo's "Hold Start" does in RetroArch. XInput and Switch-mode pads; one switch

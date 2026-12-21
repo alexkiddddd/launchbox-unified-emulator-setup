@@ -73,6 +73,11 @@ Per-game choices are stored in `game-options.json`, only where they differ from 
 | `keyboard.json` | window | Keyboard keys that differ from the defaults, e.g. `{ "start": "num1", "l2": "" }`. |
 | `gyro-speeds.json` | window / in game | Gyro aiming speed per game (`"Platform/Title"`) and a default. |
 | `known-issues.json` | plugin | The last 10 game notices shown in *Status and diagnostics*. |
+| `paused-emulators.json` | window | Emulators whose originals were restored, e.g. `["eden"]`: the plugin leaves them and their games alone until *Turn back on*. |
 | `unified-emulator-setup.log` | plugin | Diagnostic log. |
+
+Before its first change to an emulator's file, the plugin keeps the file as it was beside it, as `<file>.original`.
+**Restore originals**, on each emulator's page, puts those copies back (after listing them and asking), removes them
+and pauses the emulator. It does nothing while that emulator is open. Files the plugin made from nothing stay, unused.
 
 Files from the plugin's earlier name (`controller-manager*`) are renamed to `unified-emulator-setup*` automatically.
