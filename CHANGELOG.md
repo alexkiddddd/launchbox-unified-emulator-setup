@@ -19,9 +19,10 @@ All notable changes to this project. Dates are when the change was first used in
   (RetroArch, PCSX2, Dolphin, Supermodel), with a note when their switch is off. Click a button to see its own.
 - **Buttons** redrawn: only the chosen console's pad (or arcade panel) is shown, with a box beside each button
   naming the button on your pad that presses it, joined by a line; a dashed box means no button of yours does.
-  Select/Start sit in a row above the pad, the analogue sticks in a row below it. *Console*, *Arcade* and *Plugin
-  shortcuts* are now three choices at the top instead of entries at the end of the console list, and the note lists
-  your buttons the console does not use. Point at a box or a button to see both highlighted.
+  Select/Start sit in a row above the pad, the analogue sticks in a row below it. *Systems* (consoles and arcade
+  panels in one list) and *Plugin shortcuts* are now two choices at the top instead of entries at the end of the
+  console list, and the note lists your buttons the system does not use. Point at a box or a button to see both
+  highlighted. *Plugin shortcuts* is now a plain list (buttons, then what they do), with no pad drawn.
 
 ### Arcade test menu
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games

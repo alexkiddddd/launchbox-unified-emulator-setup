@@ -100,7 +100,7 @@ var cases = new (string Name, Action Run)[]
         var crowded = CalloutPlacement.Spread([10, 10, 10, 10], [80, 80, 80, 80], 10, 0, 200);
         True(crowded[0] == 0 && crowded[3] == 270); // too many to fit: they run past the end, still apart
         True(Texts.Supported.All(language => Texts.For(language) is var texts
-            && new[] { "ButtonsModeConsole", "ButtonsModeArcade", "ButtonsNotUsed", "ShortcutHold" }.All(key => texts[key] != key)));
+            && new[] { "ButtonsSystems", "ButtonsNotUsed" }.All(key => texts[key] != key)));
     }),
     ("Plugin shortcuts per emulator, from the tables written into each emulator", () =>
     {
