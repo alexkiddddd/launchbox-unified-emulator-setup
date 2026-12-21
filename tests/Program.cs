@@ -69,6 +69,30 @@ var cases = new (string Name, Action Run)[]
         File.WriteAllText(Path.Combine(plugin, EmulatorRestore.FileName), "not json");
         True(EmulatorRestore.Paused(plugin).Count == 0);
     }),
+    ("Plugin shortcuts per emulator, from the tables written into each emulator", () =>
+    {
+        var art = new HashSet<string> { "a", "b", "x", "y", "lb", "rb", "lt", "rt", "ls", "rs", "dpad", "view", "menu" };
+        foreach (var emulator in EmulatorOptions.Emulators)
+        {
+            var shortcuts = PadShortcuts.For(emulator.Kind);
+            // Select + Start closes every emulator; every button is on the picture; every text in every language.
+            True(shortcuts[0].Buttons.SequenceEqual(["select", "start"]) && shortcuts[0].Text == "ShortcutExit");
+            True(shortcuts.All(shortcut => shortcut.Buttons.All(button => art.Contains(PadShortcuts.ArtId(button)))));
+            True(shortcuts.All(shortcut => Texts.Supported.All(language => Texts.For(language)[shortcut.Text] != shortcut.Text)));
+        }
+        var supermodel = PadShortcuts.For(GameControls.Supermodel);
+        True(supermodel.Any(shortcut => shortcut.Buttons.SequenceEqual(["select", "a"]) && shortcut.Text == "ShortcutPause" && shortcut.NeedsSelectShortcuts));
+        True(supermodel.Any(shortcut => shortcut.Buttons.SequenceEqual(["start"]) && shortcut.Text == "ShortcutTest")
+            && supermodel.Any(shortcut => shortcut.Buttons.SequenceEqual(["b"]) && shortcut.Text == "ShortcutService"));
+        // RetroArch's RetroPad B is the bottom button: Select + A (Xbox) opens its menu.
+        True(PadShortcuts.For(GameControls.RetroArch).Any(shortcut => shortcut.Buttons.SequenceEqual(["select", "a"]) && shortcut.Text == "ShortcutMenu"));
+        True(PadShortcuts.For(GameControls.Pcsx2).Count(shortcut => shortcut.NeedsSelectShortcuts) == 9);
+        True(PadShortcuts.For(GameControls.Eden).Count == 1 && PadShortcuts.For(GameControls.Ryujinx).Count == 1);
+        foreach (var key in new[] { "ShortcutsMode", "ShortcutsEmulator", "ShortcutsHint", "ShortcutsSelectOff", "ShortcutsSelectOn",
+                     "RestoreTitle", "RestoreHelp", "RestoreButton", "RestoreConfirm", "RestoreNone", "RestoreRunning", "RestoreDone",
+                     "RestoreFailed", "PausedNote", "ResumeButton" })
+            True(Texts.Supported.All(language => Texts.For(language)[key] != key));
+    }),
     ("Eden anywhere: player 1 on the pad by position (HIDAPI order or SDL's mapping), the keyboard without one", () =>
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "eden-plugin")).FullName;

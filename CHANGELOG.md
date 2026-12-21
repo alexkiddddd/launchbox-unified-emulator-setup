@@ -10,6 +10,12 @@ All notable changes to this project. Dates are when the change was first used in
   its games alone until **Turn back on**. Refused while the emulator is open. A paused RetroArch gets an empty
   `--appendconfig` file, so the last game's pad does not stay.
 
+### Settings window
+- **Buttons → Plugin shortcuts**: pick an emulator to see on your pad what the plugin adds there, built from the
+  same tables it writes into each emulator: Select + Start held to close, Start held for the test menu and the right
+  face button for Service (Model 2, Supermodel, Triforce), R3 for the light-gun sight, and the Select shortcuts
+  (RetroArch, PCSX2, Dolphin, Supermodel), with a note when their switch is off. Click a button to see its own.
+
 ### Arcade test menu
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games
   (it presses Test, key 0, once), as FBNeo's "Hold Start" does in RetroArch. XInput and Switch-mode pads; one switch

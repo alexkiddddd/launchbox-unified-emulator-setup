@@ -240,15 +240,24 @@ internal sealed class SettingsWindow : Window
         foreach (var console in ButtonLayouts.Consoles)
             consoles.Items.Add(console.Name);
         consoles.Items.Add("Arcade");
+        // The last entry shows what the plugin adds to the pad in one emulator (see PadShortcuts).
+        consoles.Items.Add(t["ShortcutsMode"]);
         var panels = new ComboBox { MinWidth = 220, Margin = new Thickness(6, 0, 0, 0) };
         foreach (var panel in ButtonLayouts.Arcade)
             panels.Items.Add(t[panel.Name]);
         var panelLabel = new TextBlock { Text = t["ButtonsPanel"], VerticalAlignment = VerticalAlignment.Center };
+        var emulatorList = ListedEmulators();
+        var emulators = new ComboBox { MinWidth = 200, Margin = new Thickness(6, 0, 0, 0) };
+        foreach (var emulator in emulatorList)
+            emulators.Items.Add(emulator.Name);
+        var emulatorLabel = new TextBlock { Text = t["ShortcutsEmulator"], VerticalAlignment = VerticalAlignment.Center };
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
         bar.Children.Add(new TextBlock { Text = t["ButtonsConsole"], VerticalAlignment = VerticalAlignment.Center });
         bar.Children.Add(consoles);
         bar.Children.Add(panelLabel);
         bar.Children.Add(panels);
+        bar.Children.Add(emulatorLabel);
+        bar.Children.Add(emulators);
         DockPanel.SetDock(bar, Dock.Top);
         root.Children.Add(bar);
 
@@ -283,16 +292,36 @@ internal sealed class SettingsWindow : Window
         ButtonLayout layout = ButtonLayouts.Consoles[0];
         ControllerArt? target = null;
         string? selected = null;
+        IReadOnlyList<PadShortcut>? shortcuts = null;
+        var shortcutLines = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
         source.ButtonClicked += id => { selected = id; Refresh(); };
         consoles.SelectionChanged += (_, _) => Load();
         panels.SelectionChanged += (_, _) => Load();
+        emulators.SelectionChanged += (_, _) => Load();
         panels.SelectedIndex = 0;
+        emulators.SelectedIndex = emulatorList.Count > 0 ? 0 : -1;
         consoles.SelectedIndex = 2; // SNES: the most familiar layout to start from.
 
         void Load()
         {
-            var arcade = consoles.SelectedIndex >= ButtonLayouts.Consoles.Count;
+            var showShortcuts = consoles.SelectedIndex == ButtonLayouts.Consoles.Count + 1;
+            var arcade = !showShortcuts && consoles.SelectedIndex >= ButtonLayouts.Consoles.Count;
             panelLabel.Visibility = panels.Visibility = arcade ? Visibility.Visible : Visibility.Collapsed;
+            emulatorLabel.Visibility = emulators.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
+            if (showShortcuts)
+            {
+                if (emulators.SelectedIndex < 0)
+                    return;
+                var emulator = emulatorList[emulators.SelectedIndex];
+                shortcuts = PadShortcuts.For(emulator.Kind);
+                target = null;
+                right.Content = new ScrollViewer { Content = shortcutLines, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+                rightTitle.Text = t["ShortcutsMode"] + " · " + emulator.Name;
+                selected = null;
+                Refresh();
+                return;
+            }
+            shortcuts = null;
             if (consoles.SelectedIndex < 0 || panels.SelectedIndex < 0)
                 return;
             layout = arcade ? ButtonLayouts.Arcade[panels.SelectedIndex] : ButtonLayouts.Consoles[consoles.SelectedIndex];
@@ -306,6 +335,11 @@ internal sealed class SettingsWindow : Window
 
         void Refresh()
         {
+            if (shortcuts is not null)
+            {
+                ShowShortcuts(shortcuts);
+                return;
+            }
             if (target is null)
                 return;
             var targets = selected is not null && layout.Map.TryGetValue(selected, out var found) ? found : [];
@@ -316,7 +350,40 @@ internal sealed class SettingsWindow : Window
                 : $"{source.NameOf(selected)}   →   {string.Join(" · ", targets.Select(target.NameOf).Distinct())}";
             note.Text = t[layout.NoteKey];
         }
+
+        // Every shortcut of the emulator on the right, the clicked button's in bold and below the picture.
+        void ShowShortcuts(IReadOnlyList<PadShortcut> list)
+        {
+            var used = list.SelectMany(shortcut => shortcut.Buttons).Select(PadShortcuts.ArtId).ToHashSet();
+            source.Show(selected is null ? [] : [selected], used);
+            bool Mine(PadShortcut shortcut) => selected is not null && shortcut.Buttons.Any(button => PadShortcuts.ArtId(button) == selected);
+            string Line(PadShortcut shortcut) =>
+                $"{string.Join(" + ", shortcut.Buttons.Select(ButtonLabel))}{(shortcut.NeedsSelectShortcuts ? " *" : "")}   →   {t[shortcut.Text]}";
+            shortcutLines.Children.Clear();
+            foreach (var shortcut in list)
+                shortcutLines.Children.Add(new TextBlock
+                {
+                    Text = Line(shortcut), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5),
+                    FontWeight = Mine(shortcut) ? FontWeights.SemiBold : FontWeights.Normal,
+                    Opacity = selected is null || Mine(shortcut) ? 1 : 0.55
+                });
+            var mine = list.Where(Mine).ToList();
+            info.Text = selected is null ? t["ShortcutsHint"]
+                : mine.Count == 0 ? t.Format("ButtonsUnused", source.NameOf(selected))
+                : string.Join("   ·   ", mine.Select(Line));
+            note.Text = !list.Any(shortcut => shortcut.NeedsSelectShortcuts) ? ""
+                : settings.Get("RetroBatHotkeys") ? t["ShortcutsSelectOn"]
+                : t.Format("ShortcutsSelectOff", t["RetroBatHotkeys"], t["NavGeneral"]);
+        }
     }
+
+    /// <summary>A pad button's name as printed on an Xbox pad (the picture's), the d-pad by its arrows.</summary>
+    private static string ButtonLabel(string button) => button switch
+    {
+        "select" => "Select", "start" => "Start", "ls" => "L3", "rs" => "R3",
+        "up" => "↑", "down" => "↓", "left" => "←", "right" => "→",
+        _ => button.ToUpperInvariant()
+    };
 
     private DockPanel BuildSpeeds()
     {

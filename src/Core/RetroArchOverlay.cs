@@ -26,7 +26,7 @@ public static class RetroArchOverlay
         "h0up", "h0down", "h0left", "h0right"
     ];
     private static readonly int[] NintendoFaceButtons = [1, 0, 3, 2];
-    private static readonly (string Control, string Action)[] RetroBatHotkeys =
+    internal static readonly (string Control, string Action)[] RetroBatHotkeys =
     [
         ("select", "enable_hotkey"), ("b", "menu_toggle"),
         ("y", "save_state"), ("x", "load_state"), ("r3", "screenshot"), ("l3", "pause_toggle"),
