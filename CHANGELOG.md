@@ -25,6 +25,8 @@ All notable changes to this project. Dates are when the change was first used in
 ### Eden (Switch)
 - Eden's full screen is borderless, at the desktop's resolution, when the full screen option is on. Full screen itself
   comes from `-f -g` on the emulator's command line in LaunchBox (tested on a second PC).
+- Eden always starts in docked mode, the Switch's higher resolution, even after Home + X or F10 switched the last game
+  to handheld (handheld text looked blurrier in Breath of the Wild).
 
 ### Settings window
 - The Per game tables list a game under every emulator its platform lists, not only the platform's default: Model 2

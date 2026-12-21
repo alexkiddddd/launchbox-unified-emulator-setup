@@ -166,7 +166,7 @@ public static class EdenInput
     /// Eden's own display and exit settings: its full screen borderless, so at the desktop's resolution (full screen
     /// itself comes from -f on the command line: Eden resets its own start-in-full-screen setting when started with -g
     /// alone), the resolution for this screen (sharp: the screen's height over a docked Switch's 1080 lines, 1x to 4x)
-    /// and stopping without asking.
+    /// docked mode and stopping without asking.
     /// </summary>
     public static string Display(string ini, int height, bool fullscreen, bool sharp, bool quietExit)
     {
@@ -176,6 +176,8 @@ public static class EdenInput
         if (fullscreen)
             renderer.Add(("fullscreen_mode", "0")); // borderless: the desktop's resolution, no display mode change
         var text = SetKeys(ini, "Renderer", renderer);
+        // Docked: the Switch's higher resolution, even after Home + X or F10 switched the last game to handheld.
+        text = SetKeys(text, "System", [("use_docked_mode", "1")]);
         return SetKeys(text, "UI", [("confirmStop", quietExit ? "2" : "0")]);
     }
 

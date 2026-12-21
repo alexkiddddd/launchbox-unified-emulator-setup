@@ -98,6 +98,10 @@ var cases = new (string Name, Action Run)[]
         True(shown.Contains("fullscreen_mode=0") && shown.Contains("fullscreen_mode\\default=false") && !shown.Contains("fullscreen=true"));
         var windowed = EdenInput.Display(original, 2160, fullscreen: false, sharp: false, quietExit: false);
         True(windowed.Contains("resolution_setup=3") && !windowed.Contains("fullscreen_mode\\default=false"));
+        // Always starts docked (a docked Switch's higher resolution), even after Home + X or F10 switched it to handheld.
+        var handheld = EdenInput.SetKeys(original, "System", [("use_docked_mode", "0")]);
+        var docked = EdenInput.Display(handheld, 1080, fullscreen: true, sharp: true, quietExit: true).Replace("\r\n", "\n").Split('\n');
+        True(docked.Contains("[System]") && docked.Contains("use_docked_mode=1") && !docked.Contains("use_docked_mode=0"));
         File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.eden.json"), """{"Enabled":false}""");
         True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]));
     }),
