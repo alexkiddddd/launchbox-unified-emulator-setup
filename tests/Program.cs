@@ -1696,6 +1696,16 @@ var cases = new (string Name, Action Run)[]
         True(File.ReadAllBytes(Path.Combine(sights, "unified1.png")).Take(4).SequenceEqual(new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G' }));
         True(!Model2Crosshair.Apply(emulator, "bel") && File.ReadAllText(Path.Combine(sights, "bel.cfg")) == "1\r\n1\r\n0\r\n1");
         True(Model2Crosshair.Apply(emulator, "vcop") && File.ReadAllText(Path.Combine(sights, "crosshairs.lst")).Split("unified").Length == 2);
+        // The plugin's sight replaces the emulator's own (DrawCross), else both show; a game without sight settings leaves it.
+        var model2Ini = Path.Combine(emulator, "EMULATOR.INI");
+        var iniBefore = File.ReadAllText(model2Ini);
+        File.WriteAllText(model2Ini, "[Renderer]\r\nDrawCross=1\t\t\t;Show Crosshair in gun games\r\n");
+        True(!Model2Crosshair.Apply(emulator, "bel") && File.ReadAllText(model2Ini).Contains("DrawCross=1"));
+        True(Model2Crosshair.Apply(emulator, "vcop")
+            && File.ReadAllText(model2Ini) == "[Renderer]\r\nDrawCross=0\t\t\t;Show Crosshair in gun games\r\n");
+        True(Model2Crosshair.HideEmulatorCross("[Input]\nDrawCross = 1\n") == "[Input]\nDrawCross = 0\n"
+            && Model2Crosshair.HideEmulatorCross("[Input]\nXInput=1\n") == "[Input]\nXInput=1\n");
+        File.WriteAllText(model2Ini, iniBefore);
         True(Model2GunPad.IsExit(new HashSet<string> { "select", "start" }) && !Model2GunPad.IsExit(new HashSet<string> { "start" }));
         True(gunKeys is not null && gunKeys["start"] == 0x1C && gunKeys["select"] == 0x36 && gunKeys.ContainsKey("b"));
         True(File.ReadAllBytes(Path.Combine(emulator, "CFG", "vcopa.input")).SequenceEqual(Model2Input.RenderKeyboard("vcop")!));

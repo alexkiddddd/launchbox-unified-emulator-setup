@@ -12,6 +12,8 @@ All notable changes to this project. Dates are when the change was first used in
 ### Model 2 Emulator
 - "Find the Model 2 ROMs" no longer adds the game's folder when the emulator already finds the game in a listed
   folder or its own roms folder, so a second romset (FBNeo's, where LaunchBox points) can live beside the emulator's.
+- Light-gun games: when the plugin sets its own sight, the emulator's sight (`DrawCross` in EMULATOR.INI) is turned
+  off, so only one shows.
 
 ### RetroArch
 - The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
