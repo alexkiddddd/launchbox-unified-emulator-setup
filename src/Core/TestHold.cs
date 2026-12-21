@@ -12,8 +12,55 @@ public sealed class TestHold(bool releaseFirst = true)
     /// <summary>Test's key in every arcade emulator the plugin sets up: 0 (DirectInput scan code).</summary>
     public const byte TestKey = 0x0B;
 
+    /// <summary>Service's key in the same emulators: 9. It moves through the test menu's items.</summary>
+    public const byte ServiceKey = 0x0A;
+
     private bool released = !releaseFirst;
     private long since = -1;
+    /// <summary>How long the test menu counts as open after Test or Service was last pressed.</summary>
+    public const int MenuMilliseconds = 30000;
+
+    private long menuUsed = -1;
+    private bool buttonDown, withStart;
+
+    /// <summary>
+    /// True once per tap (on release) of the right face button (RetroPad A, Xbox B) while the test menu this hold opened
+    /// is in use, so the pad moves through the menu as with FBNeo in RetroArch. Never with Start down. The menu counts
+    /// as closed <see cref="MenuMilliseconds"/> after its last Test or Service, so the button is the game's again.
+    /// </summary>
+    public bool Service(bool start, bool button, long nowMilliseconds)
+    {
+        if (menuUsed < 0 || nowMilliseconds - menuUsed > MenuMilliseconds)
+        {
+            (menuUsed, buttonDown) = (-1, false);
+            return false;
+        }
+        if (button)
+        {
+            if (!buttonDown)
+                (buttonDown, withStart) = (true, false);
+            withStart |= start;
+            return false;
+        }
+        if (!buttonDown)
+            return false;
+        buttonDown = false;
+        if (withStart || start)
+            return false;
+        menuUsed = nowMilliseconds;
+        return true;
+    }
+
+    /// <summary>One Service press per tap across processes, as <see cref="TryTakeGate"/> for Test.</summary>
+    public static bool TryTakeServiceGate()
+    {
+        if (!ServiceGate.WaitOne(0))
+            return false;
+        _ = Task.Delay(300).ContinueWith(_ => ServiceGate.Set());
+        return true;
+    }
+
+    private static readonly EventWaitHandle ServiceGate = new(true, EventResetMode.AutoReset, "Local\\UnifiedEmulatorSetup.ServiceKey");
 
     /// <summary>
     /// One Test press per hold across processes: the plugin (XInput) and its pad helper (SDL, which sees XInput pads
@@ -46,7 +93,7 @@ public sealed class TestHold(bool releaseFirst = true)
             since = nowMilliseconds;
         if (nowMilliseconds - since < HoldMilliseconds)
             return false;
-        (released, since) = (false, -1);
+        (released, since, menuUsed) = (false, -1, nowMilliseconds);
         return true;
     }
 }

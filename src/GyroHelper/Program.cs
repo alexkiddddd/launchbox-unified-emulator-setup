@@ -243,6 +243,14 @@ try
                     Thread.Sleep(80);
                     Win32.SendDirectInputKey(TestHold.TestKey, released: true);
                 }
+                if (!(stickMode && xinputPad) && testHold?.Service(pressed.Contains("start"), pressed.Contains("a"), now) == true
+                    && TestHold.TryTakeServiceGate())
+                {
+                    Write("Gyro aim: right button in the test menu, pressing Service.");
+                    Win32.SendDirectInputKey(TestHold.ServiceKey, released: false);
+                    Thread.Sleep(80);
+                    Win32.SendDirectInputKey(TestHold.ServiceKey, released: true);
+                }
             }
             else
             {

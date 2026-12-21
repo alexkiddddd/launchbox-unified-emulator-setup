@@ -7,7 +7,7 @@ using System.Diagnostics;
 /// </summary>
 internal static class ExitPad
 {
-    private const int Back = 4, Start = 6, StartDelayMilliseconds = 10000;
+    private const int East = 1, Back = 4, Start = 6, StartDelayMilliseconds = 10000;
 
     /// <param name="testHold">Arcade games: Start held alone 2 s presses Test (key 0) once (see TestHold).</param>
     internal static int Run(int emulatorId, string sdl, Action<string> write, bool testHold = false)
@@ -64,6 +64,13 @@ internal static class ExitPad
                 Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.TestKey, released: false);
                 Thread.Sleep(80);
                 Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.TestKey, released: true);
+            }
+            if (test?.Service(state.Pressed(Start), state.Pressed(East) && front, Environment.TickCount64) == true && UnifiedEmulatorSetup.Core.TestHold.TryTakeServiceGate())
+            {
+                write("Pad exit: right button in the test menu, pressing Service.");
+                Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.ServiceKey, released: false);
+                Thread.Sleep(80);
+                Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.ServiceKey, released: true);
             }
             var down = state.Pressed(Back) && state.Pressed(Start) && front;
             if (hold.Update(down, Environment.TickCount64))

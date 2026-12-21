@@ -17,6 +17,15 @@ All notable changes to this project. Dates are when the change was first used in
 - Light-gun games with a pad without a gyro (an Xbox pad): the left stick moves the sight, as in RetroArch; RT fires
   and RB reloads (mouse buttons). R3 recentres and R3 + d-pad changes the speed, as with the gyro.
 
+### Arcade test menu
+- Once Start held has opened the test menu, the right face button (Xbox B) presses Service (key 9), as in RetroArch,
+  so the pad moves between the menu's items and Start held picks one (Model 2 Emulator, Supermodel, Triforce). 30 s
+  after the menu's last use the button is only the game's again.
+
+### Settings window
+- The Per game tables list a game under every emulator its platform lists, not only the platform's default: Model 2
+  games launched from RetroArch by default now show in the Model 2 Emulator's table too.
+
 ### RetroArch
 - The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
   ParaLLEl-RDP), PlayStation (SwanStation), PSP (PPSSPP), DS (DeSmuME), Flycast and FBNeo's Model 2 games:

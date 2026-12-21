@@ -1,4 +1,4 @@
-using UnifiedEmulatorSetup.Core;
+﻿using UnifiedEmulatorSetup.Core;
 
 const string guid = "03000000aabb0000ccdd000000000000";
 const string emulatorId = "test-emulator";
@@ -364,6 +364,20 @@ var cases = new (string Name, Action Run)[]
         True(Math.Abs(moved - x * 0.4f) <= 1);
         var faster = new StickAim { Speed = GyroAim.DefaultSpeed * 2 };
         True(faster.Update(-32768, 0, 1).X == -2 * x);                                              // R3 + d-pad speed applies too
+    }),
+    ("Once the test menu is open, the right face button presses Service, as in RetroArch; it stops 30 s after the menu's last use", () =>
+    {
+        var hold = new TestHold(releaseFirst: false);
+        True(!hold.Service(false, true, 0) && !hold.Service(false, false, 10));      // menu not opened: a game button
+        True(!hold.Update(true, false, 0) && hold.Update(true, false, 2000) && !hold.Update(false, false, 2100));
+        True(!hold.Service(false, false, 2200) && !hold.Service(false, true, 2300) && hold.Service(false, false, 2400)); // tap: on release
+        True(!hold.Service(false, true, 3000) && !hold.Service(true, true, 3100) && !hold.Service(false, false, 3200)); // with Start: no
+        True(!hold.Service(false, true, 4000) && hold.Service(false, false, 4100) && !hold.Service(false, false, 4200));
+        True(!hold.Service(false, true, 34000) && hold.Service(false, false, 34050)); // each Service keeps the menu open
+        True(!hold.Service(false, true, 64100) && !hold.Service(false, false, 64200)); // 30 s unused: back to the game
+        True(!hold.Update(true, false, 70000) && hold.Update(true, false, 72000)    // Test again: the menu is back
+            && !hold.Service(false, true, 72100) && hold.Service(false, false, 72200));
+        True(TestHold.ServiceKey == 0x0A);                                           // 9, in all three emulators
     }),
     ("Start held 2 s alone opens an arcade game's test menu, once per hold; with Select it is the exit's", () =>
     {

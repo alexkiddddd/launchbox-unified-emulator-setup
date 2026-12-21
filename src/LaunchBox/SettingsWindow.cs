@@ -1306,45 +1306,60 @@ internal sealed class SettingsWindow : Window
         var root = Path.GetFullPath(Path.Combine(directory, "..", ".."));
         var emulators = PluginHelper.DataManager?.GetAllEmulators() ?? [];
         string Full(string path) => Path.IsPathRooted(path) ? path : Path.GetFullPath(Path.Combine(root, path));
-        // The emulator each platform uses by default, for games that name none.
-        var defaults = new Dictionary<string, IEmulator>(StringComparer.OrdinalIgnoreCase);
+        // Every emulator each platform lists, the default first: a game can be started in any of them (a Model 2 game
+        // in RetroArch's FBNeo by default and in the Model 2 Emulator from its menu).
+        var byPlatform = new Dictionary<string, List<IEmulator>>(StringComparer.OrdinalIgnoreCase);
         foreach (var emulator in emulators)
             foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
-                if (platform.IsDefault && platform.Platform is { } name && !defaults.ContainsKey(name))
-                    defaults[name] = emulator;
+                if (platform.Platform is { } name)
+                {
+                    if (!byPlatform.TryGetValue(name, out var list))
+                        byPlatform[name] = list = [];
+                    if (!list.Contains(emulator))
+                    {
+                        if (platform.IsDefault)
+                            list.Insert(0, emulator);
+                        else
+                            list.Add(emulator);
+                    }
+                }
 
         var games = new List<EmulatorGame>();
         var seen = new HashSet<string>();
         var gamesXml = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var game in (PluginHelper.DataManager?.GetAllGames() ?? []).OrderBy(game => game.Title, StringComparer.CurrentCultureIgnoreCase))
         {
-            var emulator = (string.IsNullOrEmpty(game.EmulatorId) ? null : PluginHelper.DataManager?.GetEmulatorById(game.EmulatorId))
-                ?? (game.Platform is { } platform ? defaults.GetValueOrDefault(platform) : null);
-            if (emulator?.ApplicationPath is not { Length: > 0 } application || GameControls.EmulatorFor(application) is not { } kind
-                || Path.GetFileNameWithoutExtension(game.ApplicationPath) is not { Length: > 0 } rom
-                || !seen.Add(GameControls.Key(kind, rom)))
-                continue;
-            IReadOnlyList<(string Id, string[] Names)> controls;
-            if (kind == GameControls.Model2)
-                controls = Model2Input.Controls(rom);
-            else if (kind == GameControls.Pcsx2)
-                controls = Pcsx2Input.Controls();
-            else if (kind == GameControls.Ryujinx)
-                controls = RyujinxInput.Controls();
-            else if (kind == GameControls.Cemu)
-                controls = CemuInput.Controls();
-            else if (kind == GameControls.Eden)
-                controls = EdenInput.Controls();
-            else if (kind == GameControls.Dolphin)
-                controls = DolphinInput.Controls(game.Platform?.Contains("Wii", StringComparison.OrdinalIgnoreCase) == true);
-            else
+            var own = string.IsNullOrEmpty(game.EmulatorId) ? null : PluginHelper.DataManager?.GetEmulatorById(game.EmulatorId);
+            var candidates = (own is null ? [] : new[] { own })
+                .Concat(game.Platform is { } platform && byPlatform.TryGetValue(platform, out var listed) ? listed : []);
+            foreach (var emulator in candidates)
             {
-                var folder = Path.GetDirectoryName(Full(application))!;
-                if (!gamesXml.TryGetValue(folder, out var xml))
-                    gamesXml[folder] = xml = ReadText(Path.Combine(folder, "Config", "Games.xml"));
-                controls = xml is null ? [] : SupermodelProfile.Controls(xml, rom);
+                if (emulator?.ApplicationPath is not { Length: > 0 } application || GameControls.EmulatorFor(application) is not { } kind
+                    || Path.GetFileNameWithoutExtension(game.ApplicationPath) is not { Length: > 0 } rom
+                    || !seen.Add(GameControls.Key(kind, rom)))
+                    continue;
+                IReadOnlyList<(string Id, string[] Names)> controls;
+                if (kind == GameControls.Model2)
+                    controls = Model2Input.Controls(rom);
+                else if (kind == GameControls.Pcsx2)
+                    controls = Pcsx2Input.Controls();
+                else if (kind == GameControls.Ryujinx)
+                    controls = RyujinxInput.Controls();
+                else if (kind == GameControls.Cemu)
+                    controls = CemuInput.Controls();
+                else if (kind == GameControls.Eden)
+                    controls = EdenInput.Controls();
+                else if (kind == GameControls.Dolphin)
+                    controls = DolphinInput.Controls(game.Platform?.Contains("Wii", StringComparison.OrdinalIgnoreCase) == true);
+                else
+                {
+                    var folder = Path.GetDirectoryName(Full(application))!;
+                    if (!gamesXml.TryGetValue(folder, out var xml))
+                        gamesXml[folder] = xml = ReadText(Path.Combine(folder, "Config", "Games.xml"));
+                    controls = xml is null ? [] : SupermodelProfile.Controls(xml, rom);
+                }
+                games.Add(new EmulatorGame(GameControls.Key(kind, rom), kind, rom, game.Title ?? rom, game.Platform ?? "", controls));
             }
-            games.Add(new EmulatorGame(GameControls.Key(kind, rom), kind, rom, game.Title ?? rom, game.Platform ?? "", controls));
         }
         return games;
     }

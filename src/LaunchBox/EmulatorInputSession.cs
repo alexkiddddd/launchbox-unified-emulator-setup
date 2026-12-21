@@ -68,13 +68,14 @@ internal static class EmulatorInputSession
         while (isCurrent() && !process.HasExited)
         {
             // Esc at once, or Back + Start held on any pad (see ExitHold).
-            bool pad = false, start = false, select = false;
+            bool pad = false, start = false, select = false, east = false;
             for (var slot = 0; slot < 4; slot++)
                 if (WindowsXInput.TryReadInput(slot, out var buttons, out _))
                 {
                     pad |= (buttons & PadExit) == PadExit;
                     start |= (buttons & PadStart) != 0;
                     select |= (buttons & PadBack) != 0;
+                    east |= (buttons & PadB) != 0;
                 }
             var escape = GetAsyncKeyState(EscapeKey) < 0;
             var front = OwnsForeground(process.Id);
@@ -84,6 +85,13 @@ internal static class EmulatorInputSession
                 SendDirectInputKey(TestHold.TestKey, released: false);
                 Thread.Sleep(80);
                 SendDirectInputKey(TestHold.TestKey, released: true);
+            }
+            if (testHold && test.Service(start, east && front, Environment.TickCount64) && TestHold.TryTakeServiceGate())
+            {
+                DiagnosticLog.Write("Right button in the test menu: pressing Service.");
+                SendDirectInputKey(TestHold.ServiceKey, released: false);
+                Thread.Sleep(80);
+                SendDirectInputKey(TestHold.ServiceKey, released: true);
             }
             var padExit = hold.Update(pad && front, Environment.TickCount64);
             if (padExit || escape && !wasEscape && front)
@@ -158,7 +166,7 @@ internal static class EmulatorInputSession
     }
 
     private const int EscapeKey = 0x1B;
-    private const ushort PadStart = 0x0010, PadBack = 0x0020, PadExit = PadStart | PadBack; // XInput
+    private const ushort PadB = 0x2000, PadStart = 0x0010, PadBack = 0x0020, PadExit = PadStart | PadBack; // XInput
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern short GetAsyncKeyState(int key);
