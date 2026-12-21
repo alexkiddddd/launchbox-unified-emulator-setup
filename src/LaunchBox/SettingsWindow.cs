@@ -209,7 +209,7 @@ internal sealed class SettingsWindow : Window
         return panel;
     }
 
-    /// <summary>Shows which console button each button on the player's pad drives, with both controllers drawn.</summary>
+    /// <summary>Shows a console's pad (or an arcade panel) with a box per button naming the player's button that presses it.</summary>
     private DockPanel BuildButtons()
     {
         var root = new DockPanel { Margin = new Thickness(12) };
@@ -236,28 +236,30 @@ internal sealed class SettingsWindow : Window
         var foreground = (Brush)root.GetValue(System.Windows.Documents.TextElement.ForegroundProperty);
         var art = Path.Combine(directory, "art");
 
-        var consoles = new ComboBox { MinWidth = 170, Margin = new Thickness(6, 0, 16, 0) };
+        // Three views, picked with the buttons at the top: a console's pad, an arcade panel, or what the plugin
+        // adds to the player's pad in one emulator. The list beside them changes with the view.
+        var modes = new[] { t["ButtonsModeConsole"], t["ButtonsModeArcade"], t["ShortcutsMode"] }
+            .Select(text => new RadioButton { Content = text, GroupName = "ButtonsMode", Margin = new Thickness(0, 0, 18, 0), VerticalAlignment = VerticalAlignment.Center })
+            .ToArray();
+        var consoles = new ComboBox { MinWidth = 190 };
         foreach (var console in ButtonLayouts.Consoles)
             consoles.Items.Add(console.Name);
-        consoles.Items.Add("Arcade");
-        // The last entry shows what the plugin adds to the pad in one emulator (see PadShortcuts).
-        consoles.Items.Add(t["ShortcutsMode"]);
-        var panels = new ComboBox { MinWidth = 220, Margin = new Thickness(6, 0, 0, 0) };
+        var panels = new ComboBox { MinWidth = 220 };
         foreach (var panel in ButtonLayouts.Arcade)
             panels.Items.Add(t[panel.Name]);
-        var panelLabel = new TextBlock { Text = t["ButtonsPanel"], VerticalAlignment = VerticalAlignment.Center };
         var emulatorList = ListedEmulators();
-        var emulators = new ComboBox { MinWidth = 200, Margin = new Thickness(6, 0, 0, 0) };
+        var emulators = new ComboBox { MinWidth = 200 };
         foreach (var emulator in emulatorList)
             emulators.Items.Add(emulator.Name);
-        var emulatorLabel = new TextBlock { Text = t["ShortcutsEmulator"], VerticalAlignment = VerticalAlignment.Center };
+        var pickers = new ComboBox[] { consoles, panels, emulators };
         var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
-        bar.Children.Add(new TextBlock { Text = t["ButtonsConsole"], VerticalAlignment = VerticalAlignment.Center });
-        bar.Children.Add(consoles);
-        bar.Children.Add(panelLabel);
-        bar.Children.Add(panels);
-        bar.Children.Add(emulatorLabel);
-        bar.Children.Add(emulators);
+        foreach (var mode in modes)
+            bar.Children.Add(mode);
+        foreach (var picker in pickers)
+        {
+            picker.Margin = new Thickness(8, 0, 0, 0);
+            bar.Children.Add(picker);
+        }
         DockPanel.SetDock(bar, Dock.Top);
         root.Children.Add(bar);
 
@@ -268,113 +270,99 @@ internal sealed class SettingsWindow : Window
         bottom.Children.Add(note);
         DockPanel.SetDock(bottom, Dock.Bottom);
         root.Children.Add(bottom);
+        var picture = new ContentControl();
+        root.Children.Add(picture);
 
-        var grid = new Grid();
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(24) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition());
-        var leftTitle = new TextBlock { Text = t["ButtonsYours"], Margin = new Thickness(0, 0, 0, 6), Opacity = 0.8 };
-        var rightTitle = new TextBlock { Margin = new Thickness(0, 0, 0, 6), Opacity = 0.8 };
-        var source = new ControllerArt(Path.Combine(art, ButtonLayouts.SourceArt + ".svg"), foreground, t);
-        var right = new ContentControl();
-        Grid.SetColumn(rightTitle, 2);
-        Grid.SetRow(source.View, 1);
-        Grid.SetRow(right, 1);
-        Grid.SetColumn(right, 2);
-        grid.Children.Add(leftTitle);
-        grid.Children.Add(rightTitle);
-        grid.Children.Add(source.View);
-        grid.Children.Add(right);
-        root.Children.Add(grid);
-
-        ButtonLayout layout = ButtonLayouts.Consoles[0];
-        ControllerArt? target = null;
-        string? selected = null;
-        IReadOnlyList<PadShortcut>? shortcuts = null;
-        var shortcutLines = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
-        source.ButtonClicked += id => { selected = id; Refresh(); };
-        consoles.SelectionChanged += (_, _) => Load();
-        panels.SelectionChanged += (_, _) => Load();
-        emulators.SelectionChanged += (_, _) => Load();
+        ControllerArt? drawing = null;
+        CalloutView? view = null;
+        Dictionary<string, string> details = [];
+        HashSet<string> used = [];
+        string? clicked = null;
+        var hint = "";
+        foreach (var mode in modes)
+            mode.Checked += (_, _) => Load();
+        foreach (var picker in pickers)
+            picker.SelectionChanged += (_, _) => Load();
+        consoles.SelectedIndex = 2; // SNES: the most familiar layout to start from.
         panels.SelectedIndex = 0;
         emulators.SelectedIndex = emulatorList.Count > 0 ? 0 : -1;
-        consoles.SelectedIndex = 2; // SNES: the most familiar layout to start from.
+        modes[0].IsChecked = true;
 
         void Load()
         {
-            var showShortcuts = consoles.SelectedIndex == ButtonLayouts.Consoles.Count + 1;
-            var arcade = !showShortcuts && consoles.SelectedIndex >= ButtonLayouts.Consoles.Count;
-            panelLabel.Visibility = panels.Visibility = arcade ? Visibility.Visible : Visibility.Collapsed;
-            emulatorLabel.Visibility = emulators.Visibility = showShortcuts ? Visibility.Visible : Visibility.Collapsed;
-            if (showShortcuts)
+            var mode = Array.FindIndex(modes, button => button.IsChecked == true);
+            if (mode < 0)
+                return;
+            for (var i = 0; i < pickers.Length; i++)
+                pickers[i].Visibility = i == mode ? Visibility.Visible : Visibility.Collapsed;
+            if (pickers[mode].SelectedIndex < 0)
+                return;
+            List<Callout> callouts;
+            string artName;
+            details = [];
+            if (mode == 2)
             {
-                if (emulators.SelectedIndex < 0)
-                    return;
-                var emulator = emulatorList[emulators.SelectedIndex];
-                shortcuts = PadShortcuts.For(emulator.Kind);
-                target = null;
-                right.Content = new ScrollViewer { Content = shortcutLines, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-                rightTitle.Text = t["ShortcutsMode"] + " · " + emulator.Name;
-                selected = null;
-                Refresh();
-                return;
-            }
-            shortcuts = null;
-            if (consoles.SelectedIndex < 0 || panels.SelectedIndex < 0)
-                return;
-            layout = arcade ? ButtonLayouts.Arcade[panels.SelectedIndex] : ButtonLayouts.Consoles[consoles.SelectedIndex];
-            target = new ControllerArt(Path.Combine(art, layout.Art + ".svg"), foreground, t);
-            target.ButtonClicked += id => { selected = ButtonLayouts.SourceFor(layout, id); Refresh(); };
-            right.Content = target.View;
-            rightTitle.Text = arcade ? "Arcade · " + t[layout.Name] : layout.Name;
-            selected = null;
-            Refresh();
-        }
-
-        void Refresh()
-        {
-            if (shortcuts is not null)
-            {
-                ShowShortcuts(shortcuts);
-                return;
-            }
-            if (target is null)
-                return;
-            var targets = selected is not null && layout.Map.TryGetValue(selected, out var found) ? found : [];
-            source.Show(selected is null ? [] : [selected], ButtonLayouts.Sources.Where(layout.Map.ContainsKey).ToHashSet());
-            target.Show(targets, layout.Map.Values.SelectMany(ids => ids).ToHashSet());
-            info.Text = selected is null ? t["ButtonsHint"]
-                : targets.Length == 0 ? t.Format("ButtonsUnused", source.NameOf(selected))
-                : $"{source.NameOf(selected)}   →   {string.Join(" · ", targets.Select(target.NameOf).Distinct())}";
-            note.Text = t[layout.NoteKey];
-        }
-
-        // Every shortcut of the emulator on the right, the clicked button's in bold and below the picture.
-        void ShowShortcuts(IReadOnlyList<PadShortcut> list)
-        {
-            var used = list.SelectMany(shortcut => shortcut.Buttons).Select(PadShortcuts.ArtId).ToHashSet();
-            source.Show(selected is null ? [] : [selected], used);
-            bool Mine(PadShortcut shortcut) => selected is not null && shortcut.Buttons.Any(button => PadShortcuts.ArtId(button) == selected);
-            string Line(PadShortcut shortcut) =>
-                $"{string.Join(" + ", shortcut.Buttons.Select(ButtonLabel))}{(shortcut.NeedsSelectShortcuts ? " *" : "")}   →   {t[shortcut.Text]}";
-            shortcutLines.Children.Clear();
-            foreach (var shortcut in list)
-                shortcutLines.Children.Add(new TextBlock
+                var shortcuts = PadShortcuts.For(emulatorList[emulators.SelectedIndex].Kind);
+                artName = ButtonLayouts.SourceArt;
+                drawing = new ControllerArt(Path.Combine(art, artName + ".svg"), foreground, t);
+                // Each shortcut sits on its last button: Select + A is A's.
+                string Line(PadShortcut shortcut) =>
+                    $"{string.Join("+", shortcut.Buttons.Select(ButtonLabel))}  {t[shortcut.Text]}{(shortcut.NeedsSelectShortcuts ? " *" : "")}";
+                var held = shortcuts.Any(shortcut => shortcut.NeedsSelectShortcuts);
+                callouts = drawing.Buttons.Select(id =>
                 {
-                    Text = Line(shortcut), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5),
-                    FontWeight = Mine(shortcut) ? FontWeights.SemiBold : FontWeights.Normal,
-                    Opacity = selected is null || Mine(shortcut) ? 1 : 0.55
-                });
-            var mine = list.Where(Mine).ToList();
-            info.Text = selected is null ? t["ShortcutsHint"]
-                : mine.Count == 0 ? t.Format("ButtonsUnused", source.NameOf(selected))
-                : string.Join("   ·   ", mine.Select(Line));
-            note.Text = !list.Any(shortcut => shortcut.NeedsSelectShortcuts) ? ""
-                : settings.Get("RetroBatHotkeys") ? t["ShortcutsSelectOn"]
-                : t.Format("ShortcutsSelectOff", t["RetroBatHotkeys"], t["NavGeneral"]);
+                    var lines = shortcuts.Where(shortcut => PadShortcuts.ArtId(shortcut.Buttons[^1]) == id).Select(Line).ToList();
+                    if (lines.Count == 0 && id == "view" && held)
+                        lines.Add(t["ShortcutHold"]);
+                    return new Callout(id, lines);
+                }).ToList();
+                foreach (var callout in callouts)
+                    details[callout.Id] = callout.Lines.Count == 0 ? t.Format("ButtonsUnused", PadLabel(callout.Id))
+                        : PadLabel(callout.Id) + ":   " + string.Join("   ·   ", callout.Lines);
+                hint = t["ShortcutsHint"];
+                note.Text = !held ? ""
+                    : settings.Get("RetroBatHotkeys") ? t["ShortcutsSelectOn"]
+                    : t.Format("ShortcutsSelectOff", t["RetroBatHotkeys"], t["NavGeneral"]);
+            }
+            else
+            {
+                var layout = mode == 0 ? ButtonLayouts.Consoles[consoles.SelectedIndex] : ButtonLayouts.Arcade[panels.SelectedIndex];
+                artName = layout.Art;
+                drawing = new ControllerArt(Path.Combine(art, artName + ".svg"), foreground, t);
+                var shown = drawing;
+                // A box per console button: the player's buttons that press it.
+                callouts = drawing.Buttons.Select(id => new Callout(id, [string.Join(" / ",
+                    ButtonLayouts.Sources.Where(source => layout.Map.TryGetValue(source, out var targets) && targets.Contains(id)).Select(PadLabel))]))
+                    .Select(callout => callout.Lines[0].Length == 0 ? callout with { Lines = [] } : callout).ToList();
+                foreach (var callout in callouts)
+                    details[callout.Id] = callout.Lines.Count == 0 ? t.Format("ButtonsUnused", shown.NameOf(callout.Id))
+                        : $"{shown.NameOf(callout.Id)}   ←   {callout.Lines[0]}";
+                hint = t["ButtonsHint"];
+                var spare = ButtonLayouts.Sources.Where(source => !layout.Map.ContainsKey(source)).Select(PadLabel).ToList();
+                note.Text = t[layout.NoteKey] + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)));
+            }
+            used = callouts.Where(callout => callout.Lines.Count > 0).Select(callout => callout.Id).ToHashSet();
+            view = new CalloutView(drawing, artName, callouts, foreground);
+            view.Hovered += id => Highlight(id ?? clicked);
+            view.Clicked += id => { clicked = clicked == id ? null : id; Highlight(clicked); };
+            picture.Content = view.View;
+            clicked = null;
+            Highlight(null);
         }
+
+        void Highlight(string? id)
+        {
+            drawing?.Show(id is null ? [] : [id], used);
+            view?.Highlight(id);
+            info.Text = id is not null && details.TryGetValue(id, out var detail) ? detail : hint;
+        }
+
+        // The player's buttons by their Xbox names (the d-pad by name; the sticks pressed in as L3/R3).
+        string PadLabel(string id) => id switch
+        {
+            "dpad" => t["Btn.dpad"], "ls" => "L3", "rs" => "R3", "view" => "View", "menu" => "Menu",
+            _ => id.ToUpperInvariant()
+        };
     }
 
     /// <summary>A pad button's name as printed on an Xbox pad (the picture's), the d-pad by its arrows.</summary>

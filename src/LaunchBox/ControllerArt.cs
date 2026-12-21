@@ -19,11 +19,20 @@ internal sealed class ControllerArt
     private readonly Dictionary<string, List<Shape>> buttons = [];
     private readonly Dictionary<string, string> names = [];
     private readonly Dictionary<Shape, Brush?> fills = [];
+    private readonly Dictionary<string, Rect> bounds = [];
+    private Viewbox? view;
     private readonly Brush line, light, dark, body, accent, accentFill, changedLine, changedFill;
 
-    public Viewbox View { get; }
+    /// <summary>The drawing at its own size (the SVG's viewBox), for placing other things around it.</summary>
+    public Canvas Drawing { get; }
+
+    /// <summary>The drawing scaled to fit; use either this or <see cref="Drawing"/>, not both.</summary>
+    public Viewbox View => view ??= new Viewbox { Child = Drawing, Stretch = Stretch.Uniform };
 
     public event Action<string>? ButtonClicked;
+
+    /// <summary>The mouse came onto a button (its id) or left it (null).</summary>
+    public event Action<string?>? ButtonHovered;
 
     public ControllerArt(string file, Brush foreground, Texts texts)
     {
@@ -46,11 +55,15 @@ internal sealed class ControllerArt
         var canvas = new Canvas { Width = v[2], Height = v[3], ClipToBounds = false };
         var inner = new Canvas { RenderTransform = new TranslateTransform(-v[0], -v[1]) };
         canvas.Children.Add(inner);
+        var origin = new Matrix(1, 0, 0, 1, -v[0], -v[1]);
         foreach (var element in root.Elements().Where(e => e.Name.LocalName != "defs"))
-            Add(inner, element, null, null, texts, clips);
+            Add(inner, element, null, null, texts, clips, origin);
 
-        View = new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
+        Drawing = canvas;
     }
+
+    /// <summary>A button's outline box in <see cref="Drawing"/>'s coordinates (rotations included).</summary>
+    public Rect? BoundsOf(string id) => bounds.TryGetValue(id, out var rect) ? rect : null;
 
     public IEnumerable<string> Buttons => buttons.Keys;
 
@@ -77,8 +90,9 @@ internal sealed class ControllerArt
         }
     }
 
+    // toDrawing: from this element's parent's coordinates to the drawing's, for the buttons' bounds.
     private void Add(Panel parent, XElement e, string? button, string? inheritedClass, Texts texts,
-        IReadOnlyDictionary<string, Geometry> clips)
+        IReadOnlyDictionary<string, Geometry> clips, Matrix toDrawing)
     {
         var cls = (string?)e.Attribute("class") ?? inheritedClass;
         switch (e.Name.LocalName)
@@ -86,8 +100,12 @@ internal sealed class ControllerArt
             case "g":
             {
                 var group = new Canvas();
+                var inside = toDrawing;
                 if ((string?)e.Attribute("transform") is { } transform)
+                {
                     group.RenderTransform = Rotate(transform);
+                    inside = Matrix.Multiply(group.RenderTransform.Value, toDrawing);
+                }
                 if ((string?)e.Attribute("clip-path") is { } clip && clips.TryGetValue(clip[5..^1], out var geometry))
                     group.Clip = geometry;
                 var id = (string?)e.Attribute("data-btn");
@@ -100,10 +118,12 @@ internal sealed class ControllerArt
                     System.Windows.Automation.AutomationProperties.SetName(group, names[id]);
                     group.Background = Brushes.Transparent;
                     group.MouseLeftButtonUp += (_, _) => ButtonClicked?.Invoke(id);
+                    group.MouseEnter += (_, _) => ButtonHovered?.Invoke(id);
+                    group.MouseLeave += (_, _) => ButtonHovered?.Invoke(null);
                 }
                 parent.Children.Add(group);
                 foreach (var child in e.Elements())
-                    Add(group, child, id ?? button, cls, texts, clips);
+                    Add(group, child, id ?? button, cls, texts, clips, inside);
                 return;
             }
             case "text":
@@ -148,6 +168,11 @@ internal sealed class ControllerArt
         {
             buttons[button].Add(shape);
             fills[shape] = shape.Fill;
+            var local = shape is Path path ? path.Data.Bounds : new Rect(0, 0, shape.Width, shape.Height);
+            var place = shape.RenderTransform.Value;
+            place.Translate(Canvas.GetLeft(shape) is var x && double.IsNaN(x) ? 0 : x, Canvas.GetTop(shape) is var y && double.IsNaN(y) ? 0 : y);
+            local.Transform(Matrix.Multiply(place, toDrawing));
+            bounds[button] = bounds.TryGetValue(button, out var known) ? Rect.Union(known, local) : local;
         }
         parent.Children.Add(shape);
     }

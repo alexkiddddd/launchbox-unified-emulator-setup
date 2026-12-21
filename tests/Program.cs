@@ -76,6 +76,32 @@ var cases = new (string Name, Action Run)[]
         True(PluginVersion.Current.StartsWith("1.2.0-dev", StringComparison.Ordinal));
         True(Texts.Supported.All(language => Texts.For(language)["PluginVersion"] != "PluginVersion"));
     }),
+    ("Buttons tab callouts: Select/Start above, sticks below, the rest beside the pad", () =>
+    {
+        True(CalloutPlacement.SideOf("ps", "select", 250, 100, 600, 400) == CalloutSide.Top);
+        True(CalloutPlacement.SideOf("arcade-fight6", "coin", 400, 100, 600, 335) == CalloutSide.Top);
+        True(CalloutPlacement.SideOf("ps", "l3", 200, 250, 600, 400) == CalloutSide.Bottom);
+        True(CalloutPlacement.SideOf("gc", "C", 400, 250, 600, 400) == CalloutSide.Bottom);
+        True(CalloutPlacement.SideOf("wii", "C", 400, 100, 600, 400) == CalloutSide.Right); // the Nunchuk's C button
+        True(CalloutPlacement.SideOf("ps", "L1", 120, 50, 600, 400) == CalloutSide.Left);
+        True(CalloutPlacement.SideOf("ps", "cro", 450, 200, 600, 400) == CalloutSide.Right);
+        True(CalloutPlacement.SideOf("arcade-gun", "coin", 230, 300, 600, 335) == CalloutSide.Bottom); // low on the gun
+        True(CalloutPlacement.SideOf("arcade-fight6", "lp", 200, 200, 600, 335) == CalloutSide.Right); // not across the stick
+        True(CalloutPlacement.SideOf("arcade-gun", "auxb", 200, 100, 600, 335) == CalloutSide.Left);
+        // Buttons in a row on the right: the outermost gets the top box.
+        True(CalloutPlacement.OrderDown(CalloutSide.Right, 500, 100) < CalloutPlacement.OrderDown(CalloutSide.Right, 400, 102)
+            && CalloutPlacement.OrderDown(CalloutSide.Right, 400, 102) < CalloutPlacement.OrderDown(CalloutSide.Right, 500, 160));
+        // Boxes keep their order, never overlap and stay in range while they fit.
+        var spread = CalloutPlacement.Spread([50, 55, 60], [30, 30, 30], 10, 0, 200);
+        True(spread.Length == 3 && spread[0] >= 0 && spread[1] >= spread[0] + 40 && spread[2] >= spread[1] + 40);
+        var pushedUp = CalloutPlacement.Spread([190, 195], [30, 30], 10, 0, 200);
+        True(pushedUp[1] + 30 <= 200 && pushedUp[0] + 40 <= pushedUp[1]);
+        True(CalloutPlacement.Spread([100], [30], 10, 0, 200) is [85]);
+        var crowded = CalloutPlacement.Spread([10, 10, 10, 10], [80, 80, 80, 80], 10, 0, 200);
+        True(crowded[0] == 0 && crowded[3] == 270); // too many to fit: they run past the end, still apart
+        True(Texts.Supported.All(language => Texts.For(language) is var texts
+            && new[] { "ButtonsModeConsole", "ButtonsModeArcade", "ButtonsNotUsed", "ShortcutHold" }.All(key => texts[key] != key)));
+    }),
     ("Plugin shortcuts per emulator, from the tables written into each emulator", () =>
     {
         var art = new HashSet<string> { "a", "b", "x", "y", "lb", "rb", "lt", "rt", "ls", "rs", "dpad", "view", "menu" };

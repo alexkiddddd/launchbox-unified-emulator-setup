@@ -17,6 +17,11 @@ All notable changes to this project. Dates are when the change was first used in
   same tables it writes into each emulator: Select + Start held to close, Start held for the test menu and the right
   face button for Service (Model 2, Supermodel, Triforce), R3 for the light-gun sight, and the Select shortcuts
   (RetroArch, PCSX2, Dolphin, Supermodel), with a note when their switch is off. Click a button to see its own.
+- **Buttons** redrawn: only the chosen console's pad (or arcade panel) is shown, with a box beside each button
+  naming the button on your pad that presses it, joined by a line; a dashed box means no button of yours does.
+  Select/Start sit in a row above the pad, the analogue sticks in a row below it. *Console*, *Arcade* and *Plugin
+  shortcuts* are now three choices at the top instead of entries at the end of the console list, and the note lists
+  your buttons the console does not use. Point at a box or a button to see both highlighted.
 
 ### Arcade test menu
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games

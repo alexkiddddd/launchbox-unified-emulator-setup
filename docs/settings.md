@@ -10,7 +10,7 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | --- | --- |
 | **General** | The switches for every emulator: set up the controller, Select shortcuts, Big Box navigation. |
 | **Emulators → *each emulator*** | Only the emulators LaunchBox has. The page shows the platforms LaunchBox runs on it, whether the plugin has it set up, its options (*Default*, with *Restore originals*) and a *Per game* list (Default / Yes / No, with a Platform column) that also opens each game's *Buttons…* list. |
-| **Controller → Buttons** | Pictures of the console or arcade panel next to your pad: click a button on either to see where it goes. *Plugin shortcuts* lists, per emulator, what the plugin adds to the pad (Select + Start held to close, Start held for the test menu, the Select shortcuts, the light-gun sight buttons). |
+| **Controller → Buttons** | Pick *Console*, *Arcade* or *Plugin shortcuts* at the top. The console's pad (or the arcade panel) is drawn with a box beside each button naming the button on your pad that presses it (dashed: none); Select/Start sit above it, the analogue sticks below. Point at a box or a button for its full name. *Plugin shortcuts* shows your pad with what the plugin adds in each emulator (Select + Start held to close, Start held for the test menu, the Select shortcuts, the light-gun sight buttons). |
 | **Controller → Keyboard** | The keyboard keys shared by all non-RetroArch emulators. |
 | **Controller → Aim speeds** | Gyro aiming speed: a default and per-game values (in %). |
 | **Diagnostics** | Connected pads, plugin files, recent game notices, known problems, *Open log*, *Open plugin folder*. |
