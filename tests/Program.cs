@@ -102,12 +102,10 @@ var cases = new (string Name, Action Run)[]
         var handheld = EdenInput.SetKeys(original, "System", [("use_docked_mode", "0")]);
         var docked = EdenInput.Display(handheld, 1080, fullscreen: true, sharp: true, quietExit: true).Replace("\r\n", "\n").Split('\n');
         True(docked.Contains("[System]") && docked.Contains("use_docked_mode=1") && !docked.Contains("use_docked_mode=0"));
-        // FSR enlarges a game drawn below the screen's resolution (Eden's list: 0 nearest neighbour, 6 FSR); off leaves Eden's own.
-        var nearest = EdenInput.SetKeys(original, "Renderer", [("scaling_filter", "0")]);
-        True(EdenInput.Display(nearest, 1080, true, true, true, fsr: true).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=6"));
-        True(EdenInput.Display(nearest, 1080, true, true, true, fsr: false).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=0"));
-        var edenDefaults = EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool>(), GameControls.Eden);
-        True(edenDefaults.Fsr && edenDefaults.Docked);
+        // Eden's scaling filter stays the player's (F8 or its settings).
+        var bilinear = EdenInput.SetKeys(original, "Renderer", [("scaling_filter", "1")]);
+        True(EdenInput.Display(bilinear, 1080, true, true, true).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=1"));
+        True(EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool>(), GameControls.Eden).Docked);
         // A game set to handheld starts handheld.
         var handheldGame = EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool> { ["EdenDocked"] = false }, GameControls.Eden);
         True(!handheldGame.Docked && EdenInput.Display(original, 1080, true, true, true, docked: false).Replace("\r\n", "\n").Split('\n').Contains("use_docked_mode=0"));
