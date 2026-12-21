@@ -28,7 +28,7 @@ public static class EmulatorRoms
             || Path.GetFileName(executable).ToLowerInvariant() is not ("emulator.exe" or "emulator_multicpu.exe")
             || !DisplayResolution.IsModel2Folder(emulator))
             return null;
-        return DisplayResolution.Apply(Path.Combine(emulator, "EMULATOR.INI"), text => Model2RomDirs(text, emulator, roms));
+        return DisplayResolution.Apply(Path.Combine(emulator, "EMULATOR.INI"), text => Model2RomDirs(text, emulator, roms, Path.GetFileName(romPath)));
     }
 
     private static readonly Regex DirLine = new(@"^(?<lead>\s*Dir(?<number>\d+)\s*=[ \t]*)(?<value>[^;\r\n]*?)(?<rest>\s*(;.*)?)$",
@@ -40,11 +40,16 @@ public static class EmulatorRoms
     /// EMULATOR.INI whose [RomDirs] includes this folder: unchanged when a DirN or the emulator's own roms folder is
     /// already it; otherwise it takes the place of a DirN whose folder does not exist (a path from another PC), or
     /// the first free DirN. Written relative to the emulator, as the emulator's own, when that is at most two folders up.
+    /// Also unchanged when the emulator already finds <paramref name="romFile"/> in a listed folder or its own roms
+    /// folder: that is its own romset, and the game's path then leads to another emulator's (FBNeo's, say).
     /// </summary>
-    public static string Model2RomDirs(string ini, string emulatorFolder, string romFolder)
+    public static string Model2RomDirs(string ini, string emulatorFolder, string romFolder, string? romFile = null)
     {
         var target = Normal(romFolder);
-        if (target == Normal(Path.Combine(emulatorFolder, "roms")))
+        var ownRoms = Path.Combine(emulatorFolder, "roms");
+        if (target == Normal(ownRoms))
+            return ini;
+        if (!string.IsNullOrEmpty(romFile) && File.Exists(Path.Combine(ownRoms, romFile)))
             return ini;
 
         var newline = ini.Contains("\r\n") ? "\r\n" : "\n";
@@ -92,6 +97,8 @@ public static class EmulatorRoms
                 continue;
             }
             if (full == target)
+                return ini;
+            if (!string.IsNullOrEmpty(romFile) && File.Exists(Path.Combine(full, romFile)))
                 return ini;
             if (missing is null && !Directory.Exists(full))
                 missing = index;

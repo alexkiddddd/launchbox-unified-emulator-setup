@@ -2241,6 +2241,18 @@ var cases = new (string Name, Action Run)[]
         True(EmulatorRoms.Prepare(Path.Combine(emulator, "emulator_multicpu.exe"), rom) is null);
         True(EmulatorRoms.Prepare(Path.Combine(emulator, "EMULATOR.EXE"), "daytona.zip") is null);
         True(PluginSettings.EmulatorSwitches.Contains(("FindRoms", true)));
+        // A second romset: the emulator already finds the game in a listed folder (or its own roms folder), so the
+        // game's folder (another emulator's romset, FBNeo's) is not added before or after it.
+        var model2Set = Directory.CreateDirectory(Path.Combine(root, "Games", "Model 2 set")).FullName;
+        var fbneoSet = Directory.CreateDirectory(Path.Combine(root, "Games", "Arcade")).FullName;
+        File.WriteAllText(Path.Combine(model2Set, "doa.zip"), "");
+        File.WriteAllText(Path.Combine(fbneoSet, "doa.zip"), "");
+        var own = $"[RomDirs]\nDir1={model2Set}\n";
+        True(EmulatorRoms.Model2RomDirs(own, emulator, fbneoSet, "doa.zip") == own);
+        True(EmulatorRoms.Model2RomDirs(own, emulator, fbneoSet, "vf2.zip") == $"[RomDirs]\nDir1={model2Set}\nDir2=..\\..\\Games\\Arcade\n");
+        Directory.CreateDirectory(Path.Combine(emulator, "roms"));
+        File.WriteAllText(Path.Combine(emulator, "roms", "vf2.zip"), "");
+        True(EmulatorRoms.Model2RomDirs(own, emulator, fbneoSet, "vf2.zip") == own);
         var far = Directory.CreateDirectory(Path.Combine(directory.FullName, "far-roms")).FullName;
         True(EmulatorRoms.Model2RomDirs("[RomDirs]\n", emulator, far) == $"[RomDirs]\nDir1={far}\n");
 

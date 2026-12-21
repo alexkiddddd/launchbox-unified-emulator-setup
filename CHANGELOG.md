@@ -9,6 +9,10 @@ All notable changes to this project. Dates are when the change was first used in
   (it presses Test, key 0, once), as FBNeo's "Hold Start" does in RetroArch. XInput and Switch-mode pads; one switch
   per emulator, on by default.
 
+### Model 2 Emulator
+- "Find the Model 2 ROMs" no longer adds the game's folder when the emulator already finds the game in a listed
+  folder or its own roms folder, so a second romset (FBNeo's, where LaunchBox points) can live beside the emulator's.
+
 ### RetroArch
 - The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
   ParaLLEl-RDP), PlayStation (SwanStation), PSP (PPSSPP), DS (DeSmuME), Flycast and FBNeo's Model 2 games:
