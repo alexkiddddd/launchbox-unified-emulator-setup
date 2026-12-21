@@ -102,6 +102,11 @@ var cases = new (string Name, Action Run)[]
         var handheld = EdenInput.SetKeys(original, "System", [("use_docked_mode", "0")]);
         var docked = EdenInput.Display(handheld, 1080, fullscreen: true, sharp: true, quietExit: true).Replace("\r\n", "\n").Split('\n');
         True(docked.Contains("[System]") && docked.Contains("use_docked_mode=1") && !docked.Contains("use_docked_mode=0"));
+        // FSR enlarges a game drawn below the screen's resolution (Eden's list: 0 nearest neighbour, 6 FSR); off leaves Eden's own.
+        var nearest = EdenInput.SetKeys(original, "Renderer", [("scaling_filter", "0")]);
+        True(EdenInput.Display(nearest, 1080, true, true, true, fsr: true).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=6"));
+        True(EdenInput.Display(nearest, 1080, true, true, true, fsr: false).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=0"));
+        True(EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool>(), GameControls.Eden).Fsr);
         File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.eden.json"), """{"Enabled":false}""");
         True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]));
     }),

@@ -166,15 +166,18 @@ public static class EdenInput
     /// Eden's own display and exit settings: its full screen borderless, so at the desktop's resolution (full screen
     /// itself comes from -f on the command line: Eden resets its own start-in-full-screen setting when started with -g
     /// alone), the resolution for this screen (sharp: the screen's height over a docked Switch's 1080 lines, 1x to 4x)
-    /// docked mode and stopping without asking.
+    /// docked mode, AMD FSR to enlarge the picture to the screen (fsr; off leaves Eden's own filter) and stopping
+    /// without asking.
     /// </summary>
-    public static string Display(string ini, int height, bool fullscreen, bool sharp, bool quietExit)
+    public static string Display(string ini, int height, bool fullscreen, bool sharp, bool quietExit, bool fsr = false)
     {
         var scale = sharp && height > 0 ? Math.Clamp((int)Math.Round(height / 1080.0), 1, 4) : 1;
         var setup = scale switch { 1 => 3, 2 => 6, 3 => 7, _ => 8 }; // Eden's list: 3 = 1x, 6 = 2x, 7 = 3x, 8 = 4x
         var renderer = new List<(string, string)> { ("resolution_setup", setup.ToString(CultureInfo.InvariantCulture)) };
         if (fullscreen)
             renderer.Add(("fullscreen_mode", "0")); // borderless: the desktop's resolution, no display mode change
+        if (fsr)
+            renderer.Add(("scaling_filter", "6")); // Eden's list: 0 nearest neighbour (its default), 1 bilinear, 6 FSR
         var text = SetKeys(ini, "Renderer", renderer);
         // Docked: the Switch's higher resolution, even after Home + X or F10 switched the last game to handheld.
         text = SetKeys(text, "System", [("use_docked_mode", "1")]);

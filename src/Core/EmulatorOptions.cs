@@ -51,6 +51,7 @@ public static class EmulatorOptions
         new(GameControls.Eden, "Eden",
         [
             new("EdenSharp", "EdenSharp", true, true, "ResolutionScreen", "ResolutionNative"),
+            new("EdenFsr", "EdenFsr", true, true),
             new("EdenQuietExit", "OptQuietExit", true, false)
         ])
     ];
@@ -135,7 +136,7 @@ public static class EmulatorOptions
             : kind == GameControls.Cemu ? "Cemu" : kind == GameControls.Eden ? "Eden" : "Pcsx2";
         bool Get(string name) => Value(settings, game, prefix + name);
         if (kind == GameControls.Eden)
-            return new ConsoleDisplay(true, Get("Sharp"), true, Get("QuietExit"));
+            return new ConsoleDisplay(true, Get("Sharp"), true, Get("QuietExit"), Fsr: Get("Fsr"));
         if (kind == GameControls.Cemu)
             return new ConsoleDisplay(Get("Fullscreen"), Get("Sharp"), Get("VSync"), true);
         if (kind == GameControls.Ryujinx)

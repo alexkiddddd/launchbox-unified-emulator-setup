@@ -29,7 +29,7 @@ was, and the first time a file is changed the original is kept beside it as `.or
 | **Model 2 Emulator** (ElSemi) | Sega Model 2 | Per-game input files for every known game (analog steering and pedals with XInput); Switch-mode pads as keys; gyro light guns | ROM folder discovery, full screen at the desktop resolution, VSync, 4:3 centred window or widescreen LUA scripts |
 | **Supermodel** | Sega Model 3 | Every input of every game in `Games.xml`; Switch-mode pads with analog steering through the mouse; gyro light guns | Desktop resolution, widescreen hack, **rumble** from the drive board |
 | **Ryujinx** | Nintendo Switch | Player 1 pad + keyboard (dynamic input swap) | Full screen, resolution scale, quiet exit |
-| **Eden** | Nintendo Switch | Player 1 pad by position (gyro on), keyboard with no pad | Borderless full screen (with `-f -g` as LaunchBox's command line), resolution for the screen, docked mode, quiet exit |
+| **Eden** | Nintendo Switch | Player 1 pad by position (gyro on), keyboard with no pad | Borderless full screen (with `-f -g` as LaunchBox's command line), resolution for the screen, FSR upscaling, docked mode, quiet exit |
 | **Cemu** | Wii U | Wii U GamePad on an XInput or Switch-mode pad (gyro on), keyboard with no pad | Full screen, V-Sync, resolution graphic pack that fits the screen |
 
 Holding **Back + Start** (Select + Start) for 1.5 seconds closes the game in every one of them; Esc closes at once.
