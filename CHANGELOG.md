@@ -8,6 +8,9 @@ All notable changes to this project. Dates are when the change was first used in
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games
   (it presses Test, key 0, once), as FBNeo's "Hold Start" does in RetroArch. XInput and Switch-mode pads; one switch
   per emulator, on by default.
+- Once Start held has opened the test menu, the right face button (Xbox B) presses Service (key 9), as in RetroArch,
+  so the pad moves between the menu's items and Start held picks one (Model 2 Emulator, Supermodel, Triforce). 30 s
+  after the menu's last use the button is only the game's again.
 
 ### Model 2 Emulator
 - "Find the Model 2 ROMs" no longer adds the game's folder when the emulator already finds the game in a listed
@@ -16,11 +19,8 @@ All notable changes to this project. Dates are when the change was first used in
   off, so only one shows.
 - Light-gun games with a pad without a gyro (an Xbox pad): the left stick moves the sight, as in RetroArch; RT fires
   and RB reloads (mouse buttons). R3 recentres and R3 + d-pad changes the speed, as with the gyro.
-
-### Arcade test menu
-- Once Start held has opened the test menu, the right face button (Xbox B) presses Service (key 9), as in RetroArch,
-  so the pad moves between the menu's items and Start held picks one (Model 2 Emulator, Supermodel, Triforce). 30 s
-  after the menu's last use the button is only the game's again.
+- The widescreen option's text says that, off, a 4:3 game's black bars come from the graphics card's scaling (keep the
+  aspect ratio): the emulator's full screen always fills the display mode and draws no bars itself.
 
 ### Settings window
 - The Per game tables list a game under every emulator its platform lists, not only the platform's default: Model 2

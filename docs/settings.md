@@ -39,7 +39,7 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 | `RetroArchPlatformResolution` | (unset) | no | Object: per LaunchBox platform, `"screen"` or `"native"` internal resolution for RetroArch's 3D cores (Flycast, Mupen64Plus-Next, SwanStation, PPSSPP, DeSmuME; FBNeo's Sega Model 2 games through their `Resolution` DIP switch). A platform without an entry is automatic: native when a shader applies to it, the largest size that fits the screen otherwise. Replaces `RetroArchFlycastSharp`. |
 | `RetroArchPlatformInteger` | (unset) | no | Object: per LaunchBox platform, `"true"` or `"false"` for RetroArch's `video_scale_integer`, written before each of its games; a platform without an entry leaves RetroArch's setting. |
 | `MatchDesktopResolution` | – | – | Older name for the three above; a file that still has it gives them its value and loses it on the next save. |
-| `Model2Widescreen` | off | yes | Model 2 widescreen through each game's LUA script. |
+| `Model2Widescreen` | off | yes | Model 2 widescreen through each game's LUA script. Off, the game is 4:3 in a 4:3 display mode; black bars on a wide screen need the graphics card's scaling to keep the aspect ratio. |
 | `SupermodelWidescreen` | off | yes | Supermodel's widescreen hack. |
 | `SupermodelVibration` | on | no | Supermodel force feedback as pad rumble. |
 | `SupermodelTestHold` | on | no | Supermodel: Start held alone 2 s presses Test (key 0) once, opening the game's test menu, as FBNeo's "Hold Start" in RetroArch. Select + Start still closes the game. |
