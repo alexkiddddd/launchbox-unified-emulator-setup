@@ -163,14 +163,19 @@ public static class EdenInput
         SetKeys(ini, "Controls", Player1(pad, controls).Select(entry => ("player_0_" + entry.Key, entry.Value)).ToList());
 
     /// <summary>
-    /// Eden's own display and exit settings: the resolution for this screen (sharp: the screen's height over a docked
-    /// Switch's 1080 lines, 1x to 4x) and stopping without asking. Full screen comes from the command line (-f).
+    /// Eden's own display and exit settings: its full screen borderless, so at the desktop's resolution (full screen
+    /// itself comes from -f on the command line: Eden resets its own start-in-full-screen setting when started with -g
+    /// alone), the resolution for this screen (sharp: the screen's height over a docked Switch's 1080 lines, 1x to 4x)
+    /// and stopping without asking.
     /// </summary>
-    public static string Display(string ini, int height, bool sharp, bool quietExit)
+    public static string Display(string ini, int height, bool fullscreen, bool sharp, bool quietExit)
     {
         var scale = sharp && height > 0 ? Math.Clamp((int)Math.Round(height / 1080.0), 1, 4) : 1;
         var setup = scale switch { 1 => 3, 2 => 6, 3 => 7, _ => 8 }; // Eden's list: 3 = 1x, 6 = 2x, 7 = 3x, 8 = 4x
-        var text = SetKeys(ini, "Renderer", [("resolution_setup", setup.ToString(CultureInfo.InvariantCulture))]);
+        var renderer = new List<(string, string)> { ("resolution_setup", setup.ToString(CultureInfo.InvariantCulture)) };
+        if (fullscreen)
+            renderer.Add(("fullscreen_mode", "0")); // borderless: the desktop's resolution, no display mode change
+        var text = SetKeys(ini, "Renderer", renderer);
         return SetKeys(text, "UI", [("confirmStop", quietExit ? "2" : "0")]);
     }
 

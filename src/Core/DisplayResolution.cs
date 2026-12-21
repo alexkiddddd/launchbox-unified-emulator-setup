@@ -213,7 +213,7 @@ public static class DisplayResolution
                 var edenData = EdenInput.DataDirectory(folder);
                 var eden = Path.Combine(edenData, "config", "qt-config.ini");
                 if (File.Exists(eden) && IsLocalDirectory(edenData)
-                    && Apply(eden, text => EdenInput.Display(text, height, choices.Sharp, choices.QuietExit)) is { } edenConfig)
+                    && Apply(eden, text => EdenInput.Display(text, height, choices.Fullscreen, choices.Sharp, choices.QuietExit)) is { } edenConfig)
                     changed.Add(edenConfig);
                 break;
             case "cemu.exe":

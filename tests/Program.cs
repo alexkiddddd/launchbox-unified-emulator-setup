@@ -92,9 +92,12 @@ var cases = new (string Name, Action Run)[]
         True(keys.Any(line => line.StartsWith("player_0_lstick=\"engine:analog_from_button,up:engine$0keyboard$1code$016777235$1toggle$00,")));
         True(EdenInput.QtKey("f1") == 0x01000030 && EdenInput.QtKey("enter") == 0x01000004 && EdenInput.QtKey("num5") == '5');
         // Display: resolution for the screen (2x on 4K) and stopping without asking.
-        var shown = EdenInput.Display(original, 2160, sharp: true, quietExit: true).Replace("\r\n", "\n").Split('\n');
+        var shown = EdenInput.Display(original, 2160, fullscreen: true, sharp: true, quietExit: true).Replace("\r\n", "\n").Split('\n');
         True(shown.Contains("resolution_setup=6") && shown.Contains("resolution_setup\\default=false") && shown.Contains("[UI]") && shown.Contains("confirmStop=2"));
-        True(EdenInput.Display(original, 2160, sharp: false, quietExit: false).Contains("resolution_setup=3"));
+        // Eden's full screen (from -f) borderless, at the desktop's resolution; its start-in-full-screen setting untouched.
+        True(shown.Contains("fullscreen_mode=0") && shown.Contains("fullscreen_mode\\default=false") && !shown.Contains("fullscreen=true"));
+        var windowed = EdenInput.Display(original, 2160, fullscreen: false, sharp: false, quietExit: false);
+        True(windowed.Contains("resolution_setup=3") && !windowed.Contains("fullscreen_mode\\default=false"));
         File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.eden.json"), """{"Enabled":false}""");
         True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]));
     }),

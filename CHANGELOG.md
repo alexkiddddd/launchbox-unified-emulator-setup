@@ -22,6 +22,10 @@ All notable changes to this project. Dates are when the change was first used in
 - The widescreen option's text says that, off, a 4:3 game's black bars come from the graphics card's scaling (keep the
   aspect ratio): the emulator's full screen always fills the display mode and draws no bars itself.
 
+### Eden (Switch)
+- Eden's full screen is borderless, at the desktop's resolution, when the full screen option is on. Full screen itself
+  comes from `-f -g` on the emulator's command line in LaunchBox (tested on a second PC).
+
 ### Settings window
 - The Per game tables list a game under every emulator its platform lists, not only the platform's default: Model 2
   games launched from RetroArch by default now show in the Model 2 Emulator's table too.
