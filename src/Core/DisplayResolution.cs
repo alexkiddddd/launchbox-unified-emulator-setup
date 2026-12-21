@@ -213,7 +213,7 @@ public static class DisplayResolution
                 var edenData = EdenInput.DataDirectory(folder);
                 var eden = Path.Combine(edenData, "config", "qt-config.ini");
                 if (File.Exists(eden) && IsLocalDirectory(edenData)
-                    && Apply(eden, text => EdenInput.Display(text, height, choices.Fullscreen, choices.Sharp, choices.QuietExit, choices.Fsr)) is { } edenConfig)
+                    && Apply(eden, text => EdenInput.Display(text, height, choices.Fullscreen, choices.Sharp, choices.QuietExit, choices.Fsr, choices.Docked)) is { } edenConfig)
                     changed.Add(edenConfig);
                 break;
             case "cemu.exe":
@@ -461,4 +461,4 @@ public static class DisplayResolution
 
 /// <summary>The settings window's Dolphin and PCSX2 choices (see <see cref="DisplayResolution.PrepareConsole"/>).</summary>
 public sealed record ConsoleDisplay(bool Fullscreen = true, bool Sharp = true, bool VSync = true, bool QuietExit = true,
-    bool Widescreen = false, bool WidescreenHack = false, bool Fsr = false);
+    bool Widescreen = false, bool WidescreenHack = false, bool Fsr = false, bool Docked = true);

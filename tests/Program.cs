@@ -106,7 +106,11 @@ var cases = new (string Name, Action Run)[]
         var nearest = EdenInput.SetKeys(original, "Renderer", [("scaling_filter", "0")]);
         True(EdenInput.Display(nearest, 1080, true, true, true, fsr: true).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=6"));
         True(EdenInput.Display(nearest, 1080, true, true, true, fsr: false).Replace("\r\n", "\n").Split('\n').Contains("scaling_filter=0"));
-        True(EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool>(), GameControls.Eden).Fsr);
+        var edenDefaults = EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool>(), GameControls.Eden);
+        True(edenDefaults.Fsr && edenDefaults.Docked);
+        // A game set to handheld starts handheld.
+        var handheldGame = EmulatorOptions.Display(PluginSettings.Load(plugin), new Dictionary<string, bool> { ["EdenDocked"] = false }, GameControls.Eden);
+        True(!handheldGame.Docked && EdenInput.Display(original, 1080, true, true, true, docked: false).Replace("\r\n", "\n").Split('\n').Contains("use_docked_mode=0"));
         File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.eden.json"), """{"Enabled":false}""");
         True(!LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]));
     }),

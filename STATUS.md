@@ -30,7 +30,7 @@ with every change that lands on `main`.
 - **Ryujinx**: set up and installed in a test LaunchBox, not yet played with a game.
 - **Eden (Switch)**: pad by position (Switch-mode order taken from Eden's own mapping), keyboard, display options and
   exit. Played on a second PC with an XInput pad (game with update and DLC installed to NAND): borderless full screen
-  with `-f -g` on LaunchBox's command line; Select + Start held closes it. Always starts docked, FSR upscaling option (both not yet tested). Gyro with a Switch-mode pad not yet
+  with `-f -g` on LaunchBox's command line; Select + Start held closes it. Switch mode (docked/handheld) and FSR upscaling options (both not yet tested). Gyro with a Switch-mode pad not yet
   confirmed.
 - **Held Select + Start exit** in PCSX2: written, not yet tested with a game (Dolphin and Supermodel tested).
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1 and

@@ -25,8 +25,9 @@ All notable changes to this project. Dates are when the change was first used in
 ### Eden (Switch)
 - Eden's full screen is borderless, at the desktop's resolution, when the full screen option is on. Full screen itself
   comes from `-f -g` on the emulator's command line in LaunchBox (tested on a second PC).
-- Eden always starts in docked mode, the Switch's higher resolution, even after Home + X or F10 switched the last game
-  to handheld (handheld text looked blurrier in Breath of the Wild).
+- New option **Switch mode**, docked by default and per game: Eden starts docked (the Switch's higher resolution) or
+  handheld as chosen, even after Home + X or F10 switched the last game (handheld text looked blurrier in Breath of
+  the Wild).
 - New option **Sharp upscaling (FSR)**, on by default and per game: Eden enlarges the picture to the screen with AMD
   FSR instead of its default nearest neighbour filter, so games drawn below the screen's resolution (Breath of the
   Wild docked: 900p) keep sharp text. Off leaves Eden's own filter.

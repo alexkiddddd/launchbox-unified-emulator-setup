@@ -166,10 +166,11 @@ public static class EdenInput
     /// Eden's own display and exit settings: its full screen borderless, so at the desktop's resolution (full screen
     /// itself comes from -f on the command line: Eden resets its own start-in-full-screen setting when started with -g
     /// alone), the resolution for this screen (sharp: the screen's height over a docked Switch's 1080 lines, 1x to 4x)
-    /// docked mode, AMD FSR to enlarge the picture to the screen (fsr; off leaves Eden's own filter) and stopping
+    /// docked or handheld mode, AMD FSR to enlarge the picture to the screen (fsr; off leaves Eden's own filter) and stopping
     /// without asking.
     /// </summary>
-    public static string Display(string ini, int height, bool fullscreen, bool sharp, bool quietExit, bool fsr = false)
+    public static string Display(string ini, int height, bool fullscreen, bool sharp, bool quietExit, bool fsr = false,
+        bool docked = true)
     {
         var scale = sharp && height > 0 ? Math.Clamp((int)Math.Round(height / 1080.0), 1, 4) : 1;
         var setup = scale switch { 1 => 3, 2 => 6, 3 => 7, _ => 8 }; // Eden's list: 3 = 1x, 6 = 2x, 7 = 3x, 8 = 4x
@@ -179,8 +180,8 @@ public static class EdenInput
         if (fsr)
             renderer.Add(("scaling_filter", "6")); // Eden's list: 0 nearest neighbour (its default), 1 bilinear, 6 FSR
         var text = SetKeys(ini, "Renderer", renderer);
-        // Docked: the Switch's higher resolution, even after Home + X or F10 switched the last game to handheld.
-        text = SetKeys(text, "System", [("use_docked_mode", "1")]);
+        // Docked (the Switch's higher resolution) or handheld as chosen, even after Home + X or F10 switched the last game.
+        text = SetKeys(text, "System", [("use_docked_mode", docked ? "1" : "0")]);
         return SetKeys(text, "UI", [("confirmStop", quietExit ? "2" : "0")]);
     }
 
