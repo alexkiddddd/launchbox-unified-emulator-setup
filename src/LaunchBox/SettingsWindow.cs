@@ -267,7 +267,8 @@ internal sealed class SettingsWindow : Window
         DockPanel.SetDock(bar, Dock.Top);
         root.Children.Add(bar);
 
-        var info = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 10, 0, 4), TextWrapping = TextWrapping.Wrap };
+        // Room for two lines whatever it says, so pointing at a box doesn't resize the pad above it.
+        var info = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 15, Margin = new Thickness(0, 10, 0, 4), TextWrapping = TextWrapping.Wrap, MinHeight = 42 };
         var note = Note("", new Thickness(0, 0, 0, 0));
         var bottom = new StackPanel();
         bottom.Children.Add(info);
@@ -341,7 +342,7 @@ internal sealed class SettingsWindow : Window
                 SystemControls.CanChange(layout, target, source) ? SystemControls.Actual(remap, source) : source;
             IEnumerable<string> SourcesOf(string target) =>
                 ButtonLayouts.Sources.Where(source => layout.Map.TryGetValue(source, out var targets) && targets.Contains(target));
-            var callouts = drawing.Buttons.Select(id => SourcesOf(id).Select(source => Name(Pad(id, source))).ToList() is { Count: > 0 } names
+            var callouts = drawing.Buttons.Select(id => SourcesOf(id).Select(source => Label(id, Pad(id, source))).ToList() is { Count: > 0 } names
                 ? new Callout(id, [string.Join(" / ", names)]) : new Callout(id, [])).ToList();
             var changed = drawing.Buttons.Where(id => SourcesOf(id).Any(source => Pad(id, source) != source)).ToHashSet();
             foreach (var callout in callouts)
@@ -457,6 +458,15 @@ internal sealed class SettingsWindow : Window
 
         // The player's buttons by the names on their pad (Xbox names until the helper says otherwise; the d-pad by name).
         string Name(string id) => id == "dpad" ? t["Btn.dpad"] : PadNames.Of(kind, id);
+
+        // A pad control as it works for this console button: a stick that moves (the D-pad, the C buttons…) by
+        // its name, not by its click (L3/R3).
+        string Label(string target, string source) => source switch
+        {
+            "ls" when target is not ("l3" or "L3") => t["PadLeftStick"],
+            "rs" when target is not ("r3" or "R3") => t["PadRightStick"],
+            _ => Name(source)
+        };
 
         // A shortcut's button (pad names: select, start, up…) as printed on the player's pad, the d-pad by its arrows.
         string ButtonLabel(string button) => button switch

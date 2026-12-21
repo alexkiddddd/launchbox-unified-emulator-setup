@@ -11,6 +11,8 @@ All notable changes to this project. Dates are when the change was first used in
   `--appendconfig` file, so the last game's pad does not stay.
 
 ### Settings window
+- Buttons tab: pointing at a box no longer resizes the pad, and a stick that moves the D-pad or the C buttons is
+  named as a stick (Left stick / D-pad), not by its click (L3).
 - The plugin's version, with the commit it was built from, shows in the window's title and on the Diagnostics page,
   and each game launch writes it to the log.
 - **Buttons → Plugin shortcuts**: pick an emulator to see on your pad what the plugin adds there, built from the
