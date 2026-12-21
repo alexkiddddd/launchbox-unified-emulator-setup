@@ -11,6 +11,8 @@ All notable changes to this project. Dates are when the change was first used in
   `--appendconfig` file, so the last game's pad does not stay.
 
 ### Settings window
+- The plugin's version, with the commit it was built from, shows in the window's title and on the Diagnostics page,
+  and each game launch writes it to the log.
 - **Buttons → Plugin shortcuts**: pick an emulator to see on your pad what the plugin adds there, built from the
   same tables it writes into each emulator: Select + Start held to close, Start held for the test menu and the right
   face button for Service (Model 2, Supermodel, Triforce), R3 for the light-gun sight, and the Select shortcuts

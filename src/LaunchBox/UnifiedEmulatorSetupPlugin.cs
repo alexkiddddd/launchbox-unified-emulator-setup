@@ -81,7 +81,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     ("--keys " + Model2GunPad.Format(keys) + " --gyro off " + options).TrimEnd()) : null,
                 gyroAim ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
                     ("--keys " + Model2GunPad.Format(keys) + " " + options).TrimEnd()) : null);
-            DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}.");
+            DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}, plugin {PluginVersion.Current}.");
             if (canObserve)
                 RecordKnownIssues(directory, Path.GetFullPath(executable), game);
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "ryujinx.exe" or "cemu.exe" or "eden.exe")

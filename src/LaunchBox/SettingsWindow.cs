@@ -36,7 +36,7 @@ internal sealed class SettingsWindow : Window
         platformModes = settings.Map(RetroArchResolution.ModesKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         platformInteger = settings.Map(RetroArchResolution.IntegerKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         gameShaders = settings.Map(RetroArchVideo.GameShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
-        Title = t["Title"];
+        Title = t["Title"] + " " + PluginVersion.Current;
         Width = 1000;
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -457,6 +457,7 @@ internal sealed class SettingsWindow : Window
     private StackPanel BuildStatus()
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
+        AddLine(t["PluginVersion"], PluginVersion.Current);
         var missing = new[] { PadHelper.FileName, "SDL3.dll" }.Where(file => !File.Exists(Path.Combine(directory, file))).ToList();
         AddLine(t["Helper"], missing.Count == 0 ? t["Sdl3"] : $"{t["Missing"]}: {string.Join(", ", missing)}");
 

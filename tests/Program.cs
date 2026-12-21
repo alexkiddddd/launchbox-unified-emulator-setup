@@ -69,6 +69,13 @@ var cases = new (string Name, Action Run)[]
         File.WriteAllText(Path.Combine(plugin, EmulatorRestore.FileName), "not json");
         True(EmulatorRestore.Paused(plugin).Count == 0);
     }),
+    ("Plugin version: the version and the commit it was built from", () =>
+    {
+        True(PluginVersion.Describe("1.2.0-dev+9bc5e96aabbccdd") == "1.2.0-dev (9bc5e96)");
+        True(PluginVersion.Describe("1.2.0") == "1.2.0" && PluginVersion.Describe(null) == "?");
+        True(PluginVersion.Current.StartsWith("1.2.0-dev", StringComparison.Ordinal));
+        True(Texts.Supported.All(language => Texts.For(language)["PluginVersion"] != "PluginVersion"));
+    }),
     ("Plugin shortcuts per emulator, from the tables written into each emulator", () =>
     {
         var art = new HashSet<string> { "a", "b", "x", "y", "lb", "rb", "lt", "rt", "ls", "rs", "dpad", "view", "menu" };
