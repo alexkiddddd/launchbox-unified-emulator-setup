@@ -40,6 +40,8 @@ with every change that lands on `main`.
   exit. Played on a second PC with an XInput pad (game with update and DLC installed to NAND): borderless full screen
   with `-f -g` on LaunchBox's command line; Select + Start held closes it. Switch mode option (docked/handheld; not yet tested). Gyro with a Switch-mode pad not yet
   confirmed.
+- **Eden builds with SDL3** (pad GUID and binds as SDL3 gives them): unit tested with the pad line from a real log and
+  checked against Eden's source; not yet played with a Switch-mode pad.
 - **Held Select + Start exit** in PCSX2: written, not yet tested with a game (Dolphin and Supermodel tested).
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the later
   zips are built the same way and were not installed separately); a game launch from the

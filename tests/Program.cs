@@ -263,6 +263,24 @@ var cases = new (string Name, Action Run)[]
         True(File.ReadAllText(ini + ".original") == original);
         var once = File.ReadAllText(ini);
         True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro]) && File.ReadAllText(ini) == once);
+        // Newer Eden builds use SDL3, which keeps the Bluetooth bus in the GUID and numbers this pad as SDL's mapping does.
+        True(!EdenInput.UsesSdl3(exe));
+        File.WriteAllText(exe, new string('x', (1 << 20) - 10) + "SDL_JOYSTICK_ENHANCED_REPORTS" + "yy");
+        True(EdenInput.UsesSdl3(exe) && !EdenInput.UsesSdl3(exe + ".missing"));
+        const string pro3 = "0500b7e67e0500000920000000006803\t0\tNintendo Switch Pro Controller\t0500b7e67e0500000920000000006803,*,a:b0,b:b1,back:b4,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,dpup:h0.1,guide:b5,leftshoulder:b9,leftstick:b7,lefttrigger:a4,leftx:a0,lefty:a1,rightshoulder:b10,rightstick:b8,righttrigger:a5,rightx:a2,righty:a3,start:b6,x:b2,y:b3,misc1:b11,crc:e6b7,";
+        True(LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => [], readSdlPads: _ => [pro3]));
+        var lines3 = File.ReadAllLines(ini);
+        const string device3 = "engine:sdl,port:0,guid:050000007e0500000920000000006803";
+        True(lines3.Contains($"player_0_button_a=\"{device3},button:1\"") && lines3.Contains($"player_0_button_y=\"{device3},button:2\"")
+            && lines3.Contains($"player_0_button_r=\"{device3},button:10\"") && lines3.Contains($"player_0_button_plus=\"{device3},button:6\""));
+        True(lines3.Contains($"player_0_button_dup=\"{device3},hat:0,direction:up\"") && lines3.Contains($"player_0_button_dleft=\"{device3},hat:0,direction:left\""));
+        True(lines3.Contains($"player_0_button_zl=\"{device3},axis:4,threshold:0.500000,invert:+\""));
+        True(lines3.Contains($"player_0_rstick=\"{device3},axis_x:2,axis_y:3,invert_x:+,invert_y:+,deadzone:0.150000\""));
+        True(lines3.Contains("player_0_motionleft=\"engine:sdl,motion:0,port:0,guid:050000007e0500000920000000006803\""));
+        // The same pad by cable and by Bluetooth: two GUIDs in SDL3 (port 0 each), one in SDL2 (ports 0 and 1).
+        True(EdenInput.Choose([pro.Replace("0500b7e6", "0300b7e6"), pro3.Replace("\t0\t", "\t1\t")], 1, sdl3: true) is { Port: 0 }
+            && EdenInput.Choose([pro.Replace("0500b7e6", "0300b7e6"), pro3.Replace("\t0\t", "\t1\t")], 1) is { Port: 1 });
+        File.WriteAllText(exe, "");
         // Any other pad takes SDL's mapping: buttons, the d-pad on a hat, triggers on axes, sticks on the mapped axes.
         const string xbox = "03000000de2800000512000000007800\t1\tXbox pad\t03000000de2800000512000000007800,Xbox,a:b0,b:b1,x:b2,y:b3,back:b6,start:b7,leftshoulder:b4,rightshoulder:b5,leftstick:b8,rightstick:b9,dpup:h0.1,dpdown:h0.4,dpleft:h0.8,dpright:h0.2,lefttrigger:a2,righttrigger:a5,leftx:a0,lefty:a1,rightx:a3,righty:a4";
         var xpad = EdenInput.Choose([pro, xbox], 1);

@@ -82,6 +82,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                 gyroAim ? (keys, options) => StartGyroAim(directory, executable, launchTime, game,
                     ("--keys " + Model2GunPad.Format(keys) + " " + options).TrimEnd()) : null);
             DiagnosticLog.Write($"Launch: {Process.GetCurrentProcess().ProcessName} \"{game.Title}\" with {executable}, prepared={prepared}, plugin {PluginVersion.Current}.");
+            if (canObserve && Path.GetFileName(executable).Equals("eden.exe", StringComparison.OrdinalIgnoreCase))
+                DiagnosticLog.Write($"Launch: this Eden reads pads with {(EdenInput.UsesSdl3(executable) ? "SDL3" : "SDL2")}.");
             if (canObserve)
                 RecordKnownIssues(directory, Path.GetFullPath(executable), game);
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "ryujinx.exe" or "cemu.exe" or "eden.exe")

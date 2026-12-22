@@ -160,7 +160,7 @@ public static class LaunchPreparation
                 return false;
             var edenSlot = readSlots?.Invoke()?.Where(slot => slot is >= 0 and < 4).Select(slot => (int?)slot).Min();
             var edenSdl = Path.Combine(directory, "SDL3.dll");
-            var edenPad = readSdlPads is not null && File.Exists(edenSdl) ? EdenInput.Choose(readSdlPads(edenSdl) ?? [], edenSlot) : null;
+            var edenPad = readSdlPads is not null && File.Exists(edenSdl) ? EdenInput.Choose(readSdlPads(edenSdl) ?? [], edenSlot, EdenInput.UsesSdl3(executablePath!)) : null;
             return PrepareEden(edenDirectory, edenPad, controls);
         }
 

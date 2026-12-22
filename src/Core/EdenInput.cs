@@ -7,9 +7,9 @@ namespace UnifiedEmulatorSetup.Core;
 /// <summary>
 /// Eden (Switch, the yuzu family) in any folder, like Ryujinx: player 1 gets RetroArch's controls by position, with a
 /// game's changes from game-controls.json. Eden names a pad by its SDL GUID (CRC zeroed) and binds raw SDL joystick
-/// buttons, hats and axes. The plugin's helper lists the pads with SDL3: pads on SDL's HIDAPI drivers (Switch,
-/// PlayStation) get Eden's own button order, which SDL3 numbers differently; the others take their binds from SDL's
-/// gamepad mapping. With no pad, the plugin's keyboard. Only player 1's input lines in qt-config.ini change; the file as
+/// buttons, hats and axes. The plugin's helper lists the pads with SDL3. Eden builds since May 2026 read pads with SDL3
+/// too, so there every pad takes its GUID and binds from that list. The builds before (and 0.2.1) use SDL2, where pads on
+/// SDL's HIDAPI drivers (Switch, PlayStation) have another GUID and button order. With no pad, the plugin's keyboard. Only player 1's input lines in qt-config.ini change; the file as
 /// it was is kept once as .original.
 /// </summary>
 public static class EdenInput
@@ -60,16 +60,45 @@ public static class EdenInput
             : Path.Combine(appData ?? Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "eden");
     }
 
-    /// <summary>A pad for Eden: its GUID, its number among identical pads, name, HIDAPI or not, and SDL's mapping.</summary>
+    /// <summary>
+    /// Whether this eden.exe reads pads with SDL3 (built into it): it then holds the name of a setting only SDL3 has.
+    /// False when it cannot be read.
+    /// </summary>
+    public static bool UsesSdl3(string executable)
+    {
+        var marker = "SDL_JOYSTICK_ENHANCED_REPORTS"u8;
+        try
+        {
+            using var file = new FileStream(executable, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1);
+            var buffer = new byte[1 << 20];
+            var kept = 0; // the end of the last block, in case the name crosses into the next
+            int read;
+            while ((read = file.Read(buffer, kept, buffer.Length - kept)) > 0)
+            {
+                var filled = buffer.AsSpan(0, kept + read);
+                if (filled.IndexOf(marker) >= 0)
+                    return true;
+                kept = Math.Min(marker.Length - 1, filled.Length);
+                filled[^kept..].CopyTo(buffer);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        return false;
+    }
+
+    /// <summary>
+    /// A pad for Eden: its GUID, its number among identical pads, name, whether it has SDL2's HIDAPI button order, and
+    /// SDL3's mapping.
+    /// </summary>
     public readonly record struct Pad(string Guid, int Port, string Name, bool Hidapi, string Mapping);
 
     /// <summary>
-    /// Eden's GUID for an SDL3 GUID: SDL2's (a HIDAPI pad is always on the USB bus there, see
-    /// <see cref="CemuInput.Sdl2Guid"/>) with the CRC (hex digits 4 to 7) zeroed, as Eden writes it.
+    /// Eden's GUID for an SDL3 GUID, with the CRC (hex digits 4 to 7) zeroed as Eden writes it: the same in an SDL3 build,
+    /// SDL2's in the others (a HIDAPI pad is always on the USB bus there, see <see cref="CemuInput.Sdl2Guid"/>).
     /// </summary>
-    public static string EdenGuid(string sdl3Guid)
+    public static string EdenGuid(string sdl3Guid, bool sdl3 = false)
     {
-        var guid = CemuInput.Sdl2Guid(sdl3Guid.ToLowerInvariant());
+        var guid = sdl3 ? sdl3Guid.ToLowerInvariant() : CemuInput.Sdl2Guid(sdl3Guid.ToLowerInvariant());
         return guid.Length == 32 ? guid[..4] + "0000" + guid[8..] : guid;
     }
 
@@ -77,7 +106,8 @@ public static class EdenInput
     /// The pad for player 1 from the helper's lines ("guid&lt;TAB&gt;XInput player&lt;TAB&gt;name&lt;TAB&gt;mapping",
     /// in SDL's order): the pad on this XInput slot, else the first. Identical pads are numbered in that order.
     /// </summary>
-    public static Pad? Choose(IEnumerable<string> lines, int? slot)
+    /// <param name="sdl3">Eden reads pads with SDL3 (see <see cref="UsesSdl3"/>).</param>
+    public static Pad? Choose(IEnumerable<string> lines, int? slot, bool sdl3 = false)
     {
         var pads = new List<(Pad Pad, int Player)>();
         var seen = new Dictionary<string, int>();
@@ -87,10 +117,10 @@ public static class EdenInput
             if (parts.Length < 3 || !Regex.IsMatch(parts[0], "^[0-9a-fA-F]{32}$")
                 || !int.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var player))
                 continue;
-            var guid = EdenGuid(parts[0]);
+            var guid = EdenGuid(parts[0], sdl3);
             var port = seen.GetValueOrDefault(guid);
             seen[guid] = port + 1;
-            pads.Add((new Pad(guid, port, parts[2].Trim(), guid.Substring(28, 2) == "68", parts.Length > 3 ? parts[3] : ""), player));
+            pads.Add((new Pad(guid, port, parts[2].Trim(), !sdl3 && guid.Substring(28, 2) == "68", parts.Length > 3 ? parts[3] : ""), player));
         }
         if (pads.Count == 0)
             return null;
