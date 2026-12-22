@@ -9,6 +9,10 @@ All notable changes to this project. Dates are when the change was first used in
   Service (key 9), as in the other arcade emulators. The core has these buttons switched off by default, on L2 and R2.
   New option on RetroArch's page, on by default.
 
+### Settings window
+- Buttons tab: the boxes are in two tidy columns beside the pad, each joined to its button by a dotted line of level and
+  45-degree pieces that does not cross the others or go over another button. Buttons nothing presses have no box.
+
 ## [1.2.1] — 2026-12-22
 
 ### Eden (Switch)

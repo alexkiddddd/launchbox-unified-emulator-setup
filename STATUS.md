@@ -26,7 +26,8 @@ with every change that lands on `main`.
 - **Check for updates** (General page): unit tested, the check, the download and the install by the helper tried on a
   copy; not yet used in a real LaunchBox.
 - **Plugin shortcuts picture** (Buttons tab): unit tested against the emulators' tables, seen in LaunchBox.
-- **Buttons tab with boxes beside each button**: seen in LaunchBox.
+- **Buttons tab with boxes in two columns**: placement unit tested, every system looked at in a rendered window; not
+  yet seen in LaunchBox.
 - **System button changes (Buttons tab)**: swap, storage, RetroArch pad file and launch merge unit tested; the
   helper's button reading and the changes in real games not yet tested with a pad.
 - **Model 2 VSync option** (`ForceSync=1`, on by default): setting it by hand fixed judder in Virtua Fighter 2; the

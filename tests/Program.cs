@@ -138,21 +138,34 @@ var cases = new (string Name, Action Run)[]
         True(char.IsDigit(PluginVersion.Current[0]));
         True(Texts.Supported.All(language => Texts.For(language)["PluginVersion"] != "PluginVersion"));
     }),
-    ("Buttons tab callouts: Select/Start above, sticks below, the rest beside the pad", () =>
+    ("Buttons tab callouts: two columns beside the pad, lines that do not cross or go over other buttons", () =>
     {
-        True(CalloutPlacement.SideOf("ps", "select", 250, 100, 600, 400) == CalloutSide.Top);
-        True(CalloutPlacement.SideOf("arcade-fight6", "coin", 400, 100, 600, 335) == CalloutSide.Top);
-        True(CalloutPlacement.SideOf("ps", "l3", 200, 250, 600, 400) == CalloutSide.Bottom);
-        True(CalloutPlacement.SideOf("gc", "C", 400, 250, 600, 400) == CalloutSide.Bottom);
-        True(CalloutPlacement.SideOf("wii", "C", 400, 100, 600, 400) == CalloutSide.Right); // the Nunchuk's C button
-        True(CalloutPlacement.SideOf("ps", "L1", 120, 50, 600, 400) == CalloutSide.Left);
-        True(CalloutPlacement.SideOf("ps", "cro", 450, 200, 600, 400) == CalloutSide.Right);
-        True(CalloutPlacement.SideOf("arcade-gun", "coin", 230, 300, 600, 335) == CalloutSide.Bottom); // low on the gun
-        True(CalloutPlacement.SideOf("arcade-fight6", "lp", 200, 200, 600, 335) == CalloutSide.Right); // not across the stick
-        True(CalloutPlacement.SideOf("arcade-gun", "auxb", 200, 100, 600, 335) == CalloutSide.Left);
-        // Buttons in a row on the right: the outermost gets the top box.
-        True(CalloutPlacement.OrderDown(CalloutSide.Right, 500, 100) < CalloutPlacement.OrderDown(CalloutSide.Right, 400, 102)
-            && CalloutPlacement.OrderDown(CalloutSide.Right, 400, 102) < CalloutPlacement.OrderDown(CalloutSide.Right, 500, 160));
+        True(CalloutPlacement.SideOf("ps", "select", 250, 600) == CalloutSide.Left && CalloutPlacement.SideOf("ps", "start", 350, 600) == CalloutSide.Right);
+        True(CalloutPlacement.SideOf("arcade-fight6", "lp", 200, 600) == CalloutSide.Right); // not across the stick
+        True(CalloutPlacement.SideOf("arcade-fight6", "stick", 100, 600) == CalloutSide.Left);
+        True(CalloutPlacement.SideOf("arcade-gun", "auxb", 200, 600) == CalloutSide.Left);
+        // A diamond of face buttons, a stick and Start, as on most pads.
+        CalloutButton[] pad = [new(450, 100, 16, 16), new(415, 135, 16, 16), new(485, 135, 16, 16), new(450, 170, 16, 16),
+            new(390, 230, 34, 34), new(340, 135, 9, 9), new(470, 30, 40, 12)];
+        CalloutButton[] elsewhere = [new(150, 135, 34, 34)];
+        var links = CalloutPlacement.Column(pad, elsewhere, 646, 34, 10, 0, 400);
+        for (var i = 0; i < pad.Length; i++)
+        {
+            True(links[i].Line[0] == (646, links[i].Start + 17));
+            var (x, y) = links[i].Line[^1];
+            True(Math.Abs(Math.Pow((x - pad[i].X) / pad[i].RadiusX, 2) + Math.Pow((y - pad[i].Y) / pad[i].RadiusY, 2) - 1) < 0.01); // ends on its edge
+            True(!pad.Where((_, j) => j != i).Concat(elsewhere).Any(other => CalloutPlacement.Touches(links[i].Line, other)));
+            for (var j = 0; j < i; j++)
+                True(!CalloutPlacement.Cross(links[i].Line, links[j].Line) && Math.Abs(links[i].Start - links[j].Start) >= 44 - 0.001);
+        }
+        // Two rows of three (a fighting panel): the inner buttons' lines go through the gaps.
+        CalloutButton[] panel = [new(287, 95, 37, 13), new(377, 95, 37, 13), new(275, 175, 25, 25), new(350, 158, 25, 25),
+            new(425, 158, 25, 25), new(275, 248, 25, 25), new(350, 231, 25, 25), new(425, 231, 25, 25)];
+        var lines = CalloutPlacement.Column(panel, [new(120, 200, 56, 56)], 646, 36, 10, 0, 335).Select(link => link.Line).ToList();
+        for (var i = 0; i < panel.Length; i++)
+            True(!panel.Where((_, j) => j != i).Any(other => CalloutPlacement.Touches(lines[i], other))
+                && !lines.Take(i).Any(other => CalloutPlacement.Cross(lines[i], other)));
+        True(CalloutPlacement.Column([], elsewhere, 646, 34, 10, 0, 400).Count == 0);
         // Boxes keep their order, never overlap and stay in range while they fit.
         var spread = CalloutPlacement.Spread([50, 55, 60], [30, 30, 30], 10, 0, 200);
         True(spread.Length == 3 && spread[0] >= 0 && spread[1] >= spread[0] + 40 && spread[2] >= spread[1] + 40);
