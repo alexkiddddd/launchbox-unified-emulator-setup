@@ -38,10 +38,10 @@ with every change that lands on `main`.
 - **Ryujinx**: set up and installed in a test LaunchBox, not yet played with a game.
 - **Eden (Switch)**: pad by position (Switch-mode order taken from Eden's own mapping), keyboard, display options and
   exit. Played on a second PC with an XInput pad (game with update and DLC installed to NAND): borderless full screen
-  with `-f -g` on LaunchBox's command line; Select + Start held closes it. Switch mode option (docked/handheld; not yet tested). Gyro with a Switch-mode pad not yet
-  confirmed.
+  with `-f -g` on LaunchBox's command line; Select + Start held closes it. Switch mode option (docked/handheld; not yet tested).
 - **Eden builds with SDL3** (pad GUID and binds as SDL3 gives them): a Switch-mode pad over Bluetooth works in a game on
-  the second PC (2026-12-22). PlayStation pads and gyro not yet tried there.
+  the second PC (2026-12-22). Its gyro works too (Tears of the
+  Kingdom). PlayStation pads not yet tried there.
 - **Held Select + Start exit** in PCSX2: written, not yet tested with a game (Dolphin and Supermodel tested).
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the later
   zips are built the same way and were not installed separately); a game launch from the
