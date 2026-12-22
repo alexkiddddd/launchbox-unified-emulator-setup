@@ -64,8 +64,9 @@ Detailed behaviour, the files each emulator gets and known limits are in [`docs/
 
 ### Update
 
-**Tools → Unified Emulator Setup → General → Check for updates** (versions after 1.1.0) downloads the latest release and
-installs it when LaunchBox and Big Box close. It asks GitHub only when you press the button. From 1.1.0 or earlier,
+**Tools → Unified Emulator Setup** (versions after 1.1.0) looks for a newer release on GitHub when it opens and offers
+it on the *General* page. **Download and install** installs it when LaunchBox and Big Box close; nothing is downloaded
+before you press it. From 1.1.0 or earlier,
 close LaunchBox and extract the new zip over the old folder; your settings stay.
 
 ### Per-emulator notes

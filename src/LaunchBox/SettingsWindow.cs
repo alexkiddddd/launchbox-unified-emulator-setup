@@ -210,9 +210,11 @@ internal sealed class SettingsWindow : Window
         return panel;
     }
 
+    private static (PluginRelease? Release, DateTime At)? lastCheck;
+
     /// <summary>
-    /// The plugin's version and its updates: GitHub is asked only when the button is pressed, a newer version shows
-    /// its notes, and once downloaded it is installed when LaunchBox and Big Box close (see <see cref="PluginUpdate"/>).
+    /// The plugin's version and its updates: GitHub is asked when the window opens (its answer is kept for an hour) and
+    /// when the button is pressed; a newer version shows its notes and an install button in its place, and once downloaded it is installed when LaunchBox and Big Box close (see <see cref="PluginUpdate"/>).
     /// </summary>
     private StackPanel UpdateSection()
     {
@@ -237,23 +239,21 @@ internal sealed class SettingsWindow : Window
         foreach (var element in new UIElement[] { line, state, notes, buttons })
             section.Children.Add(element);
         PluginRelease? found = null;
-        Show(PluginUpdate.Pending(directory) is { } waiting ? t.Format("UpdateReady", waiting) : t["UpdateHelp"]);
-
-        check.Click += async (_, _) => await Try(async http =>
+        if (PluginUpdate.Pending(directory) is { } waiting)
+            Show(t.Format("UpdateReady", waiting));
+        else
         {
             Show(t["UpdateChecking"]);
-            var latest = await PluginUpdate.LatestAsync(http);
-            var order = latest is null ? 0 : PluginUpdate.Compare(latest.Version, PluginVersion.Current);
-            found = order > 0 ? latest : null;
-            DiagnosticLog.Write($"Update: the latest published version is {latest?.Version ?? "unknown"}.");
-            if (found is not null)
+            var asked = false;
+            Loaded += async (_, _) =>
             {
-                notes.Text = PluginUpdate.PlainNotes(found.Notes);
-                install.Content = t.Format("UpdateInstall", (found.Size / 1048576.0).ToString("0.0", CultureInfo.CurrentCulture));
-            }
-            Show(latest is null ? t.Format("UpdateFailed", "GitHub") : found is not null ? t.Format("UpdateFound", found.Version)
-                : order < 0 ? t.Format("UpdateAhead", latest.Version) : t["UpdateLatest"]);
-        });
+                if (asked)
+                    return;
+                asked = true;
+                await Check(quiet: true);
+            };
+        }
+        check.Click += async (_, _) => await Check(quiet: false);
         install.Click += async (_, _) => await Try(async http =>
         {
             var release = found!;
@@ -277,10 +277,30 @@ internal sealed class SettingsWindow : Window
         {
             PluginUpdate.Cancel(directory);
             DiagnosticLog.Write("Update: cancelled.");
-            Show(t["UpdateHelp"]);
             return Task.CompletedTask;
-        });
+        }, then: () => Check(quiet: true));
         return section;
+
+        // Quiet (the window has just opened): with no internet it says so in the note, with no error.
+        Task Check(bool quiet) => Try(async http =>
+        {
+            Show(t["UpdateChecking"]);
+            var kept = quiet && lastCheck is { } last && DateTime.UtcNow - last.At < TimeSpan.FromHours(1);
+            var latest = kept ? lastCheck!.Value.Release : await PluginUpdate.LatestAsync(http);
+            if (!kept)
+                lastCheck = (latest, DateTime.UtcNow);
+            var order = latest is null ? 0 : PluginUpdate.Compare(latest.Version, PluginVersion.Current);
+            found = order > 0 ? latest : null;
+            if (!kept)
+                DiagnosticLog.Write($"Update: the latest published version is {latest?.Version ?? "unknown"}.");
+            if (found is not null)
+            {
+                notes.Text = PluginUpdate.PlainNotes(found.Notes);
+                install.Content = t.Format("UpdateInstall", (found.Size / 1048576.0).ToString("0.0", CultureInfo.CurrentCulture));
+            }
+            Show(latest is null ? t.Format("UpdateFailed", "GitHub") : found is not null ? t.Format("UpdateFound", found.Version)
+                : order < 0 ? t.Format("UpdateAhead", latest.Version) : t["UpdateLatest"]);
+        }, quiet);
 
         void Show(string text)
         {
@@ -292,21 +312,24 @@ internal sealed class SettingsWindow : Window
             cancel.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
         }
 
-        async Task Try(Func<System.Net.Http.HttpClient, Task> work)
+        async Task Try(Func<System.Net.Http.HttpClient, Task> work, bool quiet = false, Func<Task>? then = null)
         {
             buttons.IsEnabled = false;
             try
             {
-                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(quiet ? 10 : 60) };
                 await work(http);
             }
             catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or IOException
                 or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
             {
                 DiagnosticLog.Write($"Update: {ex.Message}");
-                Show(t.Format("UpdateFailed", ex.Message));
+                Show(quiet ? t["UpdateOffline"] : t.Format("UpdateFailed", ex.Message));
+                then = null;
             }
             buttons.IsEnabled = true;
+            if (then is not null)
+                await then();
         }
     }
 

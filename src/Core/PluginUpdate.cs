@@ -8,7 +8,7 @@ namespace UnifiedEmulatorSetup.Core;
 public sealed record PluginRelease(string Version, string Notes, string PageUrl, string ZipUrl, long Size, string Sha256);
 
 /// <summary>
-/// Updates from the plugin's own GitHub releases, only when the player asks. The zip waits beside the plugin until
+/// Updates from the plugin's own GitHub releases, downloaded only when the player asks. The zip waits beside the plugin until
 /// LaunchBox and Big Box are closed (they lock the plugin's files); the helper, run from a copy outside the plugin's
 /// folder, then swaps the files. The player's settings are never in the zip's reach (see <see cref="Allowed"/>).
 /// </summary>

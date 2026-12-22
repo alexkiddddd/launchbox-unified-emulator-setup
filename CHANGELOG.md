@@ -11,8 +11,8 @@ All notable changes to this project. Dates are when the change was first used in
   `--appendconfig` file, so the last game's pad does not stay.
 
 ### Settings window
-- **General → Check for updates** asks GitHub for the latest published version, only when pressed. A newer one shows
-  its notes and can be downloaded there (checked against GitHub's SHA-256); it is installed when LaunchBox and Big Box
+- The settings window asks GitHub for the latest published version when it opens (**General → Check for updates** asks
+  again). A newer one shows its notes and an install button there (checked against GitHub's SHA-256); it is installed when LaunchBox and Big Box
   close, all files or none, and the settings stay. Works for updates from this version on.
 - RetroArch's page matches the other emulators': the video driver and PGXP are on **Default**, and the Picture tab is
   now **Per platform** (shader, 3D resolution and integer scaling), next to **Per game**.
