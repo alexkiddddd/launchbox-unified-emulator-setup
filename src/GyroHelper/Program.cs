@@ -20,6 +20,8 @@ using UnifiedEmulatorSetup.Core;
 //     half way down the picture's lower half, where the reel's mouse binding reads it as still (0x80).
 //   --navigate <Big Box pid> --sdl <emulator exe whose SDL2.dll to use> --root <LaunchBox folder>
 //     Turns the pad into Big Box's keyboard keys while Big Box owns the foreground. Exits with Big Box.
+//   --install-update <plugin folder>
+//     Installs the update waiting there once LaunchBox and Big Box are closed (see UpdateInstaller).
 //   --exit-pad <emulator pid>
 //     Back + Start on any pad SDL3 reads (Switch-mode pads included) closes the emulator while it owns the foreground
 //     (Cemu, Ryujinx: they have no exit button of their own). Exits with the emulator.
@@ -27,6 +29,20 @@ using UnifiedEmulatorSetup.Core;
 const int RightStick = 8, DpadUp = 11, DpadDown = 12, DpadLeft = 13, DpadRight = 14;
 var directory = AppContext.BaseDirectory;
 var log = Path.Combine(directory, "unified-emulator-setup.log");
+if (args is ["--install-update", var updated])
+{
+    // Started from a copy outside the plugin's folder; the log stays the plugin's.
+    log = Path.Combine(updated, "unified-emulator-setup.log");
+    try
+    {
+        return UnifiedEmulatorSetup.PadHelper.UpdateInstaller.Run(updated, Write);
+    }
+    catch (Exception ex)
+    {
+        Write($"Update: failed with {ex.GetType().Name}: {ex.Message}");
+        return 1;
+    }
+}
 if (args is ["--notice", var notice])
 {
     // Shows the on-screen notice once, to check how it looks.

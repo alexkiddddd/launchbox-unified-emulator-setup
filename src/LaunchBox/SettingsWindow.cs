@@ -198,6 +198,7 @@ internal sealed class SettingsWindow : Window
     private StackPanel BuildSwitches(IReadOnlyList<(string Key, bool Default)> list)
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
+        panel.Children.Add(UpdateSection());
         foreach (var (key, _) in list)
         {
             var box = new CheckBox { Content = t[key], IsChecked = settings.Get(key), FontWeight = FontWeights.SemiBold };
@@ -207,6 +208,106 @@ internal sealed class SettingsWindow : Window
         }
         panel.Children.Add(Note(t["AppliesNextGame"], new Thickness(0, 4, 0, 0)));
         return panel;
+    }
+
+    /// <summary>
+    /// The plugin's version and its updates: GitHub is asked only when the button is pressed, a newer version shows
+    /// its notes, and once downloaded it is installed when LaunchBox and Big Box close (see <see cref="PluginUpdate"/>).
+    /// </summary>
+    private StackPanel UpdateSection()
+    {
+        var section = new StackPanel { Margin = new Thickness(0, 0, 0, 16) };
+        var line = new TextBlock { TextWrapping = TextWrapping.Wrap };
+        line.Inlines.Add(new System.Windows.Documents.Run(t["PluginVersion"] + ": ") { FontWeight = FontWeights.SemiBold });
+        line.Inlines.Add(new System.Windows.Documents.Run(PluginVersion.Current));
+        var state = Note("", new Thickness(0, 4, 0, 0));
+        var notes = new TextBox
+        {
+            IsReadOnly = true, TextWrapping = TextWrapping.Wrap, MaxHeight = 190, Padding = new Thickness(6), Margin = new Thickness(0, 6, 0, 0),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        };
+        Button Make(string text) => new() { Content = text, Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(10, 2, 10, 2) };
+        var check = Make(t["UpdateCheck"]);
+        var install = Make("");
+        var page = Make(t["UpdatePage"]);
+        var cancel = Make(t["UpdateCancel"]);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
+        foreach (var button in new[] { check, install, page, cancel })
+            buttons.Children.Add(button);
+        foreach (var element in new UIElement[] { line, state, notes, buttons })
+            section.Children.Add(element);
+        PluginRelease? found = null;
+        Show(PluginUpdate.Pending(directory) is { } waiting ? t.Format("UpdateReady", waiting) : t["UpdateHelp"]);
+
+        check.Click += async (_, _) => await Try(async http =>
+        {
+            Show(t["UpdateChecking"]);
+            var latest = await PluginUpdate.LatestAsync(http);
+            var order = latest is null ? 0 : PluginUpdate.Compare(latest.Version, PluginVersion.Current);
+            found = order > 0 ? latest : null;
+            DiagnosticLog.Write($"Update: the latest published version is {latest?.Version ?? "unknown"}.");
+            if (found is not null)
+            {
+                notes.Text = PluginUpdate.PlainNotes(found.Notes);
+                install.Content = t.Format("UpdateInstall", (found.Size / 1048576.0).ToString("0.0", CultureInfo.CurrentCulture));
+            }
+            Show(latest is null ? t.Format("UpdateFailed", "GitHub") : found is not null ? t.Format("UpdateFound", found.Version)
+                : order < 0 ? t.Format("UpdateAhead", latest.Version) : t["UpdateLatest"]);
+        });
+        install.Click += async (_, _) => await Try(async http =>
+        {
+            var release = found!;
+            Show(t["UpdateDownloading"]);
+            await PluginUpdate.DownloadAsync(http, release, directory);
+            if (!PadHelper.StartUpdate(directory))
+            {
+                PluginUpdate.Cancel(directory);
+                throw new IOException(PadHelper.FileName);
+            }
+            found = null;
+            DiagnosticLog.Write($"Update: version {release.Version} downloaded; it is installed when LaunchBox and Big Box close.");
+            Show(t.Format("UpdateReady", release.Version));
+        });
+        page.Click += (_, _) =>
+        {
+            if (found is not null)
+                Open(found.PageUrl);
+        };
+        cancel.Click += async (_, _) => await Try(_ =>
+        {
+            PluginUpdate.Cancel(directory);
+            DiagnosticLog.Write("Update: cancelled.");
+            Show(t["UpdateHelp"]);
+            return Task.CompletedTask;
+        });
+        return section;
+
+        void Show(string text)
+        {
+            state.Text = text;
+            var pending = PluginUpdate.Pending(directory) is not null;
+            foreach (var element in new UIElement[] { notes, install, page })
+                element.Visibility = found is not null && !pending ? Visibility.Visible : Visibility.Collapsed;
+            check.Visibility = found is null && !pending ? Visibility.Visible : Visibility.Collapsed;
+            cancel.Visibility = pending ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        async Task Try(Func<System.Net.Http.HttpClient, Task> work)
+        {
+            buttons.IsEnabled = false;
+            try
+            {
+                using var http = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+                await work(http);
+            }
+            catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or IOException
+                or InvalidDataException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            {
+                DiagnosticLog.Write($"Update: {ex.Message}");
+                Show(t.Format("UpdateFailed", ex.Message));
+            }
+            buttons.IsEnabled = true;
+        }
     }
 
     /// <summary>Shows a console's pad (or an arcade panel) with a box per button naming the player's button that presses it.</summary>

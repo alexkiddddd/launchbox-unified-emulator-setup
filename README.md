@@ -62,6 +62,12 @@ Detailed behaviour, the files each emulator gets and known limits are in [`docs/
    options (and a *Per game* list where an option can differ per game); *Diagnostics* lists the connected pads and
    whether the plugin files are present.
 
+### Update
+
+**Tools → Unified Emulator Setup → General → Check for updates** (versions after 1.1.0) downloads the latest release and
+installs it when LaunchBox and Big Box close. It asks GitHub only when you press the button. From 1.1.0 or earlier,
+close LaunchBox and extract the new zip over the old folder; your settings stay.
+
 ### Per-emulator notes
 
 - **Dolphin, PCSX2, Ryujinx, Eden, Cemu, Model 2 Emulator, Supermodel** are recognised by their executable (and, for the arcade

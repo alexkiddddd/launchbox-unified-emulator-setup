@@ -22,6 +22,11 @@ public sealed class BigBoxNavigationPlugin : ISystemEventsPlugin
             foreach (var renamed in OldPluginNames.Migrate(pluginDirectory))
                 DiagnosticLog.Write($"Setup: old settings file renamed to {Path.GetFileName(renamed)}.");
             RetroArchSetup.Ensure(pluginDirectory);
+            // An update the player asked for that did not get installed (the PC was turned off): it waits again.
+            if (PluginUpdate.Pending(pluginDirectory) is not null)
+                PadHelper.StartUpdate(pluginDirectory);
+            else
+                PluginUpdate.Clean(pluginDirectory);
         }
         if (eventType == SystemEventTypes.BigBoxStartupCompleted)
             Start();

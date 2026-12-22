@@ -23,6 +23,8 @@ with every change that lands on `main`.
   switch per emulator; dark Windows theme. Tested on a second PC. The Vulkan driver choice works with Slang shaders.
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.
+- **Check for updates** (General page): unit tested, the GitHub check and the install by the helper tried on a copy;
+  the whole path from a real published version waits for the next release.
 - **Plugin shortcuts picture** (Buttons tab): unit tested against the emulators' tables, seen in LaunchBox.
 - **Buttons tab with boxes beside each button**: seen in LaunchBox.
 - **System button changes (Buttons tab)**: swap, storage, RetroArch pad file and launch merge unit tested; the

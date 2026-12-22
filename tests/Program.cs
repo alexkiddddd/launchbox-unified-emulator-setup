@@ -6,6 +6,68 @@ var fixture = Path.Combine(AppContext.BaseDirectory, "Fixtures");
 var directory = Directory.CreateTempSubdirectory("unified-emulator-setup-");
 var cases = new (string Name, Action Run)[]
 {
+    ("Plugin updates: the latest release, checked, kept waiting and swapped in whole, never the player's files", () =>
+    {
+        const string repo = "https://github.com/alexkiddddd/launchbox-unified-emulator-setup/releases/";
+        True(PluginUpdate.Compare("1.2.0", "1.1.0+abc") > 0 && PluginUpdate.Compare("1.2.0", "1.1.0 (3be9ba3)") > 0
+            && PluginUpdate.Compare("1.2.0", "1.2.0 (3be9ba3)") == 0 && PluginUpdate.Compare("1.2.0", "1.2.0-dev (abc)") > 0
+            && PluginUpdate.Compare("1.1.0", "1.2.0-dev+abc") < 0 && PluginUpdate.Compare("1.2.0", "1.2.0+a-b") == 0
+            && PluginUpdate.Compare("1.10.0", "1.9.0") > 0 && PluginUpdate.Compare("?", "1.0.0") == 0);
+        byte[] Zip(params string[] names)
+        {
+            using var stream = new MemoryStream();
+            using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, true))
+                foreach (var name in names)
+                    using (var writer = new StreamWriter(zip.CreateEntry(name).Open()))
+                        writer.Write("new");
+            return stream.ToArray();
+        }
+        string Json(byte[] zip, string url, string? sha = null) => $$"""
+            {"tag_name":"v1.2.0","html_url":"{{repo}}tag/v1.2.0","body":"## Notes\n- **One**","assets":[{"name":"notes.txt"},
+            {"name":"UnifiedEmulatorSetup-v1.2.0.zip","size":{{zip.Length}},"digest":"sha256:{{sha ?? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(zip))}}","browser_download_url":"{{url}}"}]}
+            """;
+        const string f = "UnifiedEmulatorSetup/";
+        string[] whole = [f + "UnifiedEmulatorSetup.LaunchBox.dll", f + "UnifiedEmulatorSetup.Core.dll", f + "UnifiedEmulatorSetup.PadHelper.exe",
+            f + "art/snes.svg", f + "LICENSE.txt", f + "unified-emulator-setup.json", f + "system-controls.json", f + "UnifiedEmulatorSetup.x/../../out.dll", f + "../evil.txt", "other.dll"];
+        var good = Zip(whole);
+        var url = repo + "download/v1.2.0/UnifiedEmulatorSetup-v1.2.0.zip";
+        True(PluginUpdate.Parse(Json(good, "https://example.com/x.zip")) is null);
+        var release = PluginUpdate.Parse(Json(good, url))!;
+        True(release.Version == "1.2.0" && release.Size == good.Length && PluginUpdate.PlainNotes(release.Notes) == "Notes" + Environment.NewLine + "• One");
+
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "update", "Plugins", "UnifiedEmulatorSetup")).FullName;
+        string At(string name) => Path.Combine(plugin, name);
+        foreach (var name in new[] { "UnifiedEmulatorSetup.LaunchBox.dll", "UnifiedEmulatorSetup.Core.dll", "UnifiedEmulatorSetup.PadHelper.exe", "unified-emulator-setup.json" })
+            File.WriteAllText(At(name), "old");
+        using var http = new HttpClient(new Answers(good));
+        // A file that is not the one GitHub describes never waits.
+        Throws<InvalidDataException>(() => PluginUpdate.DownloadAsync(http, release with { Sha256 = "00" }, plugin).GetAwaiter().GetResult());
+        True(PluginUpdate.Pending(plugin) is null && PluginUpdate.Install(plugin) is null);
+        PluginUpdate.DownloadAsync(http, release, plugin).GetAwaiter().GetResult();
+        True(PluginUpdate.Pending(plugin) == "1.2.0" && File.ReadAllText(At("UnifiedEmulatorSetup.Core.dll")) == "old");
+        PluginUpdate.Cancel(plugin);
+        True(PluginUpdate.Pending(plugin) is null && !File.Exists(At(PluginUpdate.ZipName)));
+
+        // A file in use: everything goes back, and the update still waits.
+        PluginUpdate.DownloadAsync(http, release, plugin).GetAwaiter().GetResult();
+        using (File.Open(At("UnifiedEmulatorSetup.PadHelper.exe"), FileMode.Open, FileAccess.Read, FileShare.Read))
+            Throws<IOException>(() => PluginUpdate.Install(plugin));
+        True(File.ReadAllText(At("UnifiedEmulatorSetup.LaunchBox.dll")) == "old" && File.ReadAllText(At("UnifiedEmulatorSetup.PadHelper.exe")) == "old"
+            && !Directory.GetFiles(plugin, "*" + PluginUpdate.OldSuffix).Any() && PluginUpdate.Pending(plugin) == "1.2.0");
+        True(PluginUpdate.Install(plugin) == "1.2.0" && PluginUpdate.Pending(plugin) is null);
+        True(new[] { "UnifiedEmulatorSetup.LaunchBox.dll", "UnifiedEmulatorSetup.Core.dll", "UnifiedEmulatorSetup.PadHelper.exe", "LICENSE.txt" }.All(name => File.ReadAllText(At(name)) == "new")
+            && File.Exists(At(Path.Combine("art", "snes.svg"))));
+        True(File.ReadAllText(At("unified-emulator-setup.json")) == "old" && !File.Exists(At("system-controls.json")) && !File.Exists(At("other.dll"))
+            && !File.Exists(Path.Combine(plugin, "..", "evil.txt")) && !File.Exists(Path.Combine(plugin, "..", "out.dll"))
+            && !Directory.GetFiles(plugin, "*" + PluginUpdate.OldSuffix).Any() && !File.Exists(At(PluginUpdate.ZipName)));
+
+        // A zip that is not the whole plugin changes nothing.
+        var part = Zip(f + "UnifiedEmulatorSetup.Core.dll");
+        using var partial = new HttpClient(new Answers(part));
+        PluginUpdate.DownloadAsync(partial, PluginUpdate.Parse(Json(part, url))!, plugin).GetAwaiter().GetResult();
+        Throws<InvalidDataException>(() => PluginUpdate.Install(plugin));
+        True(Texts.Supported.All(language => Texts.For(language)["UpdateReady"].Contains("{0}")));
+    }),
     ("RetroArch on a new install: any RetroArch, --appendconfig added once, the overlay emptied while off", () =>
     {
         const string overlay = @"D:\LB\Plugins\UnifiedEmulatorSetup\unified-emulator-setup.input.cfg";
@@ -2664,3 +2726,17 @@ static void Reject(Action action)
     throw new InvalidOperationException("Expected InvalidDataException.");
 }
 
+
+static void Throws<T>(Action action) where T : Exception
+{
+    try { action(); }
+    catch (T) { return; }
+    throw new InvalidOperationException($"Expected {typeof(T).Name}.");
+}
+
+/// <summary>Answers every request with the same bytes: no test goes to the network.</summary>
+sealed class Answers(byte[] body) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancel) =>
+        Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+}

@@ -70,5 +70,41 @@ internal static class PadHelper
         }
     }
 
+    /// <summary>
+    /// Starts the helper that installs the waiting update once LaunchBox and Big Box close, from a copy in the
+    /// temporary folder: the plugin's own helper is one of the files replaced. False when it could not start.
+    /// </summary>
+    internal static bool StartUpdate(string pluginDirectory)
+    {
+        var copy = Path.Combine(Path.GetTempPath(), "UnifiedEmulatorSetup-update");
+        try
+        {
+            Directory.CreateDirectory(copy);
+            foreach (var file in Core.PluginUpdate.HelperFiles)
+                File.Copy(Path.Combine(pluginDirectory, file), Path.Combine(copy, file), overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The copy in use is a helper already waiting for this folder.
+            DiagnosticLog.Write($"Update: helper not copied: {ex.Message}");
+            return ex is not FileNotFoundException && Process.GetProcessesByName(Path.GetFileNameWithoutExtension(FileName))
+                .Any(process => { using (process) try { return process.MainModule?.FileName == Path.Combine(copy, FileName); } catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { return false; } });
+        }
+        try
+        {
+            using var started = Process.Start(new ProcessStartInfo(Path.Combine(copy, FileName))
+            {
+                UseShellExecute = true, WindowStyle = ProcessWindowStyle.Hidden, WorkingDirectory = copy,
+                Arguments = "--install-update " + Quote(pluginDirectory)
+            });
+            return started is not null;
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            DiagnosticLog.Write($"Update: helper not started: {ex.Message}");
+            return false;
+        }
+    }
+
     internal static string Quote(string value) => "\"" + value.Replace("\"", "'") + "\"";
 }

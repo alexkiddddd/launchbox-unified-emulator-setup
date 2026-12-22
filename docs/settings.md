@@ -8,7 +8,7 @@ The window has a list on the left and the chosen page on the right, like LaunchB
 
 | Page | What it does |
 | --- | --- |
-| **General** | The switches for every emulator: set up the controller, Select shortcuts, Big Box navigation. |
+| **General** | The plugin's version with **Check for updates**, and the switches for every emulator: set up the controller, Select shortcuts, Big Box navigation. |
 | **Emulators → *each emulator*** | Only the emulators LaunchBox has. The page shows the platforms LaunchBox runs on it, whether the plugin has it set up, its options (*Default*, with *Restore originals*) and a *Per game* list (Default / Yes / No, with a Platform column) that also opens each game's *Buttons…* list. |
 | **Controller → Buttons** | Pick *Systems* (consoles and arcade panels) or *Plugin shortcuts* at the top. The system's pad (or the arcade panel) is drawn with a box beside each button naming the button on your pad that presses it (dashed: none); Select/Start sit above it, the analogue sticks below. Point at a box or a button for its full name. Click a box, then press a button on your controller to give it that console button (the two swap; changed boxes are orange, *Reset this system* undoes them); every game of the system uses it from the next launch. The boxes use your pad's own names (Switch, PlayStation or Xbox). *Plugin shortcuts* lists what the plugin adds to your pad in each emulator (Select + Start held to close, Start held for the test menu, the Select shortcuts, the light-gun sight buttons). |
 | **Controller → Keyboard** | The keyboard keys shared by all non-RetroArch emulators. |
