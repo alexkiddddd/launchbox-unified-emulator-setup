@@ -135,7 +135,7 @@ var cases = new (string Name, Action Run)[]
     {
         True(PluginVersion.Describe("1.2.0-dev+9bc5e96aabbccdd") == "1.2.0-dev (9bc5e96)");
         True(PluginVersion.Describe("1.2.0") == "1.2.0" && PluginVersion.Describe(null) == "?");
-        True(PluginVersion.Current.StartsWith("1.2.0-dev", StringComparison.Ordinal));
+        True(char.IsDigit(PluginVersion.Current[0]));
         True(Texts.Supported.All(language => Texts.For(language)["PluginVersion"] != "PluginVersion"));
     }),
     ("Buttons tab callouts: Select/Start above, sticks below, the rest beside the pad", () =>

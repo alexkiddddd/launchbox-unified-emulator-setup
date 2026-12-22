@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-19 · Current release: **1.1.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-22 · Current release: **1.2.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -23,8 +23,8 @@ with every change that lands on `main`.
   switch per emulator; dark Windows theme. Tested on a second PC. The Vulkan driver choice works with Slang shaders.
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.
-- **Check for updates** (General page): unit tested, the GitHub check and the install by the helper tried on a copy;
-  the whole path from a real published version waits for the next release.
+- **Check for updates** (General page): unit tested, the check, the download and the install by the helper tried on a
+  copy; not yet used in a real LaunchBox.
 - **Plugin shortcuts picture** (Buttons tab): unit tested against the emulators' tables, seen in LaunchBox.
 - **Buttons tab with boxes beside each button**: seen in LaunchBox.
 - **System button changes (Buttons tab)**: swap, storage, RetroArch pad file and launch merge unit tested; the
@@ -41,8 +41,8 @@ with every change that lands on `main`.
   with `-f -g` on LaunchBox's command line; Select + Start held closes it. Switch mode option (docked/handheld; not yet tested). Gyro with a Switch-mode pad not yet
   confirmed.
 - **Held Select + Start exit** in PCSX2: written, not yet tested with a game (Dolphin and Supermodel tested).
-- **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the 1.0.1 and
-  1.1.0 zips are built the same way and were not installed separately); a game launch from the
+- **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the later
+  zips are built the same way and were not installed separately); a game launch from the
   zip install has not been tried yet.
 
 ## To do

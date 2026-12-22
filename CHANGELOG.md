@@ -4,6 +4,8 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+## [1.2.0] — 2026-12-22
+
 ### Restore originals
 - Each emulator's page has **Restore originals**: after listing the files and asking, it puts back the `.original`
   copies the plugin kept before its first change to each file, and pauses the emulator, so the plugin leaves it and
@@ -12,8 +14,8 @@ All notable changes to this project. Dates are when the change was first used in
 
 ### Settings window
 - The settings window asks GitHub for the latest published version when it opens (**General → Check for updates** asks
-  again). A newer one shows its notes and an install button there (checked against GitHub's SHA-256); it is installed when LaunchBox and Big Box
-  close, all files or none, and the settings stay. Works for updates from this version on.
+  again). A newer one shows its notes and an install button there (checked against GitHub's SHA-256); it is
+  installed when LaunchBox and Big Box close, all files or none, and the settings stay. Works for updates from this version on.
 - RetroArch's page matches the other emulators': the video driver and PGXP are on **Default**, and the Picture tab is
   now **Per platform** (shader, 3D resolution and integer scaling), next to **Per game**.
 - Shaders: "All cores" is now "All platforms", and "Don't change" says what applies instead: RetroArch's own, or the
@@ -41,6 +43,8 @@ All notable changes to this project. Dates are when the change was first used in
   d-pad and analogue pedals do not move.
 - The boxes and the shortcut list use the names on your pad: B/A/Y/X, L/R/ZL/ZR and −/+ on a Switch-mode pad,
   ✕○□△ and L1/R1/L2/R2 on a PlayStation pad, Xbox names otherwise. Buttons still go by position.
+- The Per game tables list a game under every emulator its platform lists, not only the platform's default: Model 2
+  games launched from RetroArch by default now show in the Model 2 Emulator's table too.
 
 ### Arcade test menu
 - Start held alone for 2 s opens the test menu in the Model 2 Emulator, Supermodel and Dolphin's Triforce games
@@ -66,10 +70,6 @@ All notable changes to this project. Dates are when the change was first used in
 - New option **Switch mode**, docked by default and per game: Eden starts docked (the Switch's higher resolution) or
   handheld as chosen, even after Home + X or F10 switched the last game (handheld text looked blurrier in Breath of
   the Wild).
-
-### Settings window
-- The Per game tables list a game under every emulator its platform lists, not only the platform's default: Model 2
-  games launched from RetroArch by default now show in the Model 2 Emulator's table too.
 
 ### RetroArch
 - The Per platform tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
