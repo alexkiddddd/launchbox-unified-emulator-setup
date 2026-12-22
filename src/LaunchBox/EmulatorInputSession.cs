@@ -79,14 +79,14 @@ internal static class EmulatorInputSession
                 }
             var escape = GetAsyncKeyState(EscapeKey) < 0;
             var front = OwnsForeground(process.Id);
-            if (testHold && test.Update(start && front, select, Environment.TickCount64) && TestHold.TryTakeGate())
+            if (testHold && test.Update(start && front, select, Environment.TickCount64) && front && TestHold.TryTakeGate())
             {
-                DiagnosticLog.Write("Start held: pressing Test.");
+                DiagnosticLog.Write("Start: pressing Test.");
                 SendDirectInputKey(TestHold.TestKey, released: false);
                 Thread.Sleep(80);
                 SendDirectInputKey(TestHold.TestKey, released: true);
             }
-            if (testHold && test.Service(start, east && front, Environment.TickCount64) && TestHold.TryTakeServiceGate())
+            if (testHold && test.Service(start, east && front, Environment.TickCount64) && front && TestHold.TryTakeServiceGate())
             {
                 DiagnosticLog.Write("Right button in the test menu: pressing Service.");
                 SendDirectInputKey(TestHold.ServiceKey, released: false);

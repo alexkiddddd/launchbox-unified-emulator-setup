@@ -296,7 +296,7 @@ try
                 if (!(stickMode && xinputPad) && testHold?.Update(pressed.Contains("start"), pressed.Contains("select"), now) == true
                     && TestHold.TryTakeGate())
                 {
-                    Write("Gyro aim: Start held, pressing Test.");
+                    Write("Gyro aim: Start, pressing Test.");
                     Win32.SendDirectInputKey(TestHold.TestKey, released: false);
                     Thread.Sleep(80);
                     Win32.SendDirectInputKey(TestHold.TestKey, released: true);

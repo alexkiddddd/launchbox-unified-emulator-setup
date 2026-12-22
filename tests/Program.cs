@@ -610,6 +610,20 @@ var cases = new (string Name, Action Run)[]
         True(!hold.Service(false, true, 64100) && !hold.Service(false, false, 64200)); // 30 s unused: back to the game
         True(!hold.Update(true, false, 70000) && hold.Update(true, false, 72000)    // Test again: the menu is back
             && !hold.Service(false, true, 72100) && hold.Service(false, false, 72200));
+        // In the open menu a short press of Start chooses (Test), on release; each keeps the menu open.
+        True(!hold.Update(false, false, 72300) && !hold.Update(true, false, 73000) && hold.Update(false, false, 73150)
+            && !hold.Update(false, false, 73200));
+        True(!hold.Update(true, false, 102000) && hold.Update(false, false, 102100));
+        // Held in the menu: once, not again when let go.
+        True(!hold.Update(true, false, 103000) && hold.Update(true, false, 105000) && !hold.Update(false, false, 105100));
+        // The exit's chord is never Test, and a coin closes the menu: Start is the game's again until held.
+        True(!hold.Update(true, false, 106000) && !hold.Update(true, true, 106100) && !hold.Update(false, true, 106200) && !hold.Update(false, false, 106300));
+        True(!hold.Update(true, false, 107000) && !hold.Update(false, false, 107100)
+            && !hold.Service(false, true, 107200) && !hold.Service(false, false, 107300));
+        True(!hold.Update(true, false, 108000) && hold.Update(true, false, 110000) && !hold.Update(false, false, 110100));
+        True(!hold.Update(true, false, 140200) && !hold.Update(false, false, 140300)); // 30 s unused
+        var fresh = new TestHold();
+        True(!fresh.Update(false, false, 0) && !fresh.Update(true, false, 100) && !fresh.Update(false, false, 200)); // no menu: a game Start
         True(TestHold.ServiceKey == 0x0A);                                           // 9, in all three emulators
     }),
     ("Start held 2 s alone opens an arcade game's test menu, once per hold; with Select it is the exit's", () =>
@@ -628,9 +642,9 @@ var cases = new (string Name, Action Run)[]
             && !EmulatorOptions.Emulators.Single(emulator => emulator.Kind == GameControls.Pcsx2).Options.Any(option => option.Key.EndsWith("TestHold")));
         True(EmulatorOptions.TestHoldKey("supermodel.exe") == "SupermodelTestHold" && EmulatorOptions.TestHoldKey("emulator_multicpu.exe") == "Model2TestHold"
             && EmulatorOptions.TestHoldKey("Dolphin.exe") == "DolphinTestHold" && EmulatorOptions.TestHoldKey("retroarch.exe") is null);
-        // One press per hold even when two watchers see it; the gate opens again after a second.
+        // One press per hold even when two watchers see it; the gate opens again soon after.
         True(TestHold.TryTakeGate() && !TestHold.TryTakeGate());
-        Thread.Sleep(1300);
+        Thread.Sleep(600);
         True(TestHold.TryTakeGate());
     }),
     ("Cemu gets the Wii U GamePad on the XInput slot or on an SDL pad with motion", () =>

@@ -58,14 +58,14 @@ internal static class ExitPad
             }
             lastButtons = state.Buttons;
             var front = Keyboard.OwnsForeground(emulatorId);
-            if (test?.Update(state.Pressed(Start) && front, state.Pressed(Back), Environment.TickCount64) == true && UnifiedEmulatorSetup.Core.TestHold.TryTakeGate())
+            if (test?.Update(state.Pressed(Start) && front, state.Pressed(Back), Environment.TickCount64) == true && front && UnifiedEmulatorSetup.Core.TestHold.TryTakeGate())
             {
-                write("Pad exit: Start held, pressing Test.");
+                write("Pad exit: Start, pressing Test.");
                 Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.TestKey, released: false);
                 Thread.Sleep(80);
                 Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.TestKey, released: true);
             }
-            if (test?.Service(state.Pressed(Start), state.Pressed(East) && front, Environment.TickCount64) == true && UnifiedEmulatorSetup.Core.TestHold.TryTakeServiceGate())
+            if (test?.Service(state.Pressed(Start), state.Pressed(East) && front, Environment.TickCount64) == true && front && UnifiedEmulatorSetup.Core.TestHold.TryTakeServiceGate())
             {
                 write("Pad exit: right button in the test menu, pressing Service.");
                 Win32.SendDirectInputKey(UnifiedEmulatorSetup.Core.TestHold.ServiceKey, released: false);

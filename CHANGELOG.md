@@ -9,6 +9,10 @@ All notable changes to this project. Dates are when the change was first used in
   Service (key 9), as in the other arcade emulators. The core has these buttons switched off by default, on L2 and R2.
   New option on RetroArch's page, on by default.
 
+### Arcade test menu (Model 2, Supermodel, Triforce, ST-V)
+- Once Start held 2 s has opened the test menu, a **short press of Start** chooses in it, with no need to hold again. A coin
+  (Select) or 30 seconds without using the menu gives Start and the right button back to the game.
+
 ### Settings window
 - Buttons tab: the boxes are in two tidy columns beside the pad, each joined to its button by a dotted line of level and
   45-degree pieces that does not cross the others or go over another button. Buttons nothing presses have no box.
