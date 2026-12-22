@@ -911,7 +911,10 @@ internal sealed class SettingsWindow : Window
             return page;
         }
         string Text(string choice, string platform) => choice.Length > 0 ? ShaderName(choice)
-            : t.Format("ShaderOfPlatform", ShaderName(platformShaders.GetValueOrDefault(platform, "")));
+            : OfPlatform(platform);
+        // What a game with no shader of its own gets.
+        string OfPlatform(string platform) => t.Format("ShaderOfPlatform", ShaderName(platformShaders.GetValueOrDefault(platform, "") is { Length: > 0 } own
+            ? own : shaderChoices.GetValueOrDefault(RetroArchVideo.AllCores, "")));
         // The games are read off the UI thread when the tab is first shown, so LaunchBox does not stop meanwhile.
         var loading = Note(t["LoadingGames"], new Thickness(0, 4, 0, 0));
         page.Children.Add(loading);
@@ -980,7 +983,7 @@ internal sealed class SettingsWindow : Window
             button.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((sender, _) =>
             {
                 if (sender is not FrameworkElement { DataContext: ShaderGameRow row }
-                    || PickShader(retroArch, row.Label, gameShaders.GetValueOrDefault(row.Key, "")) is not { } picked)
+                    || PickShader(retroArch, row.Label, gameShaders.GetValueOrDefault(row.Key, ""), OfPlatform(row.Platform)) is not { } picked)
                     return;
                 gameShaders[row.Key] = picked;
                 row.Shader = Text(picked, row.Platform);
@@ -1138,6 +1141,10 @@ internal sealed class SettingsWindow : Window
         DockPanel.SetDock(line, Dock.Top);
         page.Children.Add(line);
         var grid = Columns();
+        // A platform with no shader of its own gets the one for every platform, or RetroArch's when that has none too.
+        string Unset(bool every) => !every && shaderChoices.GetValueOrDefault(RetroArchVideo.AllCores, "") is { Length: > 0 } shared
+            ? t.Format("ShaderOfAll", ShaderName(shared)) : ShaderName("");
+        var refresh = new List<Action>();
         void Row(Dictionary<string, string> store, string key, string name, string? detail, string? platform = null, bool resolution = false)
         {
             var row = grid.RowDefinitions.Count;
@@ -1156,17 +1163,18 @@ internal sealed class SettingsWindow : Window
             void Show()
             {
                 var choice = store.GetValueOrDefault(key, "");
-                value.Text = ShaderName(choice);
+                value.Text = choice.Length == 0 ? Unset(key == RetroArchVideo.AllCores) : ShaderName(choice);
                 value.ToolTip = choice.Length == 0 || choice == RetroArchVideo.None ? value.Text : choice;
             }
             Show();
+            refresh.Add(Show);
             var choose = new Button { Content = t["ShaderChoose"], Padding = new Thickness(8, 2, 8, 2), VerticalAlignment = VerticalAlignment.Center };
             choose.Click += (_, _) =>
             {
-                if (PickShader(retroArch, name, store.GetValueOrDefault(key, "")) is not { } picked)
+                if (PickShader(retroArch, name, store.GetValueOrDefault(key, ""), Unset(key == RetroArchVideo.AllCores)) is not { } picked)
                     return;
                 store[key] = picked;
-                Show();
+                refresh.ForEach(show => show());
             };
             var cells = new List<(UIElement, int)> { (label, 0), (value, 1), (choose, 2) };
             if (platform is not null && resolution)
@@ -1213,10 +1221,10 @@ internal sealed class SettingsWindow : Window
     }
 
     /// <summary>
-    /// The shader picker: "don't change", "none" and every preset RetroArch's shader folder has for the video driver,
+    /// The shader picker: what applies with no choice, "none" and every preset RetroArch's shader folder has for the video driver,
     /// narrowed by the search box (each word must be in the path). Null when cancelled.
     /// </summary>
-    private string? PickShader(string retroArch, string core, string current)
+    private string? PickShader(string retroArch, string core, string current, string unset)
     {
         var driver = RetroArchVideo.Driver(retroArch, videoDriver);
         var presets = RetroArchVideo.Presets(retroArch, driver);
@@ -1253,7 +1261,7 @@ internal sealed class SettingsWindow : Window
         {
             var words = search.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
             list.Items.Clear();
-            list.Items.Add(new ListBoxItem { Content = t["ChoiceLeave"], Tag = "", FontWeight = FontWeights.SemiBold });
+            list.Items.Add(new ListBoxItem { Content = unset, Tag = "", FontWeight = FontWeights.SemiBold });
             list.Items.Add(new ListBoxItem { Content = t["ShaderNone"], Tag = RetroArchVideo.None, FontWeight = FontWeights.SemiBold });
             foreach (var preset in presets.Where(preset => words.All(word => preset.Contains(word, StringComparison.OrdinalIgnoreCase))))
                 list.Items.Add(new ListBoxItem { Content = preset, Tag = preset });

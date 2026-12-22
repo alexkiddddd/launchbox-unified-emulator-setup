@@ -13,6 +13,9 @@ All notable changes to this project. Dates are when the change was first used in
 ### Settings window
 - RetroArch's page matches the other emulators': the video driver and PGXP are on **Default**, and the Picture tab is
   now **Per platform** (shader, 3D resolution and integer scaling), next to **Per game**.
+- Shaders: "All cores" is now "All platforms", and "Don't change" says what applies instead: RetroArch's own, or the
+  shader for all platforms by name. Taking back the shader for all platforms removes the preset the plugin wrote (or
+  brings back the player's own `global.slangp`); before, it stayed on.
 - Buttons tab: pointing at a box no longer resizes the pad, and a stick that moves the D-pad or the C buttons is
   named as a stick (Left stick / D-pad), not by its click (L3).
 - The plugin's version, with the commit it was built from, shows in the window's title and on the Diagnostics page,

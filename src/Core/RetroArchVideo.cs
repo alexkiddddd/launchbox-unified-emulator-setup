@@ -167,6 +167,9 @@ public static class RetroArchVideo
     /// <summary>The first line of a core preset the plugin wrote for one platform.</summary>
     public const string PlatformMark = "# Unified Emulator Setup: shader of the game's platform\n";
 
+    /// <summary>The first line of the preset for every core, so it goes away with its choice.</summary>
+    public const string AllMark = "# Unified Emulator Setup: shader for every platform\n";
+
     /// <summary>FBNeo's "Resolution" DIP switch value for a screen this tall: Original, 720p, 1080p, 1440p or 2160p.</summary>
     public static string Model2Lines(int height) =>
         new[] { 2160, 1440, 1080, 720 }.Where(lines => lines <= height).Select(lines => lines + "p").FirstOrDefault() ?? "Original";
@@ -271,13 +274,15 @@ public static class RetroArchVideo
         {
             if (key.Length == 0 || target.Length == 0)
                 continue;
-            var forPlatform = byPlatform && key != AllCores;
+            var mark = key == AllCores ? AllMark : PlatformMark;
+            var marked = byPlatform || key == AllCores;
             // A preset that cannot be found counts as no choice, so another platform's shader is not left on the core.
             var text = shaders.TryGetValue(key, out var choice) && choice.Length > 0 ? PresetText(retroArch, target, choice, active) : null;
             if (text is null)
             {
-                // A platform's shader left on a core this game's platform shares: back to what was there before.
-                if (key != AllCores && File.Exists(target) && File.ReadAllText(target, Encoding.Latin1).StartsWith(PlatformMark))
+                // A platform's shader left on a core this game's platform shares, or one for every platform no longer
+                // chosen: back to what was there before.
+                if (File.Exists(target) && File.ReadAllText(target, Encoding.Latin1).StartsWith(mark))
                 {
                     if (File.Exists(target + ".user"))
                         File.Move(target + ".user", target, overwrite: true);
@@ -287,11 +292,12 @@ public static class RetroArchVideo
                 }
                 continue;
             }
-            if (forPlatform)
+            if (marked)
             {
-                text = PlatformMark + text;
-                // The core preset the user had keeps aside while platforms take turns on it.
-                if (File.Exists(target) && !File.ReadAllText(target, Encoding.Latin1).StartsWith(PlatformMark))
+                var plain = text;
+                text = mark + text;
+                // The preset the user had keeps aside meanwhile (not one an earlier version wrote for this same choice).
+                if (File.Exists(target) && File.ReadAllText(target, Encoding.Latin1) is var had && !had.StartsWith(mark) && had != plain)
                     File.Copy(target, target + ".user", overwrite: true);
             }
             wrote = true;

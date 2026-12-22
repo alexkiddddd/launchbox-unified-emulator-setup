@@ -1669,7 +1669,20 @@ var cases = new (string Name, Action Run)[]
         // Another core's game leaves FBNeo's files; "none" for every core is one pass of the stock shader.
         var all = new Dictionary<string, string> { [RetroArchVideo.AllCores] = RetroArchVideo.None, ["fbneo"] = "shaders_glsl/old.glslp" };
         True(RetroArchVideo.Prepare(retroArch, null, "vulkan", all, false).Single().EndsWith("global.slangp"));
-        True(File.ReadAllText(Path.Combine(retroArch, "config", "global.slangp")) == "shaders = \"1\"\nshader0 = \"../shaders/shaders_slang/stock.slang\"\n");
+        True(File.ReadAllText(Path.Combine(retroArch, "config", "global.slangp")) == RetroArchVideo.AllMark + "shaders = \"1\"\nshader0 = \"../shaders/shaders_slang/stock.slang\"\n");
+        // No longer chosen: the plugin's preset for every core goes away, and one the player had comes back.
+        var global = Path.Combine(retroArch, "config", "global.slangp");
+        True(RetroArchVideo.Prepare(retroArch, null, "vulkan", nothing, false).Single() == global && !File.Exists(global));
+        File.WriteAllText(global, "shaders = \"3\"\n");
+        True(RetroArchVideo.Prepare(retroArch, null, "vulkan", nothing, false).Count == 0);
+        RetroArchVideo.Prepare(retroArch, null, "vulkan", all, false);
+        True(File.ReadAllText(global).StartsWith(RetroArchVideo.AllMark));
+        RetroArchVideo.Prepare(retroArch, null, "vulkan", nothing, false);
+        True(File.ReadAllText(global) == "shaders = \"3\"\n" && !File.Exists(global + ".user"));
+        // The unmarked preset an earlier version wrote for the same choice is not taken for the player's.
+        File.WriteAllText(global, "shaders = \"1\"\nshader0 = \"../shaders/shaders_slang/stock.slang\"\n");
+        RetroArchVideo.Prepare(retroArch, null, "vulkan", all, false);
+        True(File.ReadAllText(global).StartsWith(RetroArchVideo.AllMark) && !File.Exists(global + ".user"));
         // A preset of the other shader format is not written; the option off puts the core's default back.
         True(RetroArchVideo.Prepare(retroArch, core, "vulkan", all, false).Single() == options
             && File.ReadAllText(options).Contains("\"enabled\"") && File.ReadAllText(preset).Contains("crt-geom"));
