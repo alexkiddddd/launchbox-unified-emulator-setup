@@ -45,15 +45,15 @@ public static class ButtonLayouts
         }, "NoteWii")
     ];
 
-    /// <summary>Arcade panels; Name is a Texts key.</summary>
+    /// <summary>
+    /// Arcade controls; Name is a Texts key. One general panel for every game played with buttons (numbered as they sit, the
+    /// note says what they are in the best-known games): the button changes are one set for the whole arcade. Driving
+    /// and light-gun games have controls of their own.
+    /// </summary>
     public static readonly IReadOnlyList<ButtonLayout> Arcade =
     [
-        new("ArcadeFight6", "arcade-fight6", M(("x", "lp"), ("y", "mp"), ("lb", "hp"), ("a", "lk"), ("b", "mk"), ("rb", "hk"),
-            ("menu", "start"), ("view", "coin"), ("dpad", "stick"), ("ls", "stick")), "NoteFight6"),
-        new("ArcadeNeoGeo", "arcade-neogeo", M(("a", "A"), ("b", "B"), ("x", "C"), ("y", "D"),
-            ("menu", "start"), ("view", "coin"), ("dpad", "stick"), ("ls", "stick")), "NoteNeoGeo"),
-        new("ArcadeVf", "arcade-vf", M(("x", "P"), ("a", "K"), ("b", "G"), ("y", "E"),
-            ("menu", "start"), ("view", "coin"), ("dpad", "stick"), ("ls", "stick")), "NoteVf"),
+        new("ArcadePanel", "arcade-panel", M(("x", "b1"), ("y", "b2"), ("lb", "b3"), ("lt", "b4"), ("a", "b5"), ("b", "b6"), ("rb", "b7"), ("rt", "b8"),
+            ("menu", "start"), ("view", "coin"), ("dpad", "stick"), ("ls", "stick")), "NotePanel"),
         new("ArcadeDrive", "arcade-drive", M(("ls", "wheel"), ("rt", "gas"), ("lt", "brake"), ("menu", "start"), ("view", "coin")), "NoteDrive"),
         new("ArcadeGun", "arcade-gun", M(("rt", "trigger"), ("rb", "auxa"), ("lb", "auxb"), ("menu", "start"), ("view", "coin")), "NoteGun")
     ];

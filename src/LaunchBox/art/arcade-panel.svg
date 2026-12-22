@@ -1,0 +1,23 @@
+<svg viewBox="0 40 600 335">
+<rect class="o" x="12" y="60" width="576" height="286" rx="34"/>
+<rect class="l" x="26" y="74" width="548" height="258" rx="24"/>
+<g data-btn="stick" data-name="Stick"><circle class="d" cx="130" cy="225" r="56"/><circle class="l" cx="130" cy="225" r="40"/><circle class="f" cx="130" cy="225" r="30"/><circle class="l" cx="122" cy="217" r="10"/></g>
+<g data-btn="coin" data-name="Coin"><rect class="f" x="48" y="90" width="74" height="26" rx="8"/><text x="85" y="103">Coin</text></g>
+<g data-btn="start" data-name="Start"><rect class="f" x="138" y="90" width="74" height="26" rx="8"/><text x="175" y="103">Start</text></g>
+<circle class="l" cx="310" cy="189" r="32"/>
+<circle class="l" cx="382" cy="172" r="32"/>
+<circle class="l" cx="454" cy="172" r="32"/>
+<circle class="l" cx="526" cy="180" r="32"/>
+<circle class="l" cx="310" cy="262" r="32"/>
+<circle class="l" cx="382" cy="245" r="32"/>
+<circle class="l" cx="454" cy="245" r="32"/>
+<circle class="l" cx="526" cy="253" r="32"/>
+<g data-btn="b1" data-name="1"><circle class="f" cx="310" cy="189" r="25"/><text x="310" y="189">1</text></g>
+<g data-btn="b2" data-name="2"><circle class="f" cx="382" cy="172" r="25"/><text x="382" y="172">2</text></g>
+<g data-btn="b3" data-name="3"><circle class="f" cx="454" cy="172" r="25"/><text x="454" y="172">3</text></g>
+<g data-btn="b4" data-name="4"><circle class="f" cx="526" cy="180" r="25"/><text x="526" y="180">4</text></g>
+<g data-btn="b5" data-name="5"><circle class="f" cx="310" cy="262" r="25"/><text x="310" y="262">5</text></g>
+<g data-btn="b6" data-name="6"><circle class="f" cx="382" cy="245" r="25"/><text x="382" y="245">6</text></g>
+<g data-btn="b7" data-name="7"><circle class="f" cx="454" cy="245" r="25"/><text x="454" y="245">7</text></g>
+<g data-btn="b8" data-name="8"><circle class="f" cx="526" cy="253" r="25"/><text x="526" y="253">8</text></g>
+</svg>

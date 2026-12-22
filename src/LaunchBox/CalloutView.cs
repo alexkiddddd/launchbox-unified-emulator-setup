@@ -48,7 +48,7 @@ internal sealed class CalloutView
             .Where(item => item.Bounds is not null).Select(item => (item.Callout, Button: Oval(item.Bounds!.Value))).ToList();
         var columns = new[] { CalloutSide.Left, CalloutSide.Right }.Select(side =>
         {
-            var mine = every.Where(item => item.Callout.Lines.Count > 0 && CalloutPlacement.SideOf(artName, item.Callout.Id, item.Button.X, width) == side).ToList();
+            var mine = every.Where(item => item.Callout.Lines.Count > 0 && CalloutPlacement.SideOf(item.Button.X, width) == side).ToList();
             var boxes = mine.Select(item => Box(item.Callout, foreground)).ToList();
             foreach (var box in boxes)
                 box.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));

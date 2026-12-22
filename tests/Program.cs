@@ -140,10 +140,7 @@ var cases = new (string Name, Action Run)[]
     }),
     ("Buttons tab callouts: two columns beside the pad, lines that do not cross or go over other buttons", () =>
     {
-        True(CalloutPlacement.SideOf("ps", "select", 250, 600) == CalloutSide.Left && CalloutPlacement.SideOf("ps", "start", 350, 600) == CalloutSide.Right);
-        True(CalloutPlacement.SideOf("arcade-fight6", "lp", 200, 600) == CalloutSide.Right); // not across the stick
-        True(CalloutPlacement.SideOf("arcade-fight6", "stick", 100, 600) == CalloutSide.Left);
-        True(CalloutPlacement.SideOf("arcade-gun", "auxb", 200, 600) == CalloutSide.Left);
+        True(CalloutPlacement.SideOf(250, 600) == CalloutSide.Left && CalloutPlacement.SideOf(350, 600) == CalloutSide.Right);
         // A diamond of face buttons, a stick and Start, as on most pads.
         CalloutButton[] pad = [new(450, 100, 16, 16), new(415, 135, 16, 16), new(485, 135, 16, 16), new(450, 170, 16, 16),
             new(390, 230, 34, 34), new(340, 135, 9, 9), new(470, 30, 40, 12)];
@@ -180,7 +177,7 @@ var cases = new (string Name, Action Run)[]
     ("System button changes: pressing a pad button for a console button swaps the two, per system", () =>
     {
         var ps = ButtonLayouts.Consoles.First(layout => layout.Name == "PlayStation");
-        True(SystemControls.Key(ps) == "playstation" && SystemControls.Key(ButtonLayouts.Arcade[2]) == "arcade");
+        True(SystemControls.Key(ps) == "playstation" && ButtonLayouts.Arcade.All(panel => SystemControls.Key(panel) == "arcade"));
         // Cross is pressed by A (bottom); pressing RB for it swaps: Cross on RB, R1 on A.
         var changed = SystemControls.Assign(new Dictionary<string, string>(), "a", "rb");
         True(changed.Count == 2 && changed["b"] == "r" && changed["r"] == "b");
@@ -2513,7 +2510,11 @@ var cases = new (string Name, Action Run)[]
             True(layout.Map.Values.SelectMany(targets => targets).All(ids.Contains));
             True(Texts.Keys.Contains(layout.NoteKey));
         }
-        True(ButtonLayouts.Arcade.All(panel => Texts.Keys.Contains(panel.Name)));
+        True(ButtonLayouts.Arcade.All(panel => Texts.Keys.Contains(panel.Name) && Texts.Keys.Contains(panel.NoteKey)) && Texts.Keys.Contains("NoteArcade"));
+        // One general panel, with every button of the pad on it, and the two kinds of game with controls of their own.
+        True(ButtonLayouts.Arcade.Select(panel => panel.Name).SequenceEqual(["ArcadePanel", "ArcadeDrive", "ArcadeGun"]));
+        True(new[] { "a", "b", "x", "y", "lb", "rb", "lt", "rt" }.All(source => ButtonLayouts.Arcade[0].Map[source] is [['b', _]]
+            && SystemControls.CanChange(ButtonLayouts.Arcade[0], ButtonLayouts.Arcade[0].Map[source][0], source)));
         var snes = ButtonLayouts.Consoles.Single(layout => layout.Art == "snes");
         True(snes.Map["a"].Single() == "B" && ButtonLayouts.SourceFor(snes, "Y") == "x");
     }),

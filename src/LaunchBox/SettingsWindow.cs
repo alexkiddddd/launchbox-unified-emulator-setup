@@ -372,7 +372,7 @@ internal sealed class SettingsWindow : Window
         foreach (var layout in ButtonLayouts.Consoles)
             systems.Items.Add(layout.Name);
         foreach (var layout in ButtonLayouts.Arcade)
-            systems.Items.Add("Arcade · " + t[layout.Name]);
+            systems.Items.Add(layout.Name == "ArcadePanel" ? t[layout.Name] : "Arcade · " + t[layout.Name]);
         var emulatorList = ListedEmulators();
         var emulators = new ComboBox { MinWidth = 200 };
         foreach (var emulator in emulatorList)
@@ -475,7 +475,7 @@ internal sealed class SettingsWindow : Window
             hint = t["ButtonsHint"];
             var pressing = layout.Map.SelectMany(entry => entry.Value.Select(target => Pad(target, entry.Key))).ToHashSet();
             var spare = ButtonLayouts.Sources.Where(source => !pressing.Contains(source)).Select(Name).ToList();
-            note.Text = t[layout.NoteKey] + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)));
+            note.Text = t[layout.NoteKey] + (ButtonLayouts.Arcade.Contains(layout) ? " " + t["NoteArcade"] : "") + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)));
             used = callouts.Where(callout => callout.Lines.Count > 0).Select(callout => callout.Id).ToHashSet();
             view = new CalloutView(drawing, layout.Art, callouts, foreground, changed);
             view.Hovered += id =>

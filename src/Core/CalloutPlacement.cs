@@ -25,12 +25,8 @@ public static class CalloutPlacement
     private const double Stub = 14, Overlap = 500, Crossing = 3000, OverButton = 2000, Bend = 12, Upright = 80;
     private const int Rounds = 20000;
 
-    /// <summary>
-    /// The side of the drawing the button is on; an arcade panel's buttons all go on the right, away from its joystick.
-    /// </summary>
-    public static CalloutSide SideOf(string art, string id, double x, double width) =>
-        id != "stick" && art.StartsWith("arcade-", StringComparison.Ordinal) && art is not ("arcade-gun" or "arcade-drive") || x >= width / 2
-            ? CalloutSide.Right : CalloutSide.Left;
+    /// <summary>The side of the drawing the button is on.</summary>
+    public static CalloutSide SideOf(double x, double width) => x >= width / 2 ? CalloutSide.Right : CalloutSide.Left;
 
     /// <summary>
     /// The boxes of one column, in the order of <paramref name="buttons"/>: how high each goes and the way its line
