@@ -1057,17 +1057,9 @@ internal sealed class SettingsWindow : Window
             .Select(row => row.Game.Label).Distinct().OrderBy(label => label, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    /// <summary>
-    /// The video driver and, per LaunchBox RetroArch platform, the shader, 3D resolution and integer scaling. The
-    /// help and the table's column names stay in place; only the table's rows scroll.
-    /// </summary>
-    private FrameworkElement BuildRetroArchVideo()
+    /// <summary>RetroArch's video driver, for every platform: a line of the Default tab.</summary>
+    private void AddVideoDriver(StackPanel top)
     {
-        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
-        var page = new DockPanel();
-        Grid.SetIsSharedSizeScope(page, true);
-        DockPanel.SetDock(panel, Dock.Top);
-        page.Children.Add(panel);
         var driverLine = new StackPanel { Orientation = Orientation.Horizontal };
         driverLine.Children.Add(new TextBlock { Text = t["VideoDriver"], FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
         var drivers = new ComboBox { MinWidth = 180, Margin = new Thickness(10, 0, 0, 0) };
@@ -1081,11 +1073,21 @@ internal sealed class SettingsWindow : Window
         drivers.SelectedItem = drivers.Items.Cast<ComboBoxItem>().First(item => (string)item.Tag == videoDriver);
         drivers.SelectionChanged += (_, _) => videoDriver = (string)((ComboBoxItem)drivers.SelectedItem).Tag;
         driverLine.Children.Add(drivers);
-        panel.Children.Add(driverLine);
-        panel.Children.Add(Note(t["VideoDriver.Detail"], new Thickness(0, 2, 0, 12)));
-        panel.Children.Add(OptionBox("RetroArchPgxp", "RetroArchPgxp"));
-        panel.Children.Add(Note(t["RetroArchPgxp.Detail"], new Thickness(22, 2, 0, 12)));
+        top.Children.Add(driverLine);
+        top.Children.Add(Note(t["VideoDriver.Detail"], new Thickness(22, 2, 0, 10)));
+    }
 
+    /// <summary>
+    /// Per LaunchBox RetroArch platform: the shader, 3D resolution and integer scaling. The
+    /// help and the table's column names stay in place; only the table's rows scroll.
+    /// </summary>
+    private FrameworkElement BuildRetroArchPlatforms()
+    {
+        var panel = new StackPanel { Margin = new Thickness(0, 4, 0, 4) };
+        var page = new DockPanel();
+        Grid.SetIsSharedSizeScope(page, true);
+        DockPanel.SetDock(panel, Dock.Top);
+        page.Children.Add(panel);
         panel.Children.Add(new TextBlock { Text = t["ShaderHeading"], FontWeight = FontWeights.SemiBold });
         panel.Children.Add(Note(t["ShaderHelp"], new Thickness(0, 2, 0, 6)));
         if (RetroArchFolder() is not { } retroArch)
@@ -1292,13 +1294,14 @@ internal sealed class SettingsWindow : Window
         var header = EmulatorHeader(kind);
         DockPanel.SetDock(header, Dock.Top);
         whole.Children.Add(header);
-        // RetroArch's PGXP is a picture option: it sits on the Picture tab.
-        foreach (var option in options.Where(option => option.Key != "RetroArchPgxp"))
+        foreach (var option in options)
         {
             var box = OptionBox(option.Key, option.Text);
             top.Children.Add(box);
             top.Children.Add(Note(t[option.Text + ".Detail"], new Thickness(22, 2, 0, 10)));
         }
+        if (kind == GameControls.RetroArch)
+            AddVideoDriver(top);
         if (kind == GameControls.Model2)
         {
             top.Children.Add(Note(t["Model2SdlDigital"], new Thickness(0, 0, 0, 10)));
@@ -1337,12 +1340,12 @@ internal sealed class SettingsWindow : Window
         var perGame = options.Where(option => option.PerGame).ToList();
         if (kind == GameControls.RetroArch)
         {
-            // RetroArch has no per-game options; its picture (driver and shaders) gets a tab of its own.
-            var pictureTabs = new TabControl();
-            pictureTabs.Items.Add(new TabItem { Header = t["EmulatorDefaults"], Content = Scroll(top) });
-            pictureTabs.Items.Add(new TabItem { Header = t["TabPicture"], Content = BuildRetroArchVideo() });
-            pictureTabs.Items.Add(new TabItem { Header = t["EmulatorPerGame"], Content = BuildRetroArchGames() });
-            whole.Children.Add(pictureTabs);
+            // RetroArch has no per-game options of the usual kind: its platforms and games choose shaders and sizes.
+            var retroArchTabs = new TabControl();
+            retroArchTabs.Items.Add(new TabItem { Header = t["EmulatorDefaults"], Content = Scroll(top) });
+            retroArchTabs.Items.Add(new TabItem { Header = t["EmulatorPerPlatform"], Content = BuildRetroArchPlatforms() });
+            retroArchTabs.Items.Add(new TabItem { Header = t["EmulatorPerGame"], Content = BuildRetroArchGames() });
+            whole.Children.Add(retroArchTabs);
             return whole;
         }
         if (perGame.Count == 0)

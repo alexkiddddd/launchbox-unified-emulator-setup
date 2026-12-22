@@ -11,6 +11,8 @@ All notable changes to this project. Dates are when the change was first used in
   `--appendconfig` file, so the last game's pad does not stay.
 
 ### Settings window
+- RetroArch's page matches the other emulators': the video driver and PGXP are on **Default**, and the Picture tab is
+  now **Per platform** (shader, 3D resolution and integer scaling), next to **Per game**.
 - Buttons tab: pointing at a box no longer resizes the pad, and a stick that moves the D-pad or the C buttons is
   named as a stick (Left stick / D-pad), not by its click (L3).
 - The plugin's version, with the commit it was built from, shows in the window's title and on the Diagnostics page,
@@ -64,15 +66,15 @@ All notable changes to this project. Dates are when the change was first used in
   games launched from RetroArch by default now show in the Model 2 Emulator's table too.
 
 ### RetroArch
-- The Picture tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
+- The Per platform tab sets the 3D resolution per platform for the Nintendo 64 (Mupen64Plus-Next, GLideN64 and
   ParaLLEl-RDP), PlayStation (SwanStation), PSP (PPSSPP), DS (DeSmuME), Flycast and FBNeo's Model 2 games:
   automatic (native under a shader, since CRT shaders draw one scanline per line of the game; the largest size that
   fits the screen without one), screen or native. It replaces the "3D resolution matching the screen" option.
 - Integer scaling per platform (on, off, or RetroArch's own setting).
 - A shader per game (RetroArch's Per game tab), over its platform's: for example a 480i preset for a
   high-resolution PlayStation game.
-- The Picture tab's table keeps its column names in place while its rows scroll. Shaders are shown by name; the full
-  path is the tooltip. PGXP sits on the Picture tab.
+- The Per platform tab's table keeps its column names in place while its rows scroll. Shaders are shown by name; the full
+  path is the tooltip. PGXP is on the Default tab.
 - Emulator pages list only the platforms LaunchBox has, on one line.
 - A chosen shader preset whose folder was renamed is found by its name (same subfolder when there are several);
   one gone for good counts as no choice (the core's own preset comes back, never another platform's), is
