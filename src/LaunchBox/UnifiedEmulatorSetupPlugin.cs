@@ -197,6 +197,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": shader {shader} not found in RetroArch's shader folder; none used.");
                 if (RetroArchResolution.Pgxp(resolutionFolder, core, settings.Get("RetroArchPgxp")) is { } pgxp)
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": PGXP {(settings.Get("RetroArchPgxp") ? "on" : "off")} in {pgxp}.");
+                if (RetroArchResolution.StvService(resolutionFolder, core, settings.Get("RetroArchStvService")) is { } stv)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": ST-V Test and Service buttons {(settings.Get("RetroArchStvService") ? "on" : "off")} in {stv}.");
                 if (WindowsDisplay.ReadPrimary() is var (screenWidth, screenLines))
                     foreach (var changed in RetroArchResolution.Prepare(resolutionFolder, core, Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""),
                         platformName.Contains("Model 2", StringComparison.OrdinalIgnoreCase), mode, hasShader, screenWidth, screenLines))

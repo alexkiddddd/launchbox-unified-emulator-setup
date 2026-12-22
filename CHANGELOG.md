@@ -4,6 +4,10 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### RetroArch
+- Sega ST-V (Titan) games in Kronos: **L2** opens the test menu (Test) and **R2** moves through it (Service). The core
+  has these buttons switched off by default; new option on RetroArch's page, on by default.
+
 ## [1.2.1] — 2026-12-22
 
 ### Eden (Switch)

@@ -1643,6 +1643,23 @@ var cases = new (string Name, Action Run)[]
             && text.Contains("swanstation_GPU_PGXPCPU = \"true\""));
         True(RetroArchResolution.Pgxp(retroArch, Path.Combine(retroArch, "cores", "mupen64plus_next_libretro.dll"), true) is null);
     }),
+    ("ST-V in Kronos: L2 and R2 as Test and Service on or off; other options and cores untouched", () =>
+    {
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchStvService" && option.Default && !option.PerGame));
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-stv")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "kronos_libretro.info"), "corename = \"Kronos\"\n");
+        var kronos = Path.Combine(retroArch, "cores", "kronos_libretro.dll");
+        var options = Path.Combine(retroArch, "config", "Kronos", "Kronos.opt");
+        Directory.CreateDirectory(Path.GetDirectoryName(options)!);
+        File.WriteAllText(options, "kronos_service_enabled = \"disabled\"\nkronos_stv_favorite_region = \"US\"\n");
+        True(RetroArchResolution.StvService(retroArch, kronos, true) == options);
+        True(File.ReadAllText(options) == "kronos_service_enabled = \"enabled\"\nkronos_stv_favorite_region = \"US\"\n");
+        True(RetroArchResolution.StvService(retroArch, kronos, true) is null);
+        True(RetroArchResolution.StvService(retroArch, kronos, false) == options && File.ReadAllText(options).Contains("kronos_service_enabled = \"disabled\""));
+        True(RetroArchResolution.StvService(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true) is null);
+    }),
     ("A RetroArch shader chosen for the game's platform is written as its core's preset", () =>
     {
         var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-platform-shader")).FullName;
@@ -2654,7 +2671,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp", "RetroArchStvService"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));

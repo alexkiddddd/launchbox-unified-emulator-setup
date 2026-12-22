@@ -94,6 +94,19 @@ public static class RetroArchResolution
             ("swanstation_GPU_PGXPTextureCorrection", value), ("swanstation_GPU_PGXPCulling", value)]);
     }
 
+    /// <summary>
+    /// Kronos's Sega ST-V (Titan) games: L2 is Test (opens the test menu, then chooses) and R2 is Service (moves through
+    /// it), which the core has switched off by default; no ST-V game uses either button there. Its Saturn games ignore
+    /// the option. Returns the options file when it changed; null for other cores.
+    /// </summary>
+    public static string? StvService(string retroArch, string? corePath, bool on)
+    {
+        if (corePath is null || !Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch)
+            || RetroArchVideo.CoreId(corePath) != "kronos")
+            return null;
+        return WriteOptions(retroArch, corePath, [("kronos_service_enabled", on ? "enabled" : "disabled")]);
+    }
+
     /// <summary>These lines in the core's options file, the others kept. Returns the file when it changed.</summary>
     private static string? WriteOptions(string retroArch, string corePath, IReadOnlyList<(string Key, string Value)> values)
     {
