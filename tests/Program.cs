@@ -1660,6 +1660,50 @@ var cases = new (string Name, Action Run)[]
         True(RetroArchResolution.StvService(retroArch, kronos, false) == options && File.ReadAllText(options).Contains("kronos_service_enabled = \"disabled\""));
         True(RetroArchResolution.StvService(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true) is null);
     }),
+    ("ST-V test menu: keys 0 and 9 on L2 and R2 in ST-V games only, the player's own keys back in the next game", () =>
+    {
+        True(StvTestMenu.IsStv(@"C:\ra\cores\kronos_libretro.dll", @"Games\STV\vfkids.ZIP") && !StvTestMenu.IsStv(@"C:\ra\cores\kronos_libretro.dll", "nights.cue")
+            && !StvTestMenu.IsStv(@"C:\ra\cores\fbneo_libretro.dll", "mslug.zip") && !StvTestMenu.IsStv(null, "vfkids.zip"));
+        True(TestHold.TestKey == RetroPad.DirectInputCode("num0") && TestHold.ServiceKey == RetroPad.DirectInputCode("num9"));
+        var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "stv-plugin")).FullName;
+        File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.json"), """{"Enabled":true,"GenericXInput":true,"RetroBatHotkeys":true}""");
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "stv-ra")).FullName;
+        Directory.CreateDirectory(Path.Combine(retroArch, "cores"));
+        File.WriteAllText(Path.Combine(retroArch, "cores", "kronos_libretro.dll"), "");
+        var exe = Path.Combine(retroArch, "retroarch.exe");
+        File.WriteAllText(exe, "");
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        var overlay = Path.Combine(plugin, LaunchPreparation.OverlayName);
+        const string kronos = "-L \"cores\\kronos_libretro.dll\" -f";
+        string[] Launch(string rom, IReadOnlyList<int> slots)
+        {
+            LaunchPreparation.TryPrepare(plugin, "x", exe, readSlots: () => slots, readGamePath: () => rom, commandLine: kronos);
+            return File.ReadAllLines(overlay);
+        }
+        File.WriteAllText(cfg, "input_player1_l2 = \"e\"\ninput_player1_r2 = \"nul\"\n");
+        var saturn = Launch("nights.cue", [0]);
+        True(saturn.Contains("input_player1_l2_axis = \"+4\"") && !saturn.Any(line => line.Contains("num0") || line.StartsWith("input_player1_l2 =")));
+        var stv = Launch("vfkids.zip", [0]);
+        True(stv.Contains("input_player1_l2 = \"num0\"") && stv.Contains("input_player1_r2 = \"num9\""));
+        True(stv.Contains("input_player1_l2_axis = \"nul\"") && stv.Contains("input_player1_r2_axis = \"nul\"") && stv.Contains("input_player1_l3_btn = \"nul\"")
+            && stv.Contains("input_player1_start_btn = \"6\""));
+        True(stv.Count(line => line.StartsWith("input_player1_l2_axis")) == 1);
+        // RetroArch saves the keys on exit: a second ST-V game keeps the note, and the next Saturn game gets them back.
+        File.WriteAllText(cfg, "input_player1_l2 = \"num0\"\ninput_player1_r2 = \"num9\"\n");
+        True(Launch("sfish2.zip", [0]).SequenceEqual(stv));
+        for (var turn = 0; turn < 2; turn++) // also when RetroArch was closed without saving
+        {
+            var back = Launch("nights.cue", [0]);
+            True(back.Contains("input_player1_l2 = \"e\"") && back.Contains("input_player1_r2 = \"nul\"") && back.Contains("input_player1_l2_axis = \"+4\""));
+        }
+        File.WriteAllText(cfg, "input_player1_l2 = \"e\"\ninput_player1_r2 = \"nul\"\n");
+        True(Launch("nights.cue", [0]).SequenceEqual(saturn));
+        // No pad: the keys work, and the pad binds RetroArch saved stay.
+        var none = Launch("vfkids.zip", []);
+        True(none.Contains("input_player1_l2 = \"num0\"") && !none.Any(line => line.Contains("_btn") || line.Contains("_axis")));
+        File.WriteAllText(Path.Combine(plugin, "unified-emulator-setup.json"), """{"Enabled":true,"GenericXInput":true,"RetroArchStvService":false}""");
+        True(!Launch("vfkids.zip", [0]).Any(line => line.Contains("num0")));
+    }),
     ("A RetroArch shader chosen for the game's platform is written as its core's preset", () =>
     {
         var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-platform-shader")).FullName;

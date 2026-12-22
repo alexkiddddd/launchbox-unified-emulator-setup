@@ -30,6 +30,11 @@ public static class PadShortcuts
             list.Add(new(["start"], kind == GameControls.Dolphin ? "ShortcutTestTriforce" : "ShortcutTest"));
             list.Add(new(["b"], "ShortcutService"));
         }
+        if (kind == GameControls.RetroArch)
+        {
+            list.Add(new(["start"], "ShortcutTestStv"));
+            list.Add(new(["b"], "ShortcutService"));
+        }
         if (kind is GameControls.RetroArch or GameControls.Model2 or GameControls.Supermodel)
         {
             list.Add(new(["rs"], "ShortcutRecentre"));

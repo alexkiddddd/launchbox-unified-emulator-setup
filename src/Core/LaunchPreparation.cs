@@ -230,6 +230,12 @@ public static class LaunchPreparation
         // The system's button changes from the Buttons tab (RetroArch gets no per-game ones from the plugin).
         if (isRetroArch)
             contents = RetroArchOverlay.ApplyRemap(contents, controls?.Remap);
+        // ST-V games in Kronos: the test menu's keys, and the player's own back in the next game (see StvTestMenu).
+        if (isRetroArch && Path.IsPathFullyQualified(executablePath!) && Path.GetDirectoryName(executablePath) is { } retroArch
+            && Path.Combine(retroArch, "retroarch.cfg") is var retroArchConfig && File.Exists(retroArchConfig))
+            contents = StvTestMenu.Apply(contents, previous, File.ReadAllText(retroArchConfig, Encoding.Latin1),
+                StvTestMenu.IsStv(Lightgun.CorePath(commandLine, retroArch), readGamePath?.Invoke())
+                && PluginSettings.Load(directory).Get(StvTestMenu.Option));
 
         var hotkeyConfig = isDolphin && generic ? ReadDolphinHotkeys(Path.GetDirectoryName(output)!, selected, settings.RetroBatHotkeys) : null;
         var changed = previous != contents;

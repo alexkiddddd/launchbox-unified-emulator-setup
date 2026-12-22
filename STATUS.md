@@ -42,8 +42,8 @@ with every change that lands on `main`.
 - **Eden builds with SDL3** (pad GUID and binds as SDL3 gives them): a Switch-mode pad over Bluetooth works in a game on
   the second PC (2026-12-22). Its gyro works too (Tears of the
   Kingdom). PlayStation pads not yet tried there.
-- **ST-V test menu** (Kronos, L2 = Test, R2 = Service): written from the core's source and unit tested, not yet tried
-  in a game.
+- **ST-V test menu** (Kronos; Start held 2 s = Test, right face button = Service): written from the core's source and
+  unit tested, not yet tried in a game.
 - **Held Select + Start exit** in PCSX2: written, not yet tested with a game (Dolphin and Supermodel tested).
 - **Release zip**: the 1.0.0 zip installs and loads in LaunchBox / Big Box, and the pad helper starts (the later
   zips are built the same way and were not installed separately); a game launch from the

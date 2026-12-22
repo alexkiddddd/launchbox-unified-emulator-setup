@@ -95,9 +95,8 @@ public static class RetroArchResolution
     }
 
     /// <summary>
-    /// Kronos's Sega ST-V (Titan) games: L2 is Test (opens the test menu, then chooses) and R2 is Service (moves through
-    /// it), which the core has switched off by default; no ST-V game uses either button there. Its Saturn games ignore
-    /// the option. Returns the options file when it changed; null for other cores.
+    /// Kronos's Test and Service buttons for Sega ST-V (Titan) games, which the core has switched off by default (see
+    /// <see cref="StvTestMenu"/>). Its Saturn games ignore the option. Returns the options file when it changed; null for other cores.
     /// </summary>
     public static string? StvService(string retroArch, string? corePath, bool on)
     {

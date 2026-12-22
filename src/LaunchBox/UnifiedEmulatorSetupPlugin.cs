@@ -92,7 +92,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "retroarch.exe" or "dolphin.exe"
                     or "pcsx2-qt.exe" or "supermodel.exe"
                 && PluginSettings.Load(directory).Get("Enabled"))
-                StartEscapeExit(executable, launchTime, directory, TestHoldOn(directory, executable, game));
+                StartEscapeExit(executable, launchTime, directory, TestHoldOn(directory, executable, game)
+                    || IsStvTestMenu(directory, executable, game, emulator));
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
             {
@@ -327,6 +328,13 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
         EmulatorOptions.TestHoldKey(executable) is { } key && PluginSettings.Load(directory).Get(key)
         && (!Path.GetFileName(executable).Equals("dolphin.exe", StringComparison.OrdinalIgnoreCase)
             || (game.Platform ?? "").Contains("Triforce", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Whether Start held 2 s opens this RetroArch game's test menu: ST-V games in Kronos (see <see cref="StvTestMenu"/>).</summary>
+    private static bool IsStvTestMenu(string directory, string executable, IGame game, IEmulator emulator) =>
+        Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+        && Path.GetDirectoryName(executable) is { } retroArch
+        && StvTestMenu.IsStv(Lightgun.CorePath(CommandLine(game, emulator), retroArch), game.ApplicationPath)
+        && PluginSettings.Load(directory).Get(StvTestMenu.Option);
 
     private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory, bool testHold = false)
     {

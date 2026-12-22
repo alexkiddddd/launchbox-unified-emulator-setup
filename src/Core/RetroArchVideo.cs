@@ -23,7 +23,7 @@ public static class RetroArchVideo
     /// <summary>The drivers the window offers; an empty choice leaves RetroArch's own.</summary>
     public static readonly IReadOnlyList<string> Drivers = ["vulkan", "d3d11", "d3d12", "glcore"];
 
-    private static string? Value(string text, string key) =>
+    internal static string? Value(string text, string key) =>
         Regex.Match(text, $@"^\s*{Regex.Escape(key)}\s*=\s*""(?<value>[^""]*)""", RegexOptions.Multiline)
             is { Success: true } match ? match.Groups["value"].Value : null;
 
