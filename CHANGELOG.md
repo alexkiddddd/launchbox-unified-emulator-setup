@@ -13,7 +13,9 @@ All notable changes to this project. Dates are when the change was first used in
 - Buttons tab: the boxes are in two tidy columns beside the pad, each joined to its button by a dotted line of level and
   45-degree pieces that does not cross the others or go over another button. Buttons nothing presses have no box.
 - Buttons tab: one general arcade panel with eight buttons instead of three (fighting, Neo Geo, Virtua Fighter), as a
-  change there is for every arcade game; driving and light-gun games keep their own drawings.
+  change there is for every arcade game; driving games keep their own drawing, which now shows the
+  gears and view buttons (they were assigned, but drawn as unused). The light-gun drawing is gone: the arcade note says
+  that the gyro aims and what fires, reloads and recentres.
 
 ## [1.2.1] — 2026-12-22
 

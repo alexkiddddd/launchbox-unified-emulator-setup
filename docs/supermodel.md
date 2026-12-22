@@ -10,7 +10,8 @@ settings file is needed; `unified-emulator-setup.supermodel.json` with `{ "Enabl
   move inputs like a RetroArch remap. Mouse bindings already in the file (light guns) are kept.
 - **Fighting games** (Virtua Fighter 3, Fighting Vipers 2): Guard, Punch, Kick, Escape on the face buttons.
 - **Driving games**: left stick steers, RT accelerates, LT brakes. Games whose wheel turns too far from a stick (Dirt
-  Devils, Daytona USA 2) get a narrower steering range. Gear shift and view buttons are not assigned yet.
+  Devils, Daytona USA 2) get a narrower steering range. The right stick is the 4-speed lever, RB/LB shift up
+  and down, and the face buttons are the view buttons.
 - **Without an XInput pad** (Switch mode): Supermodel would read the pad through DirectInput with other button
   numbers, so no pad bindings are written; the pad helper presses the keys instead and steers **analog through the
   mouse cursor** (also the Ski Champ skis, the Magical Truck lever and the Sega Bass Fishing reel).

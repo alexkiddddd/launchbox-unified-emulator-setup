@@ -48,14 +48,14 @@ public static class ButtonLayouts
     /// <summary>
     /// Arcade controls; Name is a Texts key. One general panel for every game played with buttons (numbered as they sit, the
     /// note says what they are in the best-known games): the button changes are one set for the whole arcade. Driving
-    /// and light-gun games have controls of their own.
+    /// games have controls of their own; light-gun games play with this panel's buttons and the gyro.
     /// </summary>
     public static readonly IReadOnlyList<ButtonLayout> Arcade =
     [
         new("ArcadePanel", "arcade-panel", M(("x", "b1"), ("y", "b2"), ("lb", "b3"), ("lt", "b4"), ("a", "b5"), ("b", "b6"), ("rb", "b7"), ("rt", "b8"),
             ("menu", "start"), ("view", "coin"), ("dpad", "stick"), ("ls", "stick")), "NotePanel"),
-        new("ArcadeDrive", "arcade-drive", M(("ls", "wheel"), ("rt", "gas"), ("lt", "brake"), ("menu", "start"), ("view", "coin")), "NoteDrive"),
-        new("ArcadeGun", "arcade-gun", M(("rt", "trigger"), ("rb", "auxa"), ("lb", "auxb"), ("menu", "start"), ("view", "coin")), "NoteGun")
+        new("ArcadeDrive", "arcade-drive", M(("ls", "wheel"), ("rt", "gas"), ("lt", "brake"), ("rs", "gear"), ("rb", "shiftup"), ("lb", "shiftdown"),
+            ("y", "v1"), ("a", "v2"), ("x", "v3"), ("b", "v4"), ("menu", "start"), ("view", "coin")), "NoteDrive")
     ];
 
     /// <summary>The source button that drives a target button, for clicks on the console drawing.</summary>

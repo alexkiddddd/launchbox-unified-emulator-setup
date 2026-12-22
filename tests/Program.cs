@@ -2511,8 +2511,12 @@ var cases = new (string Name, Action Run)[]
             True(Texts.Keys.Contains(layout.NoteKey));
         }
         True(ButtonLayouts.Arcade.All(panel => Texts.Keys.Contains(panel.Name) && Texts.Keys.Contains(panel.NoteKey)) && Texts.Keys.Contains("NoteArcade"));
-        // One general panel, with every button of the pad on it, and the two kinds of game with controls of their own.
-        True(ButtonLayouts.Arcade.Select(panel => panel.Name).SequenceEqual(["ArcadePanel", "ArcadeDrive", "ArcadeGun"]));
+        // One general panel, with every button of the pad on it, and driving, which has controls of its own.
+        True(ButtonLayouts.Arcade.Select(panel => panel.Name).SequenceEqual(["ArcadePanel", "ArcadeDrive"]));
+        True(Texts.Supported.All(language => Texts.For(language)["NoteGuns"] is var guns && new[] { "{0}", "{1}", "{2}" }.All(guns.Contains)));
+        // The driving panel says what Supermodel is given: triggers, right-stick lever, shoulder shifts and the views.
+        var drive = ButtonLayouts.Arcade[1];
+        True(drive.Map["rs"][0] == "gear" && !SystemControls.CanChange(drive, "gear", "rs") && SystemControls.CanChange(drive, "shiftup", "rb"));
         True(new[] { "a", "b", "x", "y", "lb", "rb", "lt", "rt" }.All(source => ButtonLayouts.Arcade[0].Map[source] is [['b', _]]
             && SystemControls.CanChange(ButtonLayouts.Arcade[0], ButtonLayouts.Arcade[0].Map[source][0], source)));
         var snes = ButtonLayouts.Consoles.Single(layout => layout.Art == "snes");

@@ -475,7 +475,8 @@ internal sealed class SettingsWindow : Window
             hint = t["ButtonsHint"];
             var pressing = layout.Map.SelectMany(entry => entry.Value.Select(target => Pad(target, entry.Key))).ToHashSet();
             var spare = ButtonLayouts.Sources.Where(source => !pressing.Contains(source)).Select(Name).ToList();
-            note.Text = t[layout.NoteKey] + (ButtonLayouts.Arcade.Contains(layout) ? " " + t["NoteArcade"] : "") + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)));
+            note.Text = t[layout.NoteKey] + (ButtonLayouts.Arcade.Contains(layout) ? " " + t["NoteArcade"] : "") + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)))
+                + (layout.Name == "ArcadePanel" ? "\n" + t.Format("NoteGuns", Name("rt"), Name("rb"), Name("rs")) : "");
             used = callouts.Where(callout => callout.Lines.Count > 0).Select(callout => callout.Id).ToHashSet();
             view = new CalloutView(drawing, layout.Art, callouts, foreground, changed);
             view.Hovered += id =>
