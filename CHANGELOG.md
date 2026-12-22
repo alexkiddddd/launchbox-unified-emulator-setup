@@ -4,6 +4,8 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+## [1.2.1] — 2026-12-22
+
 ### Eden (Switch)
 - Switch-mode and PlayStation pads work in Eden builds that read pads with SDL3 (development builds since May 2026):
   the plugin wrote the GUID and button numbers of the SDL2 builds, so Eden waited for a pad that was not there. It now

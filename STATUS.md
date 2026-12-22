@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-22 · Current release: **1.2.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-22 · Current release: **1.2.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
