@@ -2,8 +2,11 @@ using System.Text.Json;
 
 namespace UnifiedEmulatorSetup.Core;
 
+/// <summary>The titled groups of an emulator's page, in the page's order (Texts key "Group." + name).</summary>
+public enum OptionGroup { Picture, Controller, Games }
+
 /// <summary>One emulator option: its key in unified-emulator-setup.json, its Texts key, default, and whether a game can change it.</summary>
-public sealed record EmulatorOption(string Key, string Text, bool Default, bool PerGame, string On = "Yes", string Off = "No");
+public sealed record EmulatorOption(string Key, string Text, OptionGroup Group, bool Default, bool PerGame, string On = "Yes", string Off = "No");
 
 /// <summary>An emulator the plugin sets up, with its options (Kind as in <see cref="GameControls"/>).</summary>
 public sealed record EmulatorEntry(string Kind, string Name, IReadOnlyList<EmulatorOption> Options);
@@ -21,54 +24,54 @@ public static class EmulatorOptions
         // resolution is chosen per platform (see RetroArchResolution).
         new(GameControls.RetroArch, "RetroArch",
         [
-            new("RetroArchSdlFallback", "RetroArchSdlFallback", false, false),
-            new("RetroArchGyroAim", "RetroArchGyroAim", true, false),
-            new("RetroArchFbneoStrict", "RetroArchFbneoStrict", false, false),
-            new("RetroArchStickDpad", "RetroArchStickDpad", true, false),
-            new("RetroArchStvService", "RetroArchStvService", true, false),
-            new("RetroArchDosConf", "RetroArchDosConf", true, false),
-            new("RetroArchPgxp", "RetroArchPgxp", true, false),
-            new("RetroArchVSync", "OptVSync", true, false)
+            new("RetroArchSdlFallback", "RetroArchSdlFallback", OptionGroup.Controller, false, false),
+            new("RetroArchGyroAim", "RetroArchGyroAim", OptionGroup.Controller, true, false),
+            new("RetroArchFbneoStrict", "RetroArchFbneoStrict", OptionGroup.Games, false, false),
+            new("RetroArchStickDpad", "RetroArchStickDpad", OptionGroup.Controller, true, false),
+            new("RetroArchStvService", "RetroArchStvService", OptionGroup.Controller, true, false),
+            new("RetroArchDosConf", "RetroArchDosConf", OptionGroup.Games, true, false),
+            new("RetroArchPgxp", "RetroArchPgxp", OptionGroup.Picture, true, false),
+            new("RetroArchVSync", "OptVSync", OptionGroup.Picture, true, false)
         ]),
         new(GameControls.Model2, "Model 2 Emulator",
-            [new("Model2Fullscreen", "Model2Fullscreen", true, false), new("FindRoms", "FindRoms", true, false), new("Model2Widescreen", "Model2Widescreen", false, true),
-             new("Model2VSync", "Model2VSync", true, false), new("Model2GyroAim", "Model2GyroAim", true, false),
-             new("Model2TestHold", "OptTestHold", true, false)]),
+            [new("Model2Fullscreen", "Model2Fullscreen", OptionGroup.Picture, true, false), new("FindRoms", "FindRoms", OptionGroup.Games, true, false), new("Model2Widescreen", "Model2Widescreen", OptionGroup.Picture, false, true),
+             new("Model2VSync", "Model2VSync", OptionGroup.Picture, true, false), new("Model2GyroAim", "Model2GyroAim", OptionGroup.Controller, true, false),
+             new("Model2TestHold", "OptTestHold", OptionGroup.Controller, true, false)]),
         new(GameControls.Supermodel, "Supermodel",
-            [new("SupermodelFullscreen", "SupermodelFullscreen", true, false), new("SupermodelWidescreen", "SupermodelWidescreen", false, true), new("SupermodelVibration", "SupermodelVibration", true, false),
-             new("SupermodelGyroAim", "RetroArchGyroAim", true, false), new("SupermodelTestHold", "OptTestHold", true, false)]),
+            [new("SupermodelFullscreen", "SupermodelFullscreen", OptionGroup.Picture, true, false), new("SupermodelWidescreen", "SupermodelWidescreen", OptionGroup.Picture, false, true), new("SupermodelVibration", "SupermodelVibration", OptionGroup.Controller, true, false),
+             new("SupermodelGyroAim", "RetroArchGyroAim", OptionGroup.Controller, true, false), new("SupermodelTestHold", "OptTestHold", OptionGroup.Controller, true, false)]),
         new(GameControls.Dolphin, "Dolphin", Console("Dolphin")),
         new(GameControls.Pcsx2, "PCSX2", Console("Pcsx2")),
         new(GameControls.Ryujinx, "Ryujinx",
         [
-            new("RyujinxFullscreen", "OptFullscreen", true, false),
-            new("RyujinxSharp", "RyujinxSharp", true, true, "ResolutionScreen", "ResolutionNative"),
-            new("RyujinxQuietExit", "OptQuietExit", true, false)
+            new("RyujinxFullscreen", "OptFullscreen", OptionGroup.Picture, true, false),
+            new("RyujinxSharp", "RyujinxSharp", OptionGroup.Picture, true, true, "ResolutionScreen", "ResolutionNative"),
+            new("RyujinxQuietExit", "OptQuietExit", OptionGroup.Games, true, false)
         ]),
         new(GameControls.Cemu, "Cemu",
         [
-            new("CemuFullscreen", "OptFullscreen", true, false),
-            new("CemuSharp", "CemuSharp", true, true, "ResolutionScreen", "ResolutionNative"),
-            new("CemuVSync", "OptVSync", true, true)
+            new("CemuFullscreen", "OptFullscreen", OptionGroup.Picture, true, false),
+            new("CemuSharp", "CemuSharp", OptionGroup.Picture, true, true, "ResolutionScreen", "ResolutionNative"),
+            new("CemuVSync", "OptVSync", OptionGroup.Picture, true, true)
         ]),
         // Eden's full screen comes from its command line (-f), so it has no switch here.
         new(GameControls.Eden, "Eden",
         [
-            new("EdenSharp", "EdenSharp", true, true, "ResolutionScreen", "ResolutionNative"),
-            new("EdenDocked", "EdenDocked", true, true, "ModeDocked", "ModeHandheld"),
-            new("EdenQuietExit", "OptQuietExit", true, false)
+            new("EdenSharp", "EdenSharp", OptionGroup.Picture, true, true, "ResolutionScreen", "ResolutionNative"),
+            new("EdenDocked", "EdenDocked", OptionGroup.Picture, true, true, "ModeDocked", "ModeHandheld"),
+            new("EdenQuietExit", "OptQuietExit", OptionGroup.Games, true, false)
         ])
     ];
 
     private static EmulatorOption[] Console(string prefix) =>
     [
-        new(prefix + "Fullscreen", "OptFullscreen", true, false),
-        new(prefix + "Sharp", "OptSharp", true, true, "ResolutionScreen", "ResolutionNative"),
-        new(prefix + "VSync", "OptVSync", true, true),
-        new(prefix + "QuietExit", "OptQuietExit", true, false),
-        new(prefix + "Widescreen", prefix == "Dolphin" ? "OptWidescreenDolphin" : "OptWidescreenPcsx2", false, true),
+        new(prefix + "Fullscreen", "OptFullscreen", OptionGroup.Picture, true, false),
+        new(prefix + "Sharp", "OptSharp", OptionGroup.Picture, true, true, "ResolutionScreen", "ResolutionNative"),
+        new(prefix + "VSync", "OptVSync", OptionGroup.Picture, true, true),
+        new(prefix + "QuietExit", "OptQuietExit", OptionGroup.Games, true, false),
+        new(prefix + "Widescreen", prefix == "Dolphin" ? "OptWidescreenDolphin" : "OptWidescreenPcsx2", OptionGroup.Picture, false, true),
         // Dolphin runs the Triforce arcade games.
-        .. prefix == "Dolphin" ? new[] { new EmulatorOption("DolphinTestHold", "OptTestHoldTriforce", true, false) } : []
+        .. prefix == "Dolphin" ? new[] { new EmulatorOption("DolphinTestHold", "OptTestHoldTriforce", OptionGroup.Controller, true, false) } : []
     ];
 
     /// <summary>

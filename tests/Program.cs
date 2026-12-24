@@ -2836,6 +2836,19 @@ var cases = new (string Name, Action Run)[]
         // Big Box navigation needs the SDL option, which is on RetroArch's page now: its text names it.
         True(Texts.Supported.All(language => Texts.For(language)["BigBoxSdlNavigation.Detail"].Contains(Texts.For(language)["RetroArchSdlFallback"])));
     }),
+    ("Each emulator's options are in groups: the picture, the controller, starting and leaving games", () =>
+    {
+        string Keys(string kind, OptionGroup group) => string.Join(" ", EmulatorOptions.For(kind)!.Options.Where(option => option.Group == group).Select(option => option.Key));
+        True(Keys(GameControls.RetroArch, OptionGroup.Picture) == "RetroArchPgxp RetroArchVSync");
+        True(Keys(GameControls.RetroArch, OptionGroup.Controller) == "RetroArchSdlFallback RetroArchGyroAim RetroArchStickDpad RetroArchStvService");
+        True(Keys(GameControls.RetroArch, OptionGroup.Games) == "RetroArchFbneoStrict RetroArchDosConf");
+        True(Keys(GameControls.Model2, OptionGroup.Picture) == "Model2Fullscreen Model2Widescreen Model2VSync" && Keys(GameControls.Model2, OptionGroup.Games) == "FindRoms");
+        True(Keys(GameControls.Supermodel, OptionGroup.Controller) == "SupermodelVibration SupermodelGyroAim SupermodelTestHold");
+        True(Keys(GameControls.Dolphin, OptionGroup.Picture) == "DolphinFullscreen DolphinSharp DolphinVSync DolphinWidescreen"
+            && Keys(GameControls.Dolphin, OptionGroup.Controller) == "DolphinTestHold" && Keys(GameControls.Dolphin, OptionGroup.Games) == "DolphinQuietExit");
+        True(Keys(GameControls.Eden, OptionGroup.Picture) == "EdenSharp EdenDocked" && Keys(GameControls.Eden, OptionGroup.Games) == "EdenQuietExit");
+        True(Texts.Supported.All(language => Enum.GetNames<OptionGroup>().All(group => Texts.For(language)["Group." + group] is { Length: > 0 } title && title != "Group." + group)));
+    }),
     ("A game's own emulator options win over the emulator's defaults; only per-game options are kept", () =>
     {
         var plugin = Directory.CreateDirectory(Path.Combine(directory.FullName, "game-options")).FullName;

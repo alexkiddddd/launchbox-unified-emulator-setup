@@ -4,7 +4,8 @@
 
 **Tools → Unified Emulator Setup** in LaunchBox. Changes apply to the next game you start.
 
-The window has a list on the left and the chosen page on the right, like LaunchBox's own options.
+The window has a list on the left and the chosen page on the right, like LaunchBox's own options. Each emulator's
+options are in titled groups: *Picture*, *Controller*, and *Starting and leaving games*.
 
 | Page | What it does |
 | --- | --- |

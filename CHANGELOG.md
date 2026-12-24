@@ -24,6 +24,8 @@ All notable changes to this project. Dates are when the change was first used in
   (Select) or 30 seconds without using the menu gives Start and the right button back to the game.
 
 ### Settings window
+- The options of each emulator are in titled groups, the same in all of them: Picture, Controller, and Starting and
+  leaving games. General and Diagnostics have the same kind of titles.
 - Buttons tab: the boxes are in two tidy columns beside the pad, each joined to its button by a dotted line of level and
   45-degree pieces that does not cross the others or go over another button. Buttons nothing presses have no box.
 - Buttons tab: one general arcade panel with eight buttons instead of three (fighting, Neo Geo, Virtua Fighter), as a

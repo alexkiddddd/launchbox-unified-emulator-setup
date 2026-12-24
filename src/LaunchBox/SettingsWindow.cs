@@ -198,7 +198,9 @@ internal sealed class SettingsWindow : Window
     private StackPanel BuildSwitches(IReadOnlyList<(string Key, bool Default)> list)
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
+        panel.Children.Add(SectionTitle(t["SectionUpdates"], first: true));
         panel.Children.Add(UpdateSection());
+        panel.Children.Add(SectionTitle(t["Group.Controller"]));
         foreach (var (key, _) in list)
         {
             var box = new CheckBox { Content = t[key], IsChecked = settings.Get(key), FontWeight = FontWeights.SemiBold };
@@ -673,23 +675,34 @@ internal sealed class SettingsWindow : Window
     private StackPanel BuildStatus()
     {
         var panel = new StackPanel { Margin = new Thickness(12) };
+        panel.Children.Add(SectionTitle(t["SectionPlugin"], first: true));
         AddLine(t["PluginVersion"], PluginVersion.Current);
         var missing = new[] { PadHelper.FileName, "SDL3.dll" }.Where(file => !File.Exists(Path.Combine(directory, file))).ToList();
         AddLine(t["Helper"], missing.Count == 0 ? t["Sdl3"] : $"{t["Missing"]}: {string.Join(", ", missing)}");
 
+        var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 8) };
+        var log = new Button { Content = t["OpenLog"], Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
+        log.Click += (_, _) => Open(Path.Combine(directory, "unified-emulator-setup.log"));
+        var folder = new Button { Content = t["OpenFolder"], Padding = new Thickness(8, 2, 8, 2) };
+        folder.Click += (_, _) => Open(directory);
+        tools.Children.Add(log);
+        tools.Children.Add(folder);
+        panel.Children.Add(tools);
+
         // Each emulator's page has its own; here, the ones of no emulator (and notices from before they said which).
         var notices = KnownIssues.Recent(directory).Where(notice => notice.Emulator is null).ToList();
-        panel.Children.Add(new TextBlock { Text = t["KnownIssues"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        panel.Children.Add(SectionTitle(t["KnownIssues"]));
         if (notices.Count == 0)
             panel.Children.Add(new TextBlock { Text = "   " + t["KnownIssuesNone"], Margin = new Thickness(0, 0, 0, 6) });
         foreach (var notice in notices)
             AddLine($"   {notice.When:dd/MM HH:mm} · {notice.Game}", notice.Text);
 
-        panel.Children.Add(new TextBlock { Text = t["KnownLimits"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 12, 0, 4) });
+        panel.Children.Add(SectionTitle(t["KnownLimits"]));
         foreach (var limit in KnownIssues.LimitsFor(null))
             panel.Children.Add(new TextBlock { Text = "   " + t[limit], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
 
-        var probe = new Button { Content = t["Detect"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
+        panel.Children.Add(SectionTitle(t["Group.Controller"]));
+        var probe = new Button { Content = t["Detect"], HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0), Padding = new Thickness(8, 2, 8, 2) };
         async void RunProbe()
         {
             probe.IsEnabled = false;
@@ -701,15 +714,6 @@ internal sealed class SettingsWindow : Window
         panel.Loaded += (_, _) => { if (probe.IsEnabled && probeResult.Text.Length == 0) RunProbe(); };
         panel.Children.Add(probe);
         panel.Children.Add(probeResult);
-
-        var tools = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 16, 0, 0) };
-        var log = new Button { Content = t["OpenLog"], Margin = new Thickness(0, 0, 8, 0), Padding = new Thickness(8, 2, 8, 2) };
-        log.Click += (_, _) => Open(Path.Combine(directory, "unified-emulator-setup.log"));
-        var folder = new Button { Content = t["OpenFolder"], Padding = new Thickness(8, 2, 8, 2) };
-        folder.Click += (_, _) => Open(directory);
-        tools.Children.Add(log);
-        tools.Children.Add(folder);
-        panel.Children.Add(tools);
         return panel;
 
         void AddLine(string label, string value)
@@ -1410,6 +1414,14 @@ internal sealed class SettingsWindow : Window
         return dialog.ShowDialog() == true ? picked : null;
     }
 
+    /// <summary>The title of a group of options: larger than the options' own names, over a thin line.</summary>
+    private static Border SectionTitle(string text, bool first = false) => new()
+    {
+        BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x80, 0x80, 0x80)), BorderThickness = new Thickness(0, 0, 0, 1),
+        Margin = new Thickness(0, first ? 0 : 10, 8, 8), Padding = new Thickness(0, 0, 0, 3),
+        Child = new TextBlock { Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold }
+    };
+
     private CheckBox OptionBox(string key, string text)
     {
         if (!switches.TryGetValue(key, out var box))
@@ -1427,17 +1439,23 @@ internal sealed class SettingsWindow : Window
         var header = EmulatorHeader(kind);
         DockPanel.SetDock(header, Dock.Top);
         whole.Children.Add(header);
-        foreach (var option in options)
+        foreach (var group in options.GroupBy(option => option.Group).OrderBy(group => group.Key))
         {
-            var box = OptionBox(option.Key, option.Text);
-            top.Children.Add(box);
-            top.Children.Add(Note(t[option.Text + ".Detail"], new Thickness(22, 2, 0, 10)));
+            top.Children.Add(SectionTitle(t["Group." + group.Key], first: top.Children.Count == 0));
+            foreach (var option in group)
+            {
+                top.Children.Add(OptionBox(option.Key, option.Text));
+                top.Children.Add(Note(t[option.Text + ".Detail"], new Thickness(22, 2, 0, 10)));
+            }
+            if (group.Key == OptionGroup.Picture && kind == GameControls.RetroArch)
+                AddVideoDriver(top);
+            if (group.Key == OptionGroup.Picture && kind == GameControls.Model2)
+                AddNoWideScript();
+            if (group.Key == OptionGroup.Controller && kind is GameControls.Model2 or GameControls.Supermodel)
+                top.Children.Add(Note(t[kind == GameControls.Model2 ? "Model2SdlDigital" : "SupermodelSdlDigital"], new Thickness(0, 0, 0, 10)));
         }
-        if (kind == GameControls.RetroArch)
-            AddVideoDriver(top);
-        if (kind == GameControls.Model2)
+        void AddNoWideScript()
         {
-            top.Children.Add(Note(t["Model2SdlDigital"], new Thickness(0, 0, 0, 10)));
             if (Model2NoWideScript() is { Count: > 0 } noScript)
             {
                 var line = Note(t.Format("Model2NoWideScript", string.Join(", ", noScript)), new Thickness(0, 0, 0, 10));
@@ -1447,15 +1465,13 @@ internal sealed class SettingsWindow : Window
                 top.Children.Add(line);
             }
         }
-        if (kind == GameControls.Supermodel)
-            top.Children.Add(Note(t["SupermodelSdlDigital"], new Thickness(0, 0, 0, 10)));
         top.Children.Add(Note(t["AppliesNextGame"], new Thickness(0, 0, 0, 10)));
         top.Children.Add(RestoreSection(kind, refresh));
         // What the plugin told the player about this emulator's games, and its problems no setting fixes.
         var notices = KnownIssues.Recent(directory).Where(notice => notice.Emulator == kind).ToList();
         if (notices.Count > 0)
         {
-            top.Children.Add(new TextBlock { Text = t["KnownIssues"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+            top.Children.Add(SectionTitle(t["KnownIssues"]));
             foreach (var notice in notices)
             {
                 var line = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) };
@@ -1466,7 +1482,7 @@ internal sealed class SettingsWindow : Window
         }
         if (KnownIssues.LimitsFor(kind) is { Count: > 0 } limits)
         {
-            top.Children.Add(new TextBlock { Text = t["KnownLimits"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
+            top.Children.Add(SectionTitle(t["KnownLimits"]));
             foreach (var limit in limits)
                 top.Children.Add(new TextBlock { Text = t[limit], TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 4) });
         }
@@ -1604,7 +1620,7 @@ internal sealed class SettingsWindow : Window
     {
         var name = EmulatorOptions.For(kind)!.Name;
         var section = new StackPanel { Margin = new Thickness(0, 6, 0, 10) };
-        section.Children.Add(new TextBlock { Text = t["RestoreTitle"], FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 4) });
+        section.Children.Add(SectionTitle(t["RestoreTitle"]));
         var paused = EmulatorRestore.IsPaused(directory, kind);
         section.Children.Add(Note(paused ? t["PausedNote"] : t["RestoreHelp"], new Thickness(0, 0, 0, 6)));
         var button = new Button
