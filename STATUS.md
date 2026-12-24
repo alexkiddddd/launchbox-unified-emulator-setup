@@ -26,8 +26,9 @@ with every change that lands on `main`.
   from the source, SDL's Switch driver counts sensor time from zero for each connection, while Eden's
   `SDLJoystick::UpdateMotion` drops readings older than `last_motion_update`, which it does not reset in `SetSDLJoystick`.
   Restarting Eden brings it back. Not yet reproduced here, nor reported to Eden.
-- **MS-DOS zips start directly in DOSBox Pure**: unit tested, and the core option tried by hand with two eXoDOS zips;
-  not yet used from LaunchBox.
+- **MS-DOS zips start directly in DOSBox Pure**: confirmed by the user from LaunchBox with Museum Madness.
+- **RetroArch VSync option**: unit tested; RetroArch's log no longer gives VSync up with DOSBox Pure at 60. The picture
+  itself is not yet checked by the user.
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.
 - **Check for updates** (General page): unit tested, the check, the download and the install by the helper tried on a

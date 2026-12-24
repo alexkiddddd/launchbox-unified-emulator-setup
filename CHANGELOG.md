@@ -10,6 +10,9 @@ All notable changes to this project. Dates are when the change was first used in
   New option on RetroArch's page, on by default.
 - MS-DOS zips in DOSBox Pure: the core reads the `dosbox.conf` inside the zip (as eXoDOS zips have) and starts the game
   instead of showing the list of programs. New option on RetroArch's page, on by default.
+- **VSync** option, on by default, as the other emulators have. It also fixes tearing in DOSBox Pure on 60 Hz screens:
+  DOS games run at 70 frames a second and RetroArch drops VSync for a game faster than the screen, so the core now gives
+  60 there, with the game at its normal speed.
 
 ### Gyro aiming (RetroArch, Model 2, Supermodel)
 - A guard for pads that disconnect and reconnect during a light-gun game: the gyro is switched on again when its

@@ -125,6 +125,35 @@ public static class RetroArchResolution
         return WriteOptions(retroArch, corePath, [(Key, on ? "inside" : "false")]);
     }
 
+    /// <summary>
+    /// RetroArch's VSync on or off. DOS games run at 70 frames a second, and RetroArch gives VSync up when a game is
+    /// faster than the screen ("Game FPS > Monitor FPS. Cannot rely on VSync."): with VSync on and a slower screen,
+    /// DOSBox Pure gives 60 frames (its value "true"; the game's own speed stays). Any other rate chosen in the core
+    /// is left alone. Returns the files changed.
+    /// </summary>
+    public static IReadOnlyList<string> VSync(string retroArch, string? corePath, bool on)
+    {
+        const string Key = "dosbox_pure_force60fps";
+        const double DosRate = 70;
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        if (!Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch) || !File.Exists(cfg))
+            return [];
+        var changed = new List<string>();
+        if (DisplayResolution.Apply(cfg, text => RetroArchVideo.SetValue(text, "video_vsync", on ? "true" : "false")) is { } config)
+            changed.Add(config);
+        if (corePath is null || RetroArchVideo.CoreId(corePath) != "dosbox_pure" || RetroArchVideo.CoreName(retroArch, corePath) is not { } coreName
+            || RetroArchVideo.CoreOptionsPath(retroArch, coreName) is not { } options)
+            return changed;
+        // The rate RetroArch itself compares the game with; 60 is its default.
+        var screen = double.TryParse(RetroArchVideo.Value(File.ReadAllText(cfg, Encoding.Latin1), "video_refresh_rate"),
+            System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var rate) && rate > 0 ? rate : 60;
+        var limit = on && screen < DosRate;
+        var value = File.Exists(options) ? RetroArchVideo.Value(File.ReadAllText(options, Encoding.Latin1), Key) : null;
+        if ((limit ? value is null or "false" : value == "true") && WriteOptions(retroArch, corePath, [(Key, limit ? "true" : "false")]) is { } core)
+            changed.Add(core);
+        return changed;
+    }
+
     /// <summary>These lines in the core's options file, the others kept. Returns the file when it changed.</summary>
     private static string? WriteOptions(string retroArch, string corePath, IReadOnlyList<(string Key, string Value)> values)
     {

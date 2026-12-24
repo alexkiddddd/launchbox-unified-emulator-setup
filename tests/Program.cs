@@ -1688,6 +1688,41 @@ var cases = new (string Name, Action Run)[]
         True(RetroArchResolution.DosConf(retroArch, pure, true) is null && RetroArchResolution.DosConf(retroArch, pure, false) is null);
         True(RetroArchResolution.DosConf(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true) is null);
     }),
+    ("RetroArch's VSync on or off; DOSBox Pure at 60 frames only on a screen slower than DOS's 70, where RetroArch gives VSync up", () =>
+    {
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchVSync" && option.Default && !option.PerGame));
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-vsync")).FullName;
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "dosbox_pure_libretro.info"), "corename = \"DOSBox-pure\"\n");
+        var pure = Path.Combine(retroArch, "cores", "dosbox_pure_libretro.dll");
+        var other = Path.Combine(retroArch, "cores", "swanstation_libretro.dll");
+        var options = Path.Combine(retroArch, "config", "DOSBox-pure", "DOSBox-pure.opt");
+        Directory.CreateDirectory(Path.GetDirectoryName(options)!);
+        // Any core: only retroarch.cfg.
+        File.WriteAllText(cfg, "video_refresh_rate = \"60.000000\"\nvideo_vsync = \"false\"\n");
+        True(RetroArchResolution.VSync(retroArch, other, true).SequenceEqual([cfg]) && !File.Exists(options));
+        True(File.ReadAllText(cfg) == "video_refresh_rate = \"60.000000\"\nvideo_vsync = \"true\"\n");
+        True(RetroArchResolution.VSync(retroArch, null, true).Count == 0);
+        // A 60 Hz screen: DOSBox Pure at 60 ("true"); off undoes both.
+        File.WriteAllText(options, "dosbox_pure_force60fps = \"false\"\ndosbox_pure_conf = \"inside\"\n");
+        True(RetroArchResolution.VSync(retroArch, pure, true).SequenceEqual([options]));
+        True(File.ReadAllText(options) == "dosbox_pure_force60fps = \"true\"\ndosbox_pure_conf = \"inside\"\n");
+        True(RetroArchResolution.VSync(retroArch, pure, true).Count == 0);
+        True(RetroArchResolution.VSync(retroArch, pure, false).SequenceEqual([cfg, options]));
+        True(File.ReadAllText(cfg).Contains("video_vsync = \"false\"") && File.ReadAllText(options).Contains("force60fps = \"false\""));
+        // A 144 Hz screen shows DOS's own 70 frames.
+        File.WriteAllText(cfg, "video_refresh_rate = \"144.000000\"\nvideo_vsync = \"true\"\n");
+        File.WriteAllText(options, "dosbox_pure_force60fps = \"true\"\n");
+        True(RetroArchResolution.VSync(retroArch, pure, true).SequenceEqual([options]) && File.ReadAllText(options).Contains("force60fps = \"false\""));
+        // Another rate is the player's own choice.
+        File.WriteAllText(cfg, "video_vsync = \"true\"\n");
+        File.WriteAllText(options, "dosbox_pure_force60fps = \"50\"\n");
+        True(RetroArchResolution.VSync(retroArch, pure, true).Count == 0);
+        // No options file yet.
+        File.Delete(options);
+        True(RetroArchResolution.VSync(retroArch, pure, true).SequenceEqual([options]) && File.ReadAllText(options).Contains("force60fps = \"true\""));
+    }),
     ("Gyro after a reconnect: switched on again when its readings stop changing, a few times at most, and not while they move", () =>
     {
         var watch = new GyroWatch();
@@ -2793,7 +2828,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp", "RetroArchStvService", "RetroArchDosConf"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp", "RetroArchStvService", "RetroArchDosConf", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));

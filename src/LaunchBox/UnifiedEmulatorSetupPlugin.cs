@@ -202,6 +202,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": ST-V Test and Service buttons {(settings.Get("RetroArchStvService") ? "on" : "off")} in {stv}.");
                 if (RetroArchResolution.DosConf(resolutionFolder, core, settings.Get("RetroArchDosConf")) is { } dos)
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": DOSBox Pure reads the zip's dosbox.conf {(settings.Get("RetroArchDosConf") ? "on" : "off")} in {dos}.");
+                foreach (var changed in RetroArchResolution.VSync(resolutionFolder, core, settings.Get("RetroArchVSync")))
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": VSync {(settings.Get("RetroArchVSync") ? "on" : "off")} in {changed}.");
                 if (WindowsDisplay.ReadPrimary() is var (screenWidth, screenLines))
                     foreach (var changed in RetroArchResolution.Prepare(resolutionFolder, core, Path.GetFileNameWithoutExtension(game.ApplicationPath ?? ""),
                         platformName.Contains("Model 2", StringComparison.OrdinalIgnoreCase), mode, hasShader, screenWidth, screenLines))
