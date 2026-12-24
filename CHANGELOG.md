@@ -12,9 +12,9 @@ All notable changes to this project. Dates are when the change was first used in
   instead of showing the list of programs. New option on RetroArch's page, on by default.
 
 ### Gyro aiming (RetroArch, Model 2, Supermodel)
-- A pad that disconnects and reconnects during a light-gun game could come back with its buttons but no gyro. The gyro
-  is now switched on again when its readings stop, and the left stick no longer takes over from a pad whose gyro is only
-  slow to come back. The log says what happened. Not yet confirmed with a real pad.
+- A guard for pads that disconnect and reconnect during a light-gun game: the gyro is switched on again when its
+  readings stop, and the left stick no longer takes over from a pad whose gyro is only slow to come back. The log says
+  what happened. A precaution: the loss of gyro that was reported is in Eden itself (see STATUS.md).
 
 ### Arcade test menu (Model 2, Supermodel, Triforce, ST-V)
 - Once Start held 2 s has opened the test menu, a **short press of Start** chooses in it, with no need to hold again. A coin

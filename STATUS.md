@@ -21,8 +21,11 @@ with every change that lands on `main`.
 
 - **Settings window**: one page per emulator with its options, per-game rows and its own game notices; gyro aiming
   switch per emulator; dark Windows theme. Tested on a second PC. The Vulkan driver choice works with Slang shaders.
-- **Gyro after a reconnect** (light-gun games): unit tested; the likely cause comes from reading the code, not from a log, and
-  the fix is not yet tried with a real pad.
+- **Gyro after a reconnect** (light-gun games): a precaution, unit tested, not yet tried with a real pad.
+- **Eden loses the gyro of a Switch-mode pad that reconnects during a game** (buttons go on working). Not the plugin's:
+  from the source, SDL's Switch driver counts sensor time from zero for each connection, while Eden's
+  `SDLJoystick::UpdateMotion` drops readings older than `last_motion_update`, which it does not reset in `SetSDLJoystick`.
+  Restarting Eden brings it back. Not yet reproduced here, nor reported to Eden.
 - **MS-DOS zips start directly in DOSBox Pure**: unit tested, and the core option tried by hand with two eXoDOS zips;
   not yet used from LaunchBox.
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
