@@ -1414,12 +1414,12 @@ internal sealed class SettingsWindow : Window
         return dialog.ShowDialog() == true ? picked : null;
     }
 
-    /// <summary>The title of a group of options: larger than the options' own names, over a thin line.</summary>
+    /// <summary>The title of a group of options: plain text (the options' own names are the bold ones) over a thin line.</summary>
     private static Border SectionTitle(string text, bool first = false) => new()
     {
         BorderBrush = new SolidColorBrush(Color.FromArgb(0x70, 0x80, 0x80, 0x80)), BorderThickness = new Thickness(0, 0, 0, 1),
         Margin = new Thickness(0, first ? 0 : 10, 8, 8), Padding = new Thickness(0, 0, 0, 3),
-        Child = new TextBlock { Text = text, FontSize = 15, FontWeight = FontWeights.SemiBold }
+        Child = new TextBlock { Text = text, FontSize = 13 }
     };
 
     private CheckBox OptionBox(string key, string text)
