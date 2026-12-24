@@ -4,6 +4,8 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-24
+
 ### RetroArch
 - Sega ST-V (Titan) games in Kronos: **Start held 2 s** opens the test menu (Test, key 0) and the right face button is
   Service (key 9), as in the other arcade emulators. The core has these buttons switched off by default, on L2 and R2.
