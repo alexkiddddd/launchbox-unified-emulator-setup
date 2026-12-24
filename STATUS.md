@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-22 · Current release: **1.2.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-24 · Current release: **1.2.1** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -21,6 +21,10 @@ with every change that lands on `main`.
 
 - **Settings window**: one page per emulator with its options, per-game rows and its own game notices; gyro aiming
   switch per emulator; dark Windows theme. Tested on a second PC. The Vulkan driver choice works with Slang shaders.
+- **Gyro after a reconnect** (light-gun games): unit tested; the likely cause comes from reading the code, not from a log, and
+  the fix is not yet tried with a real pad.
+- **MS-DOS zips start directly in DOSBox Pure**: unit tested, and the core option tried by hand with two eXoDOS zips;
+  not yet used from LaunchBox.
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.
 - **Check for updates** (General page): unit tested, the check, the download and the install by the helper tried on a

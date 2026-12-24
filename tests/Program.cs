@@ -1667,6 +1667,52 @@ var cases = new (string Name, Action Run)[]
             && text.Contains("swanstation_GPU_PGXPCPU = \"true\""));
         True(RetroArchResolution.Pgxp(retroArch, Path.Combine(retroArch, "cores", "mupen64plus_next_libretro.dll"), true) is null);
     }),
+    ("DOSBox Pure reads the zip's dosbox.conf on or off; a .conf beside the zip, other options and cores untouched", () =>
+    {
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchDosConf" && option.Default && !option.PerGame));
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-dos")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "dosbox_pure_libretro.info"), "corename = \"DOSBox-pure\"\n");
+        var pure = Path.Combine(retroArch, "cores", "dosbox_pure_libretro.dll");
+        var options = Path.Combine(retroArch, "config", "DOSBox-pure", "DOSBox-pure.opt");
+        True(RetroArchResolution.DosConf(retroArch, pure, false) is null && !File.Exists(options));
+        True(RetroArchResolution.DosConf(retroArch, pure, true) == options && File.ReadAllText(options).Contains("dosbox_pure_conf = \"inside\""));
+        File.WriteAllText(options, "dosbox_pure_conf = \"false\"\ndosbox_pure_menu_time = \"99\"\n");
+        True(RetroArchResolution.DosConf(retroArch, pure, true) == options);
+        True(File.ReadAllText(options) == "dosbox_pure_conf = \"inside\"\ndosbox_pure_menu_time = \"99\"\n");
+        True(RetroArchResolution.DosConf(retroArch, pure, true) is null);
+        True(RetroArchResolution.DosConf(retroArch, pure, false) == options && File.ReadAllText(options).Contains("dosbox_pure_conf = \"false\""));
+        // "outside" (GAME.conf beside GAME.zip) is the player's own choice.
+        File.WriteAllText(options, "dosbox_pure_conf = \"outside\"\n");
+        True(RetroArchResolution.DosConf(retroArch, pure, true) is null && RetroArchResolution.DosConf(retroArch, pure, false) is null);
+        True(RetroArchResolution.DosConf(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true) is null);
+    }),
+    ("Gyro after a reconnect: switched on again when its readings stop changing, a few times at most, and not while they move", () =>
+    {
+        var watch = new GyroWatch();
+        // A pad at rest still has noise: never restarted.
+        for (var now = 0; now < 10000; now += 4)
+            True(!watch.Update(0.001f * (now / 4 % 3), 0.002f, now));
+        // Another program switched the sensor off: the same reading again and again.
+        var restarts = new List<long>();
+        for (var now = 10000; now < 60000; now += 4)
+            if (watch.Update(0.5f, 0.5f, now))
+                restarts.Add(now);
+        True(restarts.Count == GyroWatch.MaxRestarts && restarts[0] - 10000 is >= GyroWatch.StillMs and < GyroWatch.StillMs + 10);
+        True(restarts.Zip(restarts.Skip(1)).All(pair => pair.Second - pair.First >= GyroWatch.StillMs));
+        // Readings are back: it may be restarted again later.
+        True(!watch.Update(0.1f, 0.2f, 60000) && !watch.Update(0.1f, 0.3f, 60004) && watch.Update(0.1f, 0.3f, 60004 + GyroWatch.StillMs));
+        // After a new pad opens, the count starts again.
+        watch.Reset();
+        True(!watch.Update(0, 0, 90000) && watch.Update(0, 0, 90000 + GyroWatch.StillMs));
+    }),
+    ("A gyro pad that comes back waits for its gyro before the left stick takes over; a pad without one does not wait", () =>
+    {
+        True(GyroWatch.StickMayAim(hadGyro: false, seenAt: 0, now: 0));
+        True(!GyroWatch.StickMayAim(hadGyro: true, seenAt: 1000, now: 1000 + GyroWatch.ReturnMs - 1));
+        True(GyroWatch.StickMayAim(hadGyro: true, seenAt: 1000, now: 1000 + GyroWatch.ReturnMs));
+    }),
     ("ST-V in Kronos: L2 and R2 as Test and Service on or off; other options and cores untouched", () =>
     {
         True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchStvService" && option.Default && !option.PerGame));
@@ -2747,7 +2793,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp", "RetroArchStvService"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp", "RetroArchStvService", "RetroArchDosConf"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));

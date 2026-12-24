@@ -196,13 +196,33 @@ try
     var stickMode = false;
     // An XInput pad's buttons are pressed by the plugin itself (and its exit and test hold): then only aim and click.
     var xinputPad = false;
+    // The gyro of a pad that reconnects during the game (see GyroWatch).
+    var watch = new GyroWatch();
+    var hadGyro = false;
+    long? seenWithoutGyro = null;
     bool OpenPad(out string padName)
     {
         stickMode = false;
+        watch.Reset();
         if (pad.TryOpen(out padName, gyro))
+        {
+            (hadGyro, seenWithoutGyro) = (gyro, null);
             return true;
+        }
         if (!gyro || !mouseButtons || !pad.TryOpen(out padName, requireGyro: false))
+        {
+            seenWithoutGyro = null;
             return false;
+        }
+        var seen = Environment.TickCount64;
+        if (!GyroWatch.StickMayAim(hadGyro, seenWithoutGyro ??= seen, seen))
+        {
+            if (seenWithoutGyro == seen)
+                Write($"Gyro aim: {padName} is back without its gyro yet, waiting for it.");
+            pad.Close();
+            return false;
+        }
+        seenWithoutGyro = null;
         (stickMode, xinputPad) = (true, Win32.AnyXInputPad());
         return true;
     }
@@ -230,6 +250,15 @@ try
             }
             Thread.Sleep(20);
             continue;
+        }
+
+        if (gyro && !stickMode)
+        {
+            var restarts = watch.Restarts;
+            if (watch.Update(state.Pitch, state.Yaw, now))
+                Write($"Gyro aim: the gyro's readings stopped, switched on again={pad.RestartGyro()} ({watch.Restarts}/{GyroWatch.MaxRestarts}).");
+            else if (restarts > 0 && watch.Restarts == 0)
+                Write("Gyro aim: the gyro's readings are back.");
         }
 
         var active = Win32.ShowsRunningGame(pid);
@@ -694,7 +723,16 @@ internal sealed class GyroPad : IDisposable
         return true;
     }
 
-    private void Close()
+    /// <summary>Switches the open pad's gyro off and on: SDL only sends the pad a change, and still counts it as on.</summary>
+    internal bool RestartGyro()
+    {
+        if (gamepad == 0 || !gyroOn)
+            return false;
+        enableSensor(gamepad, Gyro, false);
+        return enableSensor(gamepad, Gyro, true);
+    }
+
+    internal void Close()
     {
         if (gamepad != 0)
             closeGamepad(gamepad);

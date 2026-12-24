@@ -8,6 +8,13 @@ All notable changes to this project. Dates are when the change was first used in
 - Sega ST-V (Titan) games in Kronos: **Start held 2 s** opens the test menu (Test, key 0) and the right face button is
   Service (key 9), as in the other arcade emulators. The core has these buttons switched off by default, on L2 and R2.
   New option on RetroArch's page, on by default.
+- MS-DOS zips in DOSBox Pure: the core reads the `dosbox.conf` inside the zip (as eXoDOS zips have) and starts the game
+  instead of showing the list of programs. New option on RetroArch's page, on by default.
+
+### Gyro aiming (RetroArch, Model 2, Supermodel)
+- A pad that disconnects and reconnects during a light-gun game could come back with its buttons but no gyro. The gyro
+  is now switched on again when its readings stop, and the left stick no longer takes over from a pad whose gyro is only
+  slow to come back. The log says what happened. Not yet confirmed with a real pad.
 
 ### Arcade test menu (Model 2, Supermodel, Triforce, ST-V)
 - Once Start held 2 s has opened the test menu, a **short press of Start** chooses in it, with no need to hold again. A coin

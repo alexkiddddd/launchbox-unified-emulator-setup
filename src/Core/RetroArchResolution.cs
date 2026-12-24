@@ -106,6 +106,25 @@ public static class RetroArchResolution
         return WriteOptions(retroArch, corePath, [("kronos_service_enabled", on ? "enabled" : "disabled")]);
     }
 
+    /// <summary>
+    /// DOSBox Pure reading the dosbox.conf inside a game's zip (as eXoDOS-style zips have), so the game starts at once
+    /// instead of showing the list of programs. Off puts back the core's default only where the option says "inside";
+    /// "outside" (a .conf beside the zip) is the player's own choice and stays. Returns the options file when it
+    /// changed; null for other cores.
+    /// </summary>
+    public static string? DosConf(string retroArch, string? corePath, bool on)
+    {
+        const string Key = "dosbox_pure_conf";
+        if (corePath is null || !Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch)
+            || RetroArchVideo.CoreId(corePath) != "dosbox_pure" || RetroArchVideo.CoreName(retroArch, corePath) is not { } coreName
+            || RetroArchVideo.CoreOptionsPath(retroArch, coreName) is not { } options)
+            return null;
+        var value = File.Exists(options) ? RetroArchVideo.Value(File.ReadAllText(options, Encoding.Latin1), Key) : null;
+        if (value == "outside" || !on && value != "inside")
+            return null;
+        return WriteOptions(retroArch, corePath, [(Key, on ? "inside" : "false")]);
+    }
+
     /// <summary>These lines in the core's options file, the others kept. Returns the file when it changed.</summary>
     private static string? WriteOptions(string retroArch, string corePath, IReadOnlyList<(string Key, string Value)> values)
     {
