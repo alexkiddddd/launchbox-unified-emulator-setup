@@ -13,6 +13,8 @@ All notable changes to this project. Dates are when the change was first used in
 - **VSync** option, on by default, as the other emulators have. It also fixes tearing in DOSBox Pure on 60 Hz screens:
   DOS games run at 70 frames a second and RetroArch drops VSync for a game faster than the screen, so the core now gives
   60 there, with the game at its normal speed.
+- MS-DOS games (DOSBox Pure, rust-dos): a tap of **Esc** goes to the game, which uses it for menus and to skip videos;
+  Esc held 1.5 s closes the game. It closed RetroArch at once before.
 
 ### Gyro aiming (RetroArch, Model 2, Supermodel)
 - A guard for pads that disconnect and reconnect during a light-gun game: the gyro is switched on again when its

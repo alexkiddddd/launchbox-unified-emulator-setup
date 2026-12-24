@@ -32,7 +32,8 @@ was, and the first time a file is changed the original is kept beside it as `.or
 | **Eden** | Nintendo Switch | Player 1 pad by position (gyro on), keyboard with no pad | Borderless full screen (with `-f -g` as LaunchBox's command line), resolution for the screen, docked or handheld, quiet exit |
 | **Cemu** | Wii U | Wii U GamePad on an XInput or Switch-mode pad (gyro on), keyboard with no pad | Full screen, V-Sync, resolution graphic pack that fits the screen |
 
-Holding **Back + Start** (Select + Start) for 1.5 seconds closes the game in every one of them; Esc closes at once.
+Holding **Back + Start** (Select + Start) for 1.5 seconds closes the game in every one of them; Esc closes at once, except in
+RetroArch's MS-DOS games, where a tap goes to the game and Esc closes when held as long.
 
 Detailed behaviour, the files each emulator gets and known limits are in [`docs/`](docs/README.md).
 

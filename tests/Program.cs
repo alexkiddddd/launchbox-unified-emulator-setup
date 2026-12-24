@@ -1723,6 +1723,25 @@ var cases = new (string Name, Action Run)[]
         File.Delete(options);
         True(RetroArchResolution.VSync(retroArch, pure, true).SequenceEqual([options]) && File.ReadAllText(options).Contains("force60fps = \"true\""));
     }),
+    ("Esc closes a game at once; in RetroArch's MS-DOS cores a tap is the game's and only Esc held closes", () =>
+    {
+        True(EscapeExit.IsDos(@"C:\RA\cores\dosbox_pure_libretro.dll") && EscapeExit.IsDos(@"cores\rust_dos_libretro.dll")
+            && EscapeExit.IsDos(@"cores\dosbox_core_libretro.dll"));
+        True(!EscapeExit.IsDos(@"cores\swanstation_libretro.dll") && !EscapeExit.IsDos(null));
+        // At once, but not a press already held when the game appears, nor one made in another window.
+        var tap = new EscapeExit(hold: false);
+        True(!tap.Update(true, true, 0) && !tap.Update(true, true, 5000) && !tap.Update(false, true, 5040));
+        True(!tap.Update(true, false, 6000) && !tap.Update(true, true, 6040) && !tap.Update(false, true, 6080) && tap.Update(true, true, 6120));
+        // MS-DOS: taps go to the game, however many.
+        var held = new EscapeExit(hold: true);
+        for (var now = 0; now < 20000; now += 400)
+            True(!held.Update(now / 400 % 2 == 1, true, now));
+        True(!held.Update(false, true, 20000) && !held.Update(true, true, 20040));
+        True(!held.Update(true, true, 20040 + ExitHold.HoldMilliseconds - 1) && held.Update(true, true, 20040 + ExitHold.HoldMilliseconds));
+        // Another window in front meanwhile: the time starts again.
+        var away = new EscapeExit(hold: true);
+        True(!away.Update(false, true, 0) && !away.Update(true, true, 40) && !away.Update(true, false, 1000) && !away.Update(true, true, 1600));
+    }),
     ("Gyro after a reconnect: switched on again when its readings stop changing, a few times at most, and not while they move", () =>
     {
         var watch = new GyroWatch();

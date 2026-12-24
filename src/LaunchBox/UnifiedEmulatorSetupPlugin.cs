@@ -93,7 +93,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     or "pcsx2-qt.exe" or "supermodel.exe"
                 && PluginSettings.Load(directory).Get("Enabled"))
                 StartEscapeExit(executable, launchTime, directory, TestHoldOn(directory, executable, game)
-                    || IsStvTestMenu(directory, executable, game, emulator));
+                    || IsStvTestMenu(directory, executable, game, emulator), IsDosGame(executable, game, emulator));
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
             {
@@ -340,12 +340,17 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
         && StvTestMenu.IsStv(Lightgun.CorePath(CommandLine(game, emulator), retroArch), game.ApplicationPath)
         && PluginSettings.Load(directory).Get(StvTestMenu.Option);
 
-    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory, bool testHold = false)
+    /// <summary>Whether this is an MS-DOS game in RetroArch, where Esc is the game's own key (see <see cref="EscapeExit"/>).</summary>
+    private static bool IsDosGame(string executable, IGame game, IEmulator emulator) =>
+        Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+        && Path.GetDirectoryName(executable) is { } retroArch && EscapeExit.IsDos(Lightgun.CorePath(CommandLine(game, emulator), retroArch));
+
+    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory, bool testHold = false, bool holdEscape = false)
     {
         var session = Interlocked.Increment(ref escapeSession);
         var path = Path.GetFullPath(executable);
         new Thread(() => EmulatorInputSession.RunEscapeExit(path, launchTime, () => Volatile.Read(ref escapeSession) == session,
-            pluginDirectory, testHold))
+            pluginDirectory, testHold, holdEscape))
         { IsBackground = true, Name = "Unified Emulator Setup Esc exit" }.Start();
     }
 

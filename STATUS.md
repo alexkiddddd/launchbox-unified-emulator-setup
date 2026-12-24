@@ -27,6 +27,8 @@ with every change that lands on `main`.
   `SDLJoystick::UpdateMotion` drops readings older than `last_motion_update`, which it does not reset in `SetSDLJoystick`.
   Restarting Eden brings it back. Not yet reproduced here, nor reported to Eden.
 - **MS-DOS zips start directly in DOSBox Pure**: confirmed by the user from LaunchBox with Museum Madness.
+- **Esc in MS-DOS games** (held 1.5 s closes, a tap is the game's): unit tested, and RetroArch tried by hand to pass a
+  tap to the game in both cores; not yet used from LaunchBox.
 - **RetroArch VSync option**: confirmed by the user in an MS-DOS game (DOSBox Pure at 60 on a 60 Hz screen).
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.

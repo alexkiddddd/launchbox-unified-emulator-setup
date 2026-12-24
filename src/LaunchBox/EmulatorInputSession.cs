@@ -43,8 +43,9 @@ internal static class EmulatorInputSession
     /// </summary>
     /// <param name="sdlPadHelper">The plugin folder: its pad helper watches the pads only SDL reads (Switch mode) too.</param>
     /// <param name="testHold">Arcade games: Start held alone 2 s presses Test once (see <see cref="TestHold"/>).</param>
+    /// <param name="holdEscape">MS-DOS games: Esc closes only when held (see <see cref="EscapeExit"/>).</param>
     internal static void RunEscapeExit(string executable, DateTime launchTime, Func<bool> isCurrent, string? sdlPadHelper = null,
-        bool testHold = false)
+        bool testHold = false, bool holdEscape = false)
     {
         using var process = WaitForProcess(executable, launchTime, isCurrent);
         if (process is null)
@@ -60,14 +61,14 @@ internal static class EmulatorInputSession
                 DiagnosticLog.Write($"Back + Start: could not start the pad helper: {ex.Message}");
             }
         }
-        var wasEscape = true; // a press already held when the game appears does not count
+        var escape = new EscapeExit(holdEscape);
         var hold = new ExitHold();
         var test = new TestHold();
         if (testHold)
             DiagnosticLog.Write("Start held: opens the test menu (key 0).");
         while (isCurrent() && !process.HasExited)
         {
-            // Esc at once, or Back + Start held on any pad (see ExitHold).
+            // Esc (see EscapeExit), or Back + Start held on any pad (see ExitHold).
             bool pad = false, start = false, select = false, east = false;
             for (var slot = 0; slot < 4; slot++)
                 if (WindowsXInput.TryReadInput(slot, out var buttons, out _))
@@ -77,7 +78,6 @@ internal static class EmulatorInputSession
                     select |= (buttons & PadBack) != 0;
                     east |= (buttons & PadB) != 0;
                 }
-            var escape = GetAsyncKeyState(EscapeKey) < 0;
             var front = OwnsForeground(process.Id);
             if (testHold && test.Update(start && front, select, Environment.TickCount64) && front && TestHold.TryTakeGate())
             {
@@ -94,9 +94,9 @@ internal static class EmulatorInputSession
                 SendDirectInputKey(TestHold.ServiceKey, released: true);
             }
             var padExit = hold.Update(pad && front, Environment.TickCount64);
-            if (padExit || escape && !wasEscape && front)
+            if (escape.Update(GetAsyncKeyState(EscapeKey) < 0, front, Environment.TickCount64) || padExit)
             {
-                DiagnosticLog.Write(padExit ? "Back + Start held: closing the emulator." : "Esc: closing the emulator.");
+                DiagnosticLog.Write(padExit ? "Back + Start held: closing the emulator." : holdEscape ? "Esc held: closing the emulator." : "Esc: closing the emulator.");
                 try
                 {
                     if (!process.CloseMainWindow())
@@ -107,7 +107,6 @@ internal static class EmulatorInputSession
                 catch (Exception ex) when (ex is InvalidOperationException or Win32Exception) { }
                 return;
             }
-            wasEscape = escape;
             Thread.Sleep(40);
         }
     }
