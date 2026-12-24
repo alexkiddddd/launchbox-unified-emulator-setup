@@ -2828,7 +2828,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchPgxp", "RetroArchStvService", "RetroArchDosConf", "RetroArchVSync"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchStvService", "RetroArchDosConf", "RetroArchPgxp", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));
