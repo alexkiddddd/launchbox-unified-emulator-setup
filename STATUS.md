@@ -31,7 +31,9 @@ with every change that lands on `main`.
 - **MS-DOS zips start directly in DOSBox Pure**: confirmed by the user from LaunchBox with Museum Madness.
 - **Esc in MS-DOS games** (held 1.5 s closes, a tap is the game's): confirmed by the user from LaunchBox.
 - **RetroArch closes when an MS-DOS game ends** (DOSBox Pure): confirmed by the user from LaunchBox with Doom. For zips whose `dosbox.conf` has no `exit` a copy with it goes in the
-  game's saves: unit tested, not yet tried from LaunchBox.
+  game's saves: confirmed by the user with Museum Madness.
+- **Touchpad taps in MS-DOS games** (`--tap-clicks`): 40 instant clicks sent to a DOS click counter gave 40 clicks, none
+  without it; not yet tried with a real touchpad, nor from LaunchBox.
 - **RetroArch VSync option**: confirmed by the user in an MS-DOS game (DOSBox Pure at 60 on a 60 Hz screen).
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.

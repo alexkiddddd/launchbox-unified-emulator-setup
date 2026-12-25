@@ -25,6 +25,8 @@ using UnifiedEmulatorSetup.Core;
 //   --exit-pad <emulator pid>
 //     Back + Start on any pad SDL3 reads (Switch-mode pads included) closes the emulator while it owns the foreground
 //     (Cemu, Ryujinx: they have no exit button of their own). Exits with the emulator.
+//   --tap-clicks <emulator pid>
+//     Lengthens touchpad taps while the emulator is in front (MS-DOS games in RetroArch, see TapClicks). Exits with it.
 
 const int RightStick = 8, DpadUp = 11, DpadDown = 12, DpadLeft = 13, DpadRight = 14;
 var directory = AppContext.BaseDirectory;
@@ -105,6 +107,17 @@ if (args is ["--press", var secondsText] && int.TryParse(secondsText, out var se
             if (names[index].Length > 0 && (state.Buttons & (1 << index)) != 0)
                 return names[index];
         return state.LeftTrigger ? "lt" : state.RightTrigger ? "rt" : null;
+    }
+}
+if (args is ["--tap-clicks", var tapped] && int.TryParse(tapped, out var tappedId))
+{
+    try
+    {
+        return TapClicks.Run(tappedId, Write);
+    }
+    catch (ArgumentException)
+    {
+        return 0; // the emulator has already closed
     }
 }
 if (args is ["--sdl-pads", var emulatorSdl])

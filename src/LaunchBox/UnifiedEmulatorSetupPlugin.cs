@@ -93,7 +93,8 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     or "pcsx2-qt.exe" or "supermodel.exe"
                 && PluginSettings.Load(directory).Get("Enabled"))
                 StartEscapeExit(executable, launchTime, directory, TestHoldOn(directory, executable, game)
-                    || IsStvTestMenu(directory, executable, game, emulator), IsDosGame(executable, game, emulator));
+                    || IsStvTestMenu(directory, executable, game, emulator), IsDosGame(executable, game, emulator),
+                    IsDosGame(executable, game, emulator) && PluginSettings.Load(directory).Get("RetroArchDosTap"));
             if (canObserve && Path.GetFileName(executable).ToLowerInvariant() is "emulator.exe" or "emulator_multicpu.exe"
                 && Path.GetDirectoryName(Path.GetFullPath(executable)) is { } model2 && Model2Input.IsEmulatorFolder(model2))
             {
@@ -362,12 +363,13 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
         Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
         && Path.GetDirectoryName(executable) is { } retroArch && EscapeExit.IsDos(Lightgun.CorePath(CommandLine(game, emulator), retroArch));
 
-    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory, bool testHold = false, bool holdEscape = false)
+    private void StartEscapeExit(string executable, DateTime launchTime, string? pluginDirectory, bool testHold = false, bool holdEscape = false,
+        bool tapClicks = false)
     {
         var session = Interlocked.Increment(ref escapeSession);
         var path = Path.GetFullPath(executable);
         new Thread(() => EmulatorInputSession.RunEscapeExit(path, launchTime, () => Volatile.Read(ref escapeSession) == session,
-            pluginDirectory, testHold, holdEscape))
+            pluginDirectory, testHold, holdEscape, tapClicks))
         { IsBackground = true, Name = "Unified Emulator Setup Esc exit" }.Start();
     }
 

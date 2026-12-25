@@ -1772,6 +1772,19 @@ var cases = new (string Name, Action Run)[]
         File.AppendAllText(cfg, "savefiles_in_content_dir = \"true\"\n");
         True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) is null);
     }),
+    ("A touchpad tap is pressed again and held; longer clicks, drags and other windows are left alone", () =>
+    {
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchDosTap" && option.Default && !option.PerGame));
+        var tap = new TapClick();
+        True(tap.Update(true, false, true, 100) == TapClick.Step.Pass && tap.Update(false, false, true, 101) == TapClick.Step.PressAgain);
+        // Our own press stops at Windows, which still has the button down; our release goes on.
+        True(tap.Update(true, true, true, 102) == TapClick.Step.Stop && tap.Update(false, true, true, 152) == TapClick.Step.Pass);
+        True(tap.Update(true, false, true, 200) == TapClick.Step.Pass && tap.Update(false, false, true, 200 + TapClick.ShortMilliseconds) == TapClick.Step.Pass);
+        True(tap.Update(true, false, false, 300) == TapClick.Step.Pass && tap.Update(false, false, false, 301) == TapClick.Step.Pass);
+        True(tap.Update(true, false, false, 400) == TapClick.Step.Pass && tap.Update(false, false, true, 401) == TapClick.Step.Pass);
+        True(tap.Update(false, false, true, 402) == TapClick.Step.Pass);
+        True(TapClick.HoldMilliseconds >= 34); // two frames at 60 a second
+    }),
     ("RetroArch's VSync on or off; DOSBox Pure at 60 frames only on a screen slower than DOS's 70, where RetroArch gives VSync up", () =>
     {
         True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchVSync" && option.Default && !option.PerGame));
@@ -2993,7 +3006,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosConf", "RetroArchDosExit", "RetroArchPgxp", "RetroArchVSync"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosTap", "RetroArchDosConf", "RetroArchDosExit", "RetroArchPgxp", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));
@@ -3005,7 +3018,7 @@ var cases = new (string Name, Action Run)[]
     {
         string Keys(string kind, OptionGroup group) => string.Join(" ", EmulatorOptions.For(kind)!.Options.Where(option => option.Group == group).Select(option => option.Key));
         True(Keys(GameControls.RetroArch, OptionGroup.Picture) == "RetroArchPgxp RetroArchVSync");
-        True(Keys(GameControls.RetroArch, OptionGroup.Controller) == "RetroArchSdlFallback RetroArchGyroAim RetroArchStickDpad RetroArchFbneoModern RetroArchStvService");
+        True(Keys(GameControls.RetroArch, OptionGroup.Controller) == "RetroArchSdlFallback RetroArchGyroAim RetroArchStickDpad RetroArchFbneoModern RetroArchStvService RetroArchDosTap");
         True(Keys(GameControls.RetroArch, OptionGroup.Games) == "RetroArchFbneoStrict RetroArchDosConf RetroArchDosExit");
         True(Keys(GameControls.Model2, OptionGroup.Picture) == "Model2Fullscreen Model2Widescreen Model2VSync" && Keys(GameControls.Model2, OptionGroup.Games) == "FindRoms");
         True(Keys(GameControls.Supermodel, OptionGroup.Controller) == "SupermodelVibration SupermodelGyroAim SupermodelTestHold");
