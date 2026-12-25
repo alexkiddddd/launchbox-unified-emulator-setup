@@ -1,0 +1,77 @@
+name: Bug report
+description: Something does not work as it should
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please look at [Troubleshooting](https://github.com/alexkiddddd/launchbox-unified-emulator-setup/blob/main/docs/troubleshooting.md) first.
+        **Never attach or link games, BIOS files, firmware or keys.**
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens
+      description: What you did, what you expected and what happened instead. Does it happen every time?
+    validations:
+      required: true
+  - type: input
+    id: plugin
+    attributes:
+      label: Plugin version
+      description: In the title of the plugin's window (Tools > Unified Emulator Setup).
+      placeholder: 1.4.0
+    validations:
+      required: true
+  - type: dropdown
+    id: emulator
+    attributes:
+      label: Emulator
+      options:
+        - RetroArch
+        - Dolphin (GameCube, Wii)
+        - Dolphin (Triforce)
+        - PCSX2
+        - Model 2 Emulator
+        - Supermodel
+        - Ryujinx
+        - Eden
+        - Cemu
+        - None (LaunchBox, Big Box or the plugin's window)
+    validations:
+      required: true
+  - type: input
+    id: emulator-version
+    attributes:
+      label: Emulator version
+      description: For RetroArch, the core too.
+  - type: input
+    id: game
+    attributes:
+      label: Game and platform
+      placeholder: Virtua Fighter 2, Sega Model 2
+  - type: input
+    id: pad
+    attributes:
+      label: Controller
+      description: The model, how it is connected, and its mode if it has several (XInput or Switch).
+      placeholder: 8BitDo Ultimate, Bluetooth, Switch mode
+  - type: input
+    id: system
+    attributes:
+      label: LaunchBox and Windows versions
+      description: Say too if it happens in LaunchBox, Big Box or both.
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: |
+        The lines from the launch that failed. In the plugin's window, Status and diagnostics > Open log (`unified-emulator-setup.log`).
+        Remove personal paths, such as your Windows user name, before pasting.
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before sending
+      options:
+        - label: I removed personal paths from the log and attached no games, BIOS files, firmware or keys.
+          required: true

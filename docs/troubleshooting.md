@@ -23,6 +23,7 @@
 
 ## Reporting a problem
 
-Include the LaunchBox version, the emulator and its version, the pad (and whether it is in XInput or Switch mode),
+Use the [bug report form](https://github.com/alexkiddddd/launchbox-unified-emulator-setup/issues/new?template=bug_report.yml).
+Include the plugin and LaunchBox versions, the emulator and its version, the pad (and whether it is in XInput or Switch mode),
 and the relevant lines of `unified-emulator-setup.log`. **Remove personal paths from the log** before posting it.
 Never attach BIOS, firmware, keys or game files.
