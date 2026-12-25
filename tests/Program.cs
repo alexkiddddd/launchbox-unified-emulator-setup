@@ -2688,6 +2688,13 @@ var cases = new (string Name, Action Run)[]
         True(drive.Map["rs"][0] == "gear" && !SystemControls.CanChange(drive, "gear", "rs") && SystemControls.CanChange(drive, "shiftup", "rb"));
         True(new[] { "a", "b", "x", "y", "lb", "rb", "lt", "rt" }.All(source => ButtonLayouts.Arcade[0].Map[source] is [['b', _]]
             && SystemControls.CanChange(ButtonLayouts.Arcade[0], ButtonLayouts.Arcade[0].Map[source][0], source)));
+        // FBNeo's Modern: the same panel with the third column on RB/RT and the fourth on LB/LT; one set of changes for both.
+        var modern = ButtonLayouts.ArcadeModern;
+        True(ButtonLayouts.IsArcade(modern) && SystemControls.Key(modern) == SystemControls.Arcade && modern.Art == ButtonLayouts.Arcade[0].Art);
+        True(string.Join(" ", new[] { "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8" }.Select(button => ButtonLayouts.SourceFor(modern, button))) == "x y rb lb a b rt lt"
+            && string.Join(" ", new[] { "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8" }.Select(button => ButtonLayouts.SourceFor(ButtonLayouts.Arcade[0], button))) == "x y lb lt a b rb rt"
+            && new[] { "start", "coin", "stick" }.All(button => ButtonLayouts.SourceFor(modern, button) == ButtonLayouts.SourceFor(ButtonLayouts.Arcade[0], button)));
+        True(Texts.Supported.All(language => Texts.For(language)[modern.NoteKey] is var modernNote && modernNote.Contains("Modern") && modernNote.Contains("1-5-2-6")));
         var snes = ButtonLayouts.Consoles.Single(layout => layout.Art == "snes");
         True(snes.Map["a"].Single() == "B" && ButtonLayouts.SourceFor(snes, "Y") == "x");
     }),

@@ -10,6 +10,10 @@ All notable changes to this project. Dates are when the change was first used in
   default) for every game, and a Buttons column in its Per game tab to choose Modern or normal for one game. Written to
   the core's remap file before each game; a game with its own remap keeps it unless it is chosen in the table.
 
+### Settings window
+- Per-game tables: the choice columns are as wide as their text ("Default (Screen)" was cut), and the window opens wider.
+- The arcade panel shows FBNeo's Modern buttons while that option is on, with a note of its own.
+
 ### Documentation
 - Dolphin: what some Triforce games ask for the first time (camera off in Mario Kart Arcade GP, calibration in F-Zero AX
   and Virtua Striker 4), and how to use the test menu with a pad.

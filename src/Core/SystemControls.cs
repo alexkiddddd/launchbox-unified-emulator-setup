@@ -32,7 +32,7 @@ public static class SystemControls
 
     /// <summary>The system a layout belongs to: the console's name, or one for every arcade panel (they are the same buttons).</summary>
     public static string Key(ButtonLayout layout) =>
-        ButtonLayouts.Arcade.Contains(layout) ? Arcade : layout.Name.ToLowerInvariant();
+        ButtonLayouts.IsArcade(layout) ? Arcade : layout.Name.ToLowerInvariant();
 
     /// <summary>The system of a launch, from LaunchBox's platform name and the emulator; null for systems with no layout.</summary>
     public static string? SystemFor(string? platform, string? executable)

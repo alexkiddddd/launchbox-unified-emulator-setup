@@ -58,6 +58,16 @@ public static class ButtonLayouts
             ("y", "v1"), ("a", "v2"), ("x", "v3"), ("b", "v4"), ("menu", "start"), ("view", "coin")), "NoteDrive")
     ];
 
+    /// <summary>
+    /// The general panel while FBNeo's Modern buttons are on (see <see cref="RetroArchVideo.FbneoPads"/>): on an arcade
+    /// stick's two rows, the third column is RB and RT and the fourth LB and LT.
+    /// </summary>
+    public static readonly ButtonLayout ArcadeModern =
+        new("ArcadePanel", "arcade-panel", M(("x", "b1"), ("y", "b2"), ("rb", "b3"), ("lb", "b4"), ("a", "b5"), ("b", "b6"), ("rt", "b7"), ("lt", "b8"),
+            ("menu", "start"), ("view", "coin"), ("dpad", "stick"), ("ls", "stick")), "NotePanelModern");
+
+    public static bool IsArcade(ButtonLayout layout) => layout == ArcadeModern || Arcade.Contains(layout);
+
     /// <summary>The source button that drives a target button, for clicks on the console drawing.</summary>
     public static string? SourceFor(ButtonLayout layout, string target) =>
         Sources.FirstOrDefault(source => layout.Map.TryGetValue(source, out var targets) && targets.Contains(target));

@@ -38,7 +38,8 @@ internal sealed class SettingsWindow : Window
         gamePads = settings.Map(RetroArchVideo.GamePadsKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         gameShaders = settings.Map(RetroArchVideo.GameShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         Title = t["Title"] + " " + PluginVersion.Current;
-        Width = 1000;
+        // Room for the per-game tables, on a small screen too.
+        Width = Math.Min(1150, SystemParameters.WorkArea.Width);
         Height = 640;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
@@ -441,6 +442,17 @@ internal sealed class SettingsWindow : Window
             }
         }
 
+        // The arcade panel follows FBNeo's Modern switch, saved or not yet: drawn again when it changed on RetroArch's page.
+        root.Loaded += (_, _) =>
+        {
+            if (!waiting && shownLayout?.Name == "ArcadePanel" && shownLayout != Panel(shownLayout))
+                Load();
+        };
+
+        ButtonLayout Panel(ButtonLayout layout) => layout.Name != "ArcadePanel" ? layout
+            : (switches.TryGetValue("RetroArchFbneoModern", out var box) ? box.IsChecked == true : settings.Get("RetroArchFbneoModern"))
+                ? ButtonLayouts.ArcadeModern : ButtonLayouts.Arcade[0];
+
         void Load()
         {
             var mode = Array.FindIndex(modes, button => button.IsChecked == true);
@@ -460,7 +472,7 @@ internal sealed class SettingsWindow : Window
                 ShowShortcuts(PadShortcuts.For(emulatorList[emulators.SelectedIndex].Kind));
                 return;
             }
-            var layout = shownLayout = layouts[systems.SelectedIndex];
+            var layout = shownLayout = Panel(layouts[systems.SelectedIndex]);
             var remap = SystemControls.Read(changesFile, SystemControls.Key(layout));
             reset.IsEnabled = remap.Count > 0;
             var shown = drawing = new ControllerArt(Path.Combine(art, layout.Art + ".svg"), foreground, t);
@@ -478,7 +490,7 @@ internal sealed class SettingsWindow : Window
             hint = t["ButtonsHint"];
             var pressing = layout.Map.SelectMany(entry => entry.Value.Select(target => Pad(target, entry.Key))).ToHashSet();
             var spare = ButtonLayouts.Sources.Where(source => !pressing.Contains(source)).Select(Name).ToList();
-            note.Text = t[layout.NoteKey] + (ButtonLayouts.Arcade.Contains(layout) ? " " + t["NoteArcade"] : "") + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)))
+            note.Text = t[layout.NoteKey] + (ButtonLayouts.IsArcade(layout) ? " " + t["NoteArcade"] : "") + (spare.Count == 0 ? "" : "  " + t.Format("ButtonsNotUsed", string.Join(", ", spare)))
                 + (layout.Name == "ArcadePanel" ? "\n" + t.Format("NoteGuns", Name("rt"), Name("rb"), Name("rs")) : "");
             used = callouts.Where(callout => callout.Lines.Count > 0).Select(callout => callout.Id).ToHashSet();
             view = new CalloutView(drawing, layout.Art, callouts, foreground, changed);
@@ -1577,11 +1589,12 @@ internal sealed class SettingsWindow : Window
         table.Columns.Add(new DataGridTextColumn
         {
             Header = t["ColumnGame"], Binding = new System.Windows.Data.Binding(nameof(GameRow.Label)), IsReadOnly = true,
-            Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 200
+            Width = new DataGridLength(1, DataGridLengthUnitType.Star), MinWidth = 180
         });
         table.Columns.Add(new DataGridTextColumn
         {
-            Header = t["ColumnPlatform"], Binding = new System.Windows.Data.Binding(nameof(GameRow.Platform)), IsReadOnly = true, Width = 150
+            Header = t["ColumnPlatform"], Binding = new System.Windows.Data.Binding(nameof(GameRow.Platform)), IsReadOnly = true,
+            Width = DataGridLength.Auto, MaxWidth = 170
         });
         foreach (var option in perGame)
         {
@@ -1614,7 +1627,9 @@ internal sealed class SettingsWindow : Window
                 });
             table.Columns.Add(new DataGridTemplateColumn
             {
-                Header = t[option.Text + ".Column"], CellTemplate = new DataTemplate { VisualTree = combo }, Width = 130
+                Header = t[option.Text + ".Column"], CellTemplate = new DataTemplate { VisualTree = combo },
+                // As wide as its text: the theme's boxes cut "Default (Screen)" in a fixed column.
+                Width = DataGridLength.Auto, MinWidth = 110
             });
         }
         var button = new FrameworkElementFactory(typeof(Button));
