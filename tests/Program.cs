@@ -1717,6 +1717,61 @@ var cases = new (string Name, Action Run)[]
         True(RetroArchResolution.DosExit(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true).Count == 0);
         True(File.ReadAllText(Path.Combine(retroArch, "retroarch.cfg")) == "load_dummy_on_core_shutdown = \"true\"\n");
     }),
+    ("A DOS zip whose dosbox.conf does not end with exit gets one that does in the game's saves, which are kept; off takes it out", () =>
+    {
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-dos-conf")).FullName;
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        File.WriteAllText(cfg, "savefile_directory = \":\\saves\"\nsort_savefiles_enable = \"true\"\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "dosbox_pure_libretro.info"), "corename = \"DOSBox-pure\"\n");
+        var pure = Path.Combine(retroArch, "cores", "dosbox_pure_libretro.dll");
+        string Zip(string path, params (string Name, string Text)[] entries)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.Delete(path);
+            using var zip = System.IO.Compression.ZipFile.Open(path, System.IO.Compression.ZipArchiveMode.Create);
+            foreach (var (name, text) in entries)
+            {
+                using var writer = new StreamWriter(zip.CreateEntry(name).Open());
+                writer.Write(text);
+            }
+            return path;
+        }
+        string Read(string path)
+        {
+            using var zip = System.IO.Compression.ZipFile.OpenRead(path);
+            return string.Join("|", zip.Entries.Select(entry => entry.FullName + "=" + new StreamReader(entry.Open()).ReadToEnd()));
+        }
+        const string Conf = "[dosbox]\r\nmemsize=16\r\n[autoexec]\r\nc:\r\nmuseum\r\n\r\n", Fixed = "[dosbox]\r\nmemsize=16\r\n[autoexec]\r\nc:\r\nmuseum\r\nexit\r\n";
+        var game = Zip(Path.Combine(retroArch, "games", "Museum (1994).zip"), ("dosbox.conf", Conf), ("MUSEUM.EXE", "x"));
+        var saves = Path.Combine(retroArch, "saves", "DOSBox-pure", "Museum (1994).pure.zip");
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, false) is null && !File.Exists(saves));
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) == saves && Read(saves) == "DOSBOX.CON=" + Fixed);
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) is null);
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, false) == saves && !File.Exists(saves));
+        // Saved games stay as they are, folders too.
+        Zip(saves, ("MUSEUM/", ""), ("MUSEUM/SAVE.1", "saved"));
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) == saves && Read(saves) == "MUSEUM/=|MUSEUM/SAVE.1=saved|DOSBOX.CON=" + Fixed);
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, false) == saves && Read(saves) == "MUSEUM/=|MUSEUM/SAVE.1=saved");
+        True(Directory.GetFiles(Path.GetDirectoryName(saves)!).Length == 1);
+        // A long name there (as an unzipped copy could have) is the same file.
+        Zip(saves, ("dosbox.conf", Fixed));
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) is null && RetroArchResolution.DosConfExit(retroArch, pure, game, false) == saves && !File.Exists(saves));
+        // The player's own dosbox.conf in the saves stays, and so does a saves file that cannot be read.
+        Zip(saves, ("dosbox.conf", "mine"));
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) is null && RetroArchResolution.DosConfExit(retroArch, pure, game, false) is null && Read(saves) == "dosbox.conf=mine");
+        File.WriteAllText(saves, "not a zip");
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) is null && File.ReadAllText(saves) == "not a zip");
+        // Nothing to do: it already ends with exit, has no dosbox.conf, is not a zip, or is another core's.
+        foreach (var other in new[] { Zip(Path.Combine(retroArch, "games", "a.zip"), ("dosbox.conf", "[autoexec]\r\nrun\r\n@EXIT\r\n")), Zip(Path.Combine(retroArch, "games", "b.zip"), ("GAME.EXE", "x")),
+            Zip(Path.Combine(retroArch, "games", "c.zip"), ("dosbox.conf", "[autoexec]\r\nrun\r\n[cpu]\r\ncycles=auto\r\n")), Path.Combine(retroArch, "games", "missing.zip"), cfg })
+            True(RetroArchResolution.DosConfExit(retroArch, pure, other, true) is null);
+        File.Delete(saves);
+        True(RetroArchResolution.DosConfExit(retroArch, Path.Combine(retroArch, "cores", "rust_dos_libretro.dll"), game, true) is null);
+        // Saves kept beside the games, or in a folder per content folder: not touched.
+        File.AppendAllText(cfg, "savefiles_in_content_dir = \"true\"\n");
+        True(RetroArchResolution.DosConfExit(retroArch, pure, game, true) is null);
+    }),
     ("RetroArch's VSync on or off; DOSBox Pure at 60 frames only on a screen slower than DOS's 70, where RetroArch gives VSync up", () =>
     {
         True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchVSync" && option.Default && !option.PerGame));

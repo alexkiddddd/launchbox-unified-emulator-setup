@@ -215,6 +215,10 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": DOSBox Pure reads the zip's dosbox.conf {(settings.Get("RetroArchDosConf") ? "on" : "off")} in {dos}.");
                 foreach (var changed in RetroArchResolution.DosExit(resolutionFolder, core, settings.Get("RetroArchDosExit")))
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": closing RetroArch when the DOS game ends {(settings.Get("RetroArchDosExit") ? "on" : "off")} in {changed}.");
+                if (!string.IsNullOrWhiteSpace(game.ApplicationPath)
+                    && RetroArchResolution.DosConfExit(resolutionFolder, core, Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath)
+                        ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath)), settings.Get("RetroArchDosExit") && settings.Get("RetroArchDosConf")) is { } dosSaves)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": the zip's dosbox.conf with exit at its end {(settings.Get("RetroArchDosExit") ? "added to" : "taken out of")} {dosSaves}.");
                 foreach (var changed in RetroArchResolution.VSync(resolutionFolder, core, settings.Get("RetroArchVSync")))
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": VSync {(settings.Get("RetroArchVSync") ? "on" : "off")} in {changed}.");
                 if (WindowsDisplay.ReadPrimary() is var (screenWidth, screenLines))

@@ -31,7 +31,7 @@ public static class RetroArchVideo
         Path.Combine(retroArch, "retroarch.cfg") is var cfg && File.Exists(cfg) ? File.ReadAllText(cfg, Encoding.Latin1) : null;
 
     /// <summary>A directory setting of retroarch.cfg (":\x" is under RetroArch's folder), else the default folder.</summary>
-    private static string Folder(string retroArch, string key, string fallback)
+    internal static string Folder(string retroArch, string key, string fallback)
     {
         var value = ReadConfig(retroArch) is { } text ? Value(text, key) : null;
         if (string.IsNullOrEmpty(value) || value == "default")

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.IO.Compression;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -161,6 +162,94 @@ public static class RetroArchResolution
         }
         changed.Add(own);
         return changed;
+    }
+
+    /// <summary>
+    /// The rest of <see cref="DosExit"/>: the core only shuts down on the "exit" command, and many zips' dosbox.conf just
+    /// ends with the game's name. The core lays the game's saves (NAME.pure.zip) over its zip, so the same dosbox.conf
+    /// with "exit" at the end goes there; the game's zip is not changed and the other saved files are copied as they
+    /// are. Off takes it out again; a different dosbox.conf there is the player's. Returns the saves file when it changed.
+    /// </summary>
+    public static string? DosConfExit(string retroArch, string? corePath, string? contentPath, bool on)
+    {
+        // In the saves the core writes DOS names: eight letters and three.
+        const string Name = "dosbox.conf", ShortName = "DOSBOX.CON";
+        var cfg = Path.Combine(retroArch, "retroarch.cfg");
+        if (corePath is null || contentPath is null || !Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch)
+            || !contentPath.EndsWith(".zip", StringComparison.OrdinalIgnoreCase) || !File.Exists(contentPath) || !File.Exists(cfg)
+            || RetroArchVideo.CoreId(corePath) != "dosbox_pure" || RetroArchVideo.CoreName(retroArch, corePath) is not { } coreName)
+            return null;
+        var settings = File.ReadAllText(cfg, Encoding.Latin1);
+        if (RetroArchVideo.Value(settings, "savefiles_in_content_dir") == "true" || RetroArchVideo.Value(settings, "sort_savefiles_by_content_enable") == "true")
+            return null;
+        try
+        {
+            string conf;
+            using (var game = ZipFile.OpenRead(contentPath))
+            {
+                if (game.Entries.FirstOrDefault(entry => entry.FullName.Equals(Name, StringComparison.OrdinalIgnoreCase)) is not { Length: < 1 << 20 } entry)
+                    return null;
+                conf = Encoding.Latin1.GetString(Bytes(entry));
+            }
+            var start = conf.LastIndexOf("[autoexec]", StringComparison.OrdinalIgnoreCase);
+            var commands = start < 0 ? [] : conf[start..].Split('\n').Skip(1).Select(line => line.Trim()).Where(line => line.Length > 0 && line[0] != '#').ToList();
+            if (commands.Count == 0 || commands.Any(line => line[0] == '[') || commands[^1].TrimStart('@').Equals("exit", StringComparison.OrdinalIgnoreCase))
+                return null;
+            var ours = Encoding.Latin1.GetBytes(conf.TrimEnd() + "\r\nexit\r\n");
+
+            var folder = RetroArchVideo.Folder(retroArch, "savefile_directory", "saves");
+            if (RetroArchVideo.Value(settings, "sort_savefiles_enable") == "true")
+                folder = Path.Combine(folder, coreName);
+            var saves = Path.Combine(folder, Path.GetFileNameWithoutExtension(contentPath) + ".pure.zip");
+            var files = new List<(string Name, DateTimeOffset Time, byte[] Data)>();
+            if (File.Exists(saves))
+                using (var zip = ZipFile.OpenRead(saves))
+                    files.AddRange(zip.Entries.Select(entry => (entry.FullName, entry.LastWriteTime, Bytes(entry))));
+            var there = files.FindIndex(file => file.Name.Equals(ShortName, StringComparison.OrdinalIgnoreCase) || file.Name.Equals(Name, StringComparison.OrdinalIgnoreCase));
+            if (on ? there >= 0 : there < 0 || !files[there].Data.AsSpan().SequenceEqual(ours))
+                return null;
+            if (on)
+                files.Add((ShortName, DateTimeOffset.Now, ours));
+            else
+                files.RemoveAt(there);
+            if (files.Count == 0)
+            {
+                File.Delete(saves);
+                return saves;
+            }
+            Directory.CreateDirectory(folder);
+            var temporary = Path.Combine(folder, $".unified-emulator-setup-{Guid.NewGuid():N}.tmp");
+            try
+            {
+                using (var zip = ZipFile.Open(temporary, ZipArchiveMode.Create))
+                    foreach (var file in files)
+                    {
+                        // Stored, as the core writes them.
+                        var entry = zip.CreateEntry(file.Name, CompressionLevel.NoCompression);
+                        entry.LastWriteTime = file.Time;
+                        using var stream = entry.Open();
+                        stream.Write(file.Data);
+                    }
+                File.Move(temporary, saves, overwrite: true);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+            return saves;
+        }
+        catch (InvalidDataException)
+        {
+            return null; // A zip that cannot be read: left as it is.
+        }
+
+        static byte[] Bytes(ZipArchiveEntry entry)
+        {
+            using var stream = entry.Open();
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            return copy.ToArray();
+        }
     }
 
     /// <summary>
