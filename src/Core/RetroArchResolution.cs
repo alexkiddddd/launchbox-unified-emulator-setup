@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace UnifiedEmulatorSetup.Core;
 
@@ -123,6 +124,43 @@ public static class RetroArchResolution
         if (value == "outside" || !on && value != "inside")
             return null;
         return WriteOptions(retroArch, corePath, [(Key, on ? "inside" : "false")]);
+    }
+
+    /// <summary>
+    /// A DOS game that ends closes RetroArch instead of leaving DOS's prompt (or the core's start menu) on the screen.
+    /// Two settings: the core shuts down when the game it started ends (its "3": the "exit" command at once, a program
+    /// that just ends after 3 seconds), and RetroArch then closes instead of going to its own menu, written to the
+    /// core's override file so other cores keep RetroArch's choice. A time the player chose stays; so does "-1" (always
+    /// show the start menu), which is not closed at all. Returns the files changed.
+    /// </summary>
+    public static IReadOnlyList<string> DosExit(string retroArch, string? corePath, bool on)
+    {
+        const string Key = "dosbox_pure_menu_time", Close = "load_dummy_on_core_shutdown";
+        if (corePath is null || !Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch)
+            || RetroArchVideo.CoreId(corePath) != "dosbox_pure" || RetroArchVideo.CoreName(retroArch, corePath) is not { } coreName
+            || RetroArchVideo.CoreOptionsPath(retroArch, coreName) is not { } options)
+            return [];
+        var changed = new List<string>();
+        var value = File.Exists(options) ? RetroArchVideo.Value(File.ReadAllText(options, Encoding.Latin1), Key) : null;
+        if (value == "-1")
+            return [];
+        if ((on ? value is null or "99" : value == "3") && WriteOptions(retroArch, corePath, [(Key, on ? "3" : "99")]) is { } core)
+            changed.Add(core);
+        var own = Path.Combine(RetroArchVideo.ConfigDirectory(retroArch), coreName, coreName + ".cfg");
+        var text = File.Exists(own) ? File.ReadAllText(own, Encoding.Latin1) : "";
+        var wanted = on ? RetroArchVideo.SetValue(text, Close, "false")
+            : Regex.Replace(text, $@"^[ \t]*{Close}[ \t]*=[ \t]*""false""[^\r\n]*(\r?\n|$)", "", RegexOptions.Multiline);
+        if (wanted == text)
+            return changed;
+        if (wanted.Length == 0)
+            File.Delete(own);
+        else
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+            File.WriteAllText(own, wanted, Encoding.Latin1);
+        }
+        changed.Add(own);
+        return changed;
     }
 
     /// <summary>

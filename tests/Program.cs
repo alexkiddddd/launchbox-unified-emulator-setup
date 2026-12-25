@@ -1688,6 +1688,35 @@ var cases = new (string Name, Action Run)[]
         True(RetroArchResolution.DosConf(retroArch, pure, true) is null && RetroArchResolution.DosConf(retroArch, pure, false) is null);
         True(RetroArchResolution.DosConf(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true) is null);
     }),
+    ("A DOS game that ends closes RetroArch, for DOSBox Pure only; the player's own choices stay and off puts it back", () =>
+    {
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchDosExit" && option.Default && !option.PerGame));
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-dos-exit")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "load_dummy_on_core_shutdown = \"true\"\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "dosbox_pure_libretro.info"), "corename = \"DOSBox-pure\"\n");
+        var pure = Path.Combine(retroArch, "cores", "dosbox_pure_libretro.dll");
+        var options = Path.Combine(retroArch, "config", "DOSBox-pure", "DOSBox-pure.opt");
+        var own = Path.ChangeExtension(options, ".cfg");
+        True(RetroArchResolution.DosExit(retroArch, pure, false).Count == 0 && !File.Exists(options) && !File.Exists(own));
+        True(RetroArchResolution.DosExit(retroArch, pure, true).SequenceEqual([options, own]));
+        True(File.ReadAllText(options).Contains("dosbox_pure_menu_time = \"3\"") && File.ReadAllText(own).Contains("load_dummy_on_core_shutdown = \"false\""));
+        True(RetroArchResolution.DosExit(retroArch, pure, true).Count == 0);
+        // Off: the core's default again and no file of ours left; lines of the player's in it stay.
+        True(RetroArchResolution.DosExit(retroArch, pure, false).SequenceEqual([options, own]) && !File.Exists(own));
+        True(File.ReadAllText(options).Contains("dosbox_pure_menu_time = \"99\""));
+        File.WriteAllText(own, "video_smooth = \"true\"\n");
+        True(RetroArchResolution.DosExit(retroArch, pure, true).Count == 2 && File.ReadAllText(own).Contains("video_smooth = \"true\""));
+        True(RetroArchResolution.DosExit(retroArch, pure, false).Count == 2 && File.ReadAllText(own) == "video_smooth = \"true\"\n");
+        // Another time chosen in the core stays; "-1" (always the menu) means the player does not want it closed.
+        File.WriteAllText(options, "dosbox_pure_menu_time = \"5\"\n");
+        True(RetroArchResolution.DosExit(retroArch, pure, true).SequenceEqual([own]) && File.ReadAllText(options).Contains("\"5\""));
+        File.WriteAllText(own, "");
+        File.WriteAllText(options, "dosbox_pure_menu_time = \"-1\"\n");
+        True(RetroArchResolution.DosExit(retroArch, pure, true).Count == 0 && RetroArchResolution.DosExit(retroArch, pure, false).Count == 0);
+        True(RetroArchResolution.DosExit(retroArch, Path.Combine(retroArch, "cores", "swanstation_libretro.dll"), true).Count == 0);
+        True(File.ReadAllText(Path.Combine(retroArch, "retroarch.cfg")) == "load_dummy_on_core_shutdown = \"true\"\n");
+    }),
     ("RetroArch's VSync on or off; DOSBox Pure at 60 frames only on a screen slower than DOS's 70, where RetroArch gives VSync up", () =>
     {
         True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchVSync" && option.Default && !option.PerGame));
@@ -2909,7 +2938,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosConf", "RetroArchPgxp", "RetroArchVSync"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosConf", "RetroArchDosExit", "RetroArchPgxp", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));
@@ -2922,7 +2951,7 @@ var cases = new (string Name, Action Run)[]
         string Keys(string kind, OptionGroup group) => string.Join(" ", EmulatorOptions.For(kind)!.Options.Where(option => option.Group == group).Select(option => option.Key));
         True(Keys(GameControls.RetroArch, OptionGroup.Picture) == "RetroArchPgxp RetroArchVSync");
         True(Keys(GameControls.RetroArch, OptionGroup.Controller) == "RetroArchSdlFallback RetroArchGyroAim RetroArchStickDpad RetroArchFbneoModern RetroArchStvService");
-        True(Keys(GameControls.RetroArch, OptionGroup.Games) == "RetroArchFbneoStrict RetroArchDosConf");
+        True(Keys(GameControls.RetroArch, OptionGroup.Games) == "RetroArchFbneoStrict RetroArchDosConf RetroArchDosExit");
         True(Keys(GameControls.Model2, OptionGroup.Picture) == "Model2Fullscreen Model2Widescreen Model2VSync" && Keys(GameControls.Model2, OptionGroup.Games) == "FindRoms");
         True(Keys(GameControls.Supermodel, OptionGroup.Controller) == "SupermodelVibration SupermodelGyroAim SupermodelTestHold");
         True(Keys(GameControls.Dolphin, OptionGroup.Picture) == "DolphinFullscreen DolphinSharp DolphinVSync DolphinWidescreen"

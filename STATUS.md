@@ -30,6 +30,7 @@ with every change that lands on `main`.
   window with sample games; not yet tried from LaunchBox. The layout itself was confirmed by the user with an arcade stick.
 - **MS-DOS zips start directly in DOSBox Pure**: confirmed by the user from LaunchBox with Museum Madness.
 - **Esc in MS-DOS games** (held 1.5 s closes, a tap is the game's): confirmed by the user from LaunchBox.
+- **RetroArch closes when an MS-DOS game ends** (DOSBox Pure): the two RetroArch settings seen to close it with Doom (zip ending in `exit`); the option not yet tried from LaunchBox. Zips whose start-up has no `exit` still stop at the prompt.
 - **RetroArch VSync option**: confirmed by the user in an MS-DOS game (DOSBox Pure at 60 on a 60 Hz screen).
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.

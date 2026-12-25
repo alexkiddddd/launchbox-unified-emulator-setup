@@ -4,6 +4,11 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### RetroArch
+- **Close RetroArch when an MS-DOS game ends** (DOSBox Pure): leaving the game from its own menu goes back to LaunchBox
+  instead of leaving DOS's command line on the screen. Zips whose start-up does
+  not end with `exit` still stop there. New option on RetroArch's page, on by default.
+
 ## [1.4.0] — 2026-12-25
 
 ### RetroArch
