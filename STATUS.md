@@ -62,9 +62,7 @@ with every change that lands on `main`.
 
 ## To do
 
-- Triforce: document the per-game settings some games need in the Triforce test menu (camera off in Mario Kart
-  Arcade GP, firmware check in Virtua Striker 4, handle calibration in F-Zero AX). The Triforce system software is
-  not part of this project.
+- Nothing planned: what is left is trying the items above with real games.
 
 ## Known problems (not fixable in the plugin)
 
