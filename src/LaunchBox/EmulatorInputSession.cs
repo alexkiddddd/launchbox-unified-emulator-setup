@@ -44,9 +44,8 @@ internal static class EmulatorInputSession
     /// <param name="sdlPadHelper">The plugin folder: its pad helper watches the pads only SDL reads (Switch mode) too.</param>
     /// <param name="testHold">Arcade games: Start held alone 2 s presses Test once (see <see cref="TestHold"/>).</param>
     /// <param name="holdEscape">MS-DOS games: Esc closes only when held (see <see cref="EscapeExit"/>).</param>
-    /// <param name="tapClicks">MS-DOS games: touchpad taps last long enough for the game (see <see cref="TapClick"/>).</param>
     internal static void RunEscapeExit(string executable, DateTime launchTime, Func<bool> isCurrent, string? sdlPadHelper = null,
-        bool testHold = false, bool holdEscape = false, bool tapClicks = false)
+        bool testHold = false, bool holdEscape = false)
     {
         using var process = WaitForProcess(executable, launchTime, isCurrent);
         if (process is null)
@@ -56,7 +55,6 @@ internal static class EmulatorInputSession
             try
             {
                 using var helper = PadHelper.Start(sdlPadHelper, "--exit-pad " + process.Id + (testHold ? " --test on" : ""));
-                using var taps = tapClicks ? PadHelper.Start(sdlPadHelper, "--tap-clicks " + process.Id) : null;
             }
             catch (Win32Exception ex)
             {
