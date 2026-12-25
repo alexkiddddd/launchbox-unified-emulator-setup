@@ -4,6 +4,12 @@ All notable changes to this project. Dates are when the change was first used in
 
 ## [Unreleased]
 
+### RetroArch
+- **Arcade-stick buttons in FBNeo (Modern)**: the core's "Modern" layout for players 1 to 4, which puts the three punches
+  and the three kicks of six-button games in two rows on an arcade stick. An option on RetroArch's page (off by
+  default) for every game, and a Buttons column in its Per game tab to choose Modern or normal for one game. Written to
+  the core's remap file before each game; a game with its own remap keeps it unless it is chosen in the table.
+
 ## [1.3.0] — 2026-12-24
 
 ### RetroArch

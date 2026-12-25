@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-24 · Current release: **1.3.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
+Last updated: 2026-12-25 · Current release: **1.3.0** · What changed in each version: [CHANGELOG.md](CHANGELOG.md)
 
 This file says where the project stands: what works, what is being worked on and what is still to do. It is updated
 with every change that lands on `main`.
@@ -26,6 +26,8 @@ with every change that lands on `main`.
   from the source, SDL's Switch driver counts sensor time from zero for each connection, while Eden's
   `SDLJoystick::UpdateMotion` drops readings older than `last_motion_update`, which it does not reset in `SetSDLJoystick`.
   Restarting Eden brings it back. Not yet reproduced here, nor reported to Eden.
+- **FBNeo's Modern (arcade stick) buttons**, for every game or one: unit tested, the table looked at in a rendered
+  window with sample games; not yet tried from LaunchBox. The layout itself was confirmed by the user with an arcade stick.
 - **MS-DOS zips start directly in DOSBox Pure**: confirmed by the user from LaunchBox with Museum Madness.
 - **Esc in MS-DOS games** (held 1.5 s closes, a tap is the game's): confirmed by the user from LaunchBox.
 - **RetroArch VSync option**: confirmed by the user in an MS-DOS game (DOSBox Pure at 60 on a 60 Hz screen).

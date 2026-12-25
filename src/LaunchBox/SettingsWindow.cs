@@ -35,6 +35,7 @@ internal sealed class SettingsWindow : Window
         platformShaders = settings.Map(RetroArchVideo.PlatformShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         platformModes = settings.Map(RetroArchResolution.ModesKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         platformInteger = settings.Map(RetroArchResolution.IntegerKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
+        gamePads = settings.Map(RetroArchVideo.GamePadsKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         gameShaders = settings.Map(RetroArchVideo.GameShadersKey).ToDictionary(entry => entry.Key, entry => entry.Value, StringComparer.OrdinalIgnoreCase);
         Title = t["Title"] + " " + PluginVersion.Current;
         Width = 1000;
@@ -848,6 +849,7 @@ internal sealed class SettingsWindow : Window
             settings.SetMap(RetroArchVideo.ShadersKey, shaderChoices);
             settings.SetMap(RetroArchVideo.PlatformShadersKey, platformShaders);
             settings.SetMap(RetroArchVideo.GameShadersKey, gameShaders);
+            settings.SetMap(RetroArchVideo.GamePadsKey, gamePads);
             settings.SetMap(RetroArchResolution.ModesKey, platformModes);
             settings.SetMap(RetroArchResolution.IntegerKey, platformInteger);
             settings.Save(directory);
@@ -946,7 +948,7 @@ internal sealed class SettingsWindow : Window
     }
 
     private string videoDriver;
-    private readonly Dictionary<string, string> shaderChoices, platformShaders, platformModes, platformInteger, gameShaders;
+    private readonly Dictionary<string, string> shaderChoices, platformShaders, platformModes, platformInteger, gameShaders, gamePads;
 
     /// <summary>A RetroArch game in the per-game shader table; its text follows its choice.</summary>
     private sealed class ShaderGameRow(string key, string label, string platform) : System.ComponentModel.INotifyPropertyChanged
@@ -955,6 +957,9 @@ internal sealed class SettingsWindow : Window
         public string Key { get; } = key;
         public string Label { get; } = label;
         public string Platform { get; } = platform;
+        /// <summary>FBNeo's button layout for this game ("" as the switch says); only FBNeo games have one.</summary>
+        public string Pads { get; set; } = "";
+        public bool HasPads { get; init; }
         public string Shader
         {
             get => shader;
@@ -968,7 +973,7 @@ internal sealed class SettingsWindow : Window
     }
 
     /// <summary>LaunchBox's games that run on RetroArch (their own emulator, else their platform's default).</summary>
-    private List<(string Key, string Label, string Platform)> FindRetroArchGames()
+    private List<(string Key, string Label, string Platform, bool Fbneo)> FindRetroArchGames()
     {
         var emulators = PluginHelper.DataManager?.GetAllEmulators() ?? [];
         var defaults = new Dictionary<string, IEmulator>(StringComparer.OrdinalIgnoreCase);
@@ -976,6 +981,18 @@ internal sealed class SettingsWindow : Window
             foreach (var platform in emulator.GetAllEmulatorPlatforms() ?? [])
                 if (platform.IsDefault && platform.Platform is { } name && !defaults.ContainsKey(name))
                     defaults[name] = emulator;
+        // The same command line the launch uses: it names the core. One answer per emulator, platform and own line.
+        var cores = new Dictionary<(string?, string?, string?), bool>();
+        bool IsFbneo(IGame game)
+        {
+            var emulator = !string.IsNullOrEmpty(game.EmulatorId) ? emulators.FirstOrDefault(entry => entry.Id == game.EmulatorId)
+                : game.Platform is { } platform ? defaults.GetValueOrDefault(platform) : null;
+            var key = (emulator?.Id, game.Platform, game.CommandLine);
+            if (!cores.TryGetValue(key, out var fbneo))
+                cores[key] = fbneo = emulator is not null
+                    && RetroArchVideo.IsFbneo(Lightgun.CorePath(UnifiedEmulatorSetupPlugin.CommandLine(game, emulator), directory));
+            return fbneo;
+        }
         static bool IsRetroArch(IEmulator? emulator) =>
             Path.GetFileName(emulator?.ApplicationPath ?? "").Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase);
         // Each emulator and platform looked up once, not once per game.
@@ -983,7 +1000,7 @@ internal sealed class SettingsWindow : Window
             .ToDictionary(group => group.Key, group => IsRetroArch(group.First()), StringComparer.OrdinalIgnoreCase);
         var byPlatform = defaults.ToDictionary(entry => entry.Key, entry => IsRetroArch(entry.Value), StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>();
-        var games = new List<(string Key, string Label, string Platform)>();
+        var games = new List<(string Key, string Label, string Platform, bool Fbneo)>();
         foreach (var game in PluginHelper.DataManager?.GetAllGames() ?? [])
         {
             var id = game.EmulatorId;
@@ -993,7 +1010,7 @@ internal sealed class SettingsWindow : Window
                 continue;
             var key = RetroArchVideo.GameShaderKey(game.ApplicationPath);
             if (seen.Add(key))
-                games.Add((key, game.Title ?? key, game.Platform ?? ""));
+                games.Add((key, game.Title ?? key, game.Platform ?? "", IsFbneo(game)));
         }
         return games.OrderBy(game => game.Label, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -1055,7 +1072,7 @@ internal sealed class SettingsWindow : Window
             started = true;
             var clock = Stopwatch.StartNew();
             DiagnosticLog.Write("Settings: reading RetroArch games.");
-            List<(string Key, string Label, string Platform)> games;
+            List<(string Key, string Label, string Platform, bool Fbneo)> games;
             try
             {
                 games = await Task.Run(FindRetroArchGames);
@@ -1074,7 +1091,7 @@ internal sealed class SettingsWindow : Window
         };
         return page;
 
-        void Fill(List<(string Key, string Label, string Platform)> games)
+        void Fill(List<(string Key, string Label, string Platform, bool Fbneo)> games)
         {
             if (games.Count == 0)
             {
@@ -1118,15 +1135,37 @@ internal sealed class SettingsWindow : Window
                 row.Shader = Text(picked, row.Platform);
             }));
             table.Columns.Add(new DataGridTemplateColumn { Header = "", CellTemplate = new DataTemplate { VisualTree = button }, Width = 100 });
+            // FBNeo's games: its Modern (arcade stick) or normal buttons.
+            var padChoices = new List<ComboItem>
+            {
+                new("", t["PadsDefault"]),
+                new(RetroArchVideo.PadsModern, t["PadsModern"]), new(RetroArchVideo.PadsClassic, t["PadsClassic"])
+            };
+            var pads = new FrameworkElementFactory(typeof(ComboBox));
+            pads.SetValue(ItemsControl.ItemsSourceProperty, padChoices);
+            pads.SetValue(ItemsControl.DisplayMemberPathProperty, nameof(ComboItem.Label));
+            pads.SetValue(System.Windows.Controls.Primitives.Selector.SelectedValuePathProperty, nameof(ComboItem.Value));
+            pads.SetBinding(System.Windows.Controls.Primitives.Selector.SelectedValueProperty, new System.Windows.Data.Binding(nameof(ShaderGameRow.Pads))
+            {
+                Mode = System.Windows.Data.BindingMode.TwoWay, UpdateSourceTrigger = System.Windows.Data.UpdateSourceTrigger.PropertyChanged
+            });
+            pads.SetBinding(VisibilityProperty, new System.Windows.Data.Binding(nameof(ShaderGameRow.HasPads)) { Converter = new BooleanToVisibilityConverter() });
+            pads.AddHandler(System.Windows.Controls.Primitives.Selector.SelectionChangedEvent, new SelectionChangedEventHandler((sender, _) =>
+            {
+                if (sender is ComboBox { DataContext: ShaderGameRow { HasPads: true } row, SelectedValue: string picked })
+                    gamePads[row.Key] = picked;
+            }));
+            table.Columns.Add(new DataGridTemplateColumn { Header = t["ColumnPads"], CellTemplate = new DataTemplate { VisualTree = pads }, Width = 170 });
             page.Children.Add(table);
-            // The games with their own shader, then those the search finds (two letters at least), up to ShownGames.
+            // The games with their own shader or buttons, then those the search finds (two letters at least), up to ShownGames.
             // The note is drawn first: drawing the rows holds the window.
             async Task Update()
             {
                 var text = search.Text.Trim();
                 var found = text.Length < 2 ? [] : games.Where(game => game.Label.Contains(text, StringComparison.CurrentCultureIgnoreCase)
                     || game.Platform.Contains(text, StringComparison.CurrentCultureIgnoreCase)).ToList();
-                var shown = games.Where(game => gameShaders.GetValueOrDefault(game.Key, "").Length > 0)
+                var shown = games.Where(game => gameShaders.GetValueOrDefault(game.Key, "").Length > 0
+                        || game.Fbneo && gamePads.GetValueOrDefault(game.Key, "").Length > 0)
                     .Concat(found).DistinctBy(game => game.Key).Take(ShownGames).ToList();
                 count.Text = found.Count > ShownGames ? t.Format("ShaderGameMore", ShownGames, found.Count)
                     : t.Format("ShaderGameCount", games.Count);
@@ -1138,7 +1177,10 @@ internal sealed class SettingsWindow : Window
                 var clock = Stopwatch.StartNew();
                 rows.Clear();
                 foreach (var game in shown)
-                    rows.Add(new ShaderGameRow(game.Key, game.Label, game.Platform) { Shader = Text(gameShaders.GetValueOrDefault(game.Key, ""), game.Platform) });
+                    rows.Add(new ShaderGameRow(game.Key, game.Label, game.Platform)
+                    {
+                        HasPads = game.Fbneo, Pads = gamePads.GetValueOrDefault(game.Key, ""), Shader = Text(gameShaders.GetValueOrDefault(game.Key, ""), game.Platform)
+                    });
                 await page.Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.ContextIdle);
                 busy.Visibility = Visibility.Collapsed;
                 if (shown.Count > 0)

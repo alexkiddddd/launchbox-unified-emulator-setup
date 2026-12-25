@@ -28,6 +28,7 @@ public static class EmulatorOptions
             new("RetroArchGyroAim", "RetroArchGyroAim", OptionGroup.Controller, true, false),
             new("RetroArchFbneoStrict", "RetroArchFbneoStrict", OptionGroup.Games, false, false),
             new("RetroArchStickDpad", "RetroArchStickDpad", OptionGroup.Controller, true, false),
+            new("RetroArchFbneoModern", "RetroArchFbneoModern", OptionGroup.Controller, false, false),
             new("RetroArchStvService", "RetroArchStvService", OptionGroup.Controller, true, false),
             new("RetroArchDosConf", "RetroArchDosConf", OptionGroup.Games, true, false),
             new("RetroArchPgxp", "RetroArchPgxp", OptionGroup.Picture, true, false),

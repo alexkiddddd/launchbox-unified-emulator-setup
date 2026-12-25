@@ -1893,6 +1893,61 @@ var cases = new (string Name, Action Run)[]
             && File.ReadAllText(gameRemap).Contains("input_player1_analog_dpad_mode = \"0\""));
         True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchStickDpad" && option.Default && !option.PerGame));
     }),
+    ("FBNeo gets its Modern arcade-stick buttons for every game or for one, and gives back what was there", () =>
+    {
+        var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-modern")).FullName;
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "auto_remaps_enable = \"true\"\r\n");
+        Directory.CreateDirectory(Path.Combine(retroArch, "info"));
+        File.WriteAllText(Path.Combine(retroArch, "info", "fbneo_libretro.info"), "corename = \"FinalBurn Neo\"\n");
+        File.WriteAllText(Path.Combine(retroArch, "info", "snes9x_libretro.info"), "corename = \"Snes9x\"\n");
+        var core = Path.Combine(retroArch, "cores", "fbneo_libretro.dll");
+        var remaps = Path.Combine(retroArch, "config", "remaps", "FinalBurn Neo");
+        var coreRemap = Path.Combine(remaps, "FinalBurn Neo.rmp");
+        string Rom(string name) => Path.Combine(directory.FullName, "roms", "arcade", name + ".zip");
+        string Devices(string file) => string.Join(" ", Enumerable.Range(1, 4).Select(port => System.Text.RegularExpressions.Regex.Match(File.ReadAllText(file), $"input_libretro_device_p{port} = \"(.*?)\"") is { Success: true } line ? line.Groups[1].Value : "-"));
+
+        // Off, or another core: no file appears.
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), false, null) is null
+            && RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), false, RetroArchVideo.PadsClassic) is null
+            && RetroArchVideo.FbneoPads(retroArch, Path.Combine(retroArch, "cores", "snes9x_libretro.dll"), Rom("hsf2"), true, null) is null
+            && RetroArchVideo.FbneoPads(retroArch, null, null, true, null) is null && !Directory.Exists(remaps));
+        // On for every game: the core's remap, with a normal pad kept as its original; a second launch changes nothing.
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), true, null) == coreRemap && Devices(coreRemap) == "517 517 517 517"
+            && Devices(coreRemap + ".original") == "1 1 1 1" && RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), true, null) is null);
+        // One game asks for the normal buttons; the next follows the switch again.
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("kof98"), true, RetroArchVideo.PadsClassic) == coreRemap && Devices(coreRemap) == "1 1 1 1");
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), true, null) == coreRemap && Devices(coreRemap) == "517 517 517 517");
+        // Switched off: back to normal; one game can still have Modern, and the next goes back.
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), false, null) == coreRemap && Devices(coreRemap) == "1 1 1 1");
+        RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), false, RetroArchVideo.PadsModern);
+        True(Devices(coreRemap) == "517 517 517 517");
+        RetroArchVideo.FbneoPads(retroArch, core, Rom("kof98"), false, null);
+        True(Devices(coreRemap) == "1 1 1 1");
+
+        // A game with its own remap: the switch leaves it; its own choice changes the pads but never the gun.
+        var gun = Path.Combine(remaps, "alien3.rmp");
+        const string gunText = "input_libretro_device_p1 = \"4\"\ninput_libretro_device_p2 = \"1\"\ninput_player1_btn_a = \"8\"\n";
+        File.WriteAllText(gun, gunText);
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("alien3"), true, null) is null && File.ReadAllText(gun) == gunText);
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("alien3"), true, RetroArchVideo.PadsModern) == gun
+            && Devices(gun) == "4 517 517 517" && File.ReadAllText(gun).Contains("input_player1_btn_a = \"8\""));
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("alien3"), false, null) == gun && Devices(gun) == "4 1 1 1");
+
+        // Modern saved by the player in RetroArch stays with the switch off, also after a game with the normal buttons.
+        File.Delete(coreRemap + ".original");
+        File.WriteAllText(coreRemap, "input_libretro_device_p1 = \"517\"\ninput_libretro_device_p2 = \"1\"\n");
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), false, null) is null);
+        RetroArchVideo.FbneoPads(retroArch, core, Rom("kof98"), false, RetroArchVideo.PadsClassic);
+        True(Devices(coreRemap).StartsWith("1 1"));
+        RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), false, null);
+        True(Devices(coreRemap).StartsWith("517 1"));
+
+        // RetroArch told not to load remaps: nothing to do.
+        File.WriteAllText(Path.Combine(retroArch, "retroarch.cfg"), "auto_remaps_enable = \"false\"\r\n");
+        True(RetroArchVideo.FbneoPads(retroArch, core, Rom("hsf2"), true, null) is null);
+        True(EmulatorOptions.Emulators[0].Options.Any(option => option.Key == "RetroArchFbneoModern" && !option.Default && !option.PerGame));
+        True(Texts.Supported.All(language => new[] { "PadsModern", "PadsClassic", "PadsDefault", "ColumnPads" }.All(key => Texts.For(language)[key] != key)));
+    }),
     ("RetroArch gets its video driver, a shader per core and FBNeo's patched-romsets option", () =>
     {
         var retroArch = Directory.CreateDirectory(Path.Combine(directory.FullName, "ra-video")).FullName;
@@ -2847,7 +2902,7 @@ var cases = new (string Name, Action Run)[]
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
         True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
-            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchStvService", "RetroArchDosConf", "RetroArchPgxp", "RetroArchVSync"])
+            && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosConf", "RetroArchPgxp", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));
         var fresh = PluginSettings.Load(Directory.CreateDirectory(Path.Combine(plugin, "none")).FullName);
         True(!fresh.Get("RetroArchSdlFallback") && fresh.Get("RetroArchGyroAim"));
@@ -2859,7 +2914,7 @@ var cases = new (string Name, Action Run)[]
     {
         string Keys(string kind, OptionGroup group) => string.Join(" ", EmulatorOptions.For(kind)!.Options.Where(option => option.Group == group).Select(option => option.Key));
         True(Keys(GameControls.RetroArch, OptionGroup.Picture) == "RetroArchPgxp RetroArchVSync");
-        True(Keys(GameControls.RetroArch, OptionGroup.Controller) == "RetroArchSdlFallback RetroArchGyroAim RetroArchStickDpad RetroArchStvService");
+        True(Keys(GameControls.RetroArch, OptionGroup.Controller) == "RetroArchSdlFallback RetroArchGyroAim RetroArchStickDpad RetroArchFbneoModern RetroArchStvService");
         True(Keys(GameControls.RetroArch, OptionGroup.Games) == "RetroArchFbneoStrict RetroArchDosConf");
         True(Keys(GameControls.Model2, OptionGroup.Picture) == "Model2Fullscreen Model2Widescreen Model2VSync" && Keys(GameControls.Model2, OptionGroup.Games) == "FindRoms");
         True(Keys(GameControls.Supermodel, OptionGroup.Controller) == "SupermodelVibration SupermodelGyroAim SupermodelTestHold");

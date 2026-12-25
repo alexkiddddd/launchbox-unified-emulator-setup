@@ -245,6 +245,67 @@ public static class RetroArchVideo
         return changed;
     }
 
+    /// <summary>Settings map of FBNeo's button layout chosen for one game (<see cref="GameShaderKey"/>): one of the two below.</summary>
+    public const string GamePadsKey = "RetroArchGamePads", PadsModern = "modern", PadsClassic = "classic";
+
+    /// <summary>Whether this core is FBNeo, the one with the Modern layout.</summary>
+    public static bool IsFbneo(string? corePath) => corePath is not null && CoreId(corePath) == "fbneo";
+
+    /// <summary>
+    /// FBNeo's "Modern" button layout for players 1 to 4, made for arcade sticks (six-button games: strong punch on R1,
+    /// strong kick on R2). RetroArch reads a core's device type only from remap files: the game's, else its content
+    /// folder's, else the core's, which is created when there is none. <paramref name="choice"/> is the game's own
+    /// (<see cref="PadsModern"/>, <see cref="PadsClassic"/> or none), <paramref name="modern"/> the switch for all games,
+    /// which leaves games and folders with a remap of their own alone. With neither, what the plugin changed goes back
+    /// to what the file's .original has. Only the plain pads (RetroPad, Classic, Modern) change, never a gun or mouse.
+    /// Returns the file changed, or null.
+    /// </summary>
+    public static string? FbneoPads(string retroArch, string? corePath, string? contentPath, bool modern, string? choice)
+    {
+        const string normal = "1", classic = "5", modernDevice = "517"; // RETRO_DEVICE_JOYPAD, ANALOG and FBNeo's subclass of it
+        if (!IsFbneo(corePath) || !Path.IsPathFullyQualified(retroArch) || !DisplayResolution.IsLocalDirectory(retroArch)
+            || ReadConfig(retroArch) is not { } config || Value(config, "auto_remaps_enable") == "false"
+            || CoreName(retroArch, corePath!) is not { } coreName)
+            return null;
+        var folder = Path.Combine(Folder(retroArch, "input_remapping_directory", Path.Combine("config", "remaps")), coreName);
+        var shared = Path.Combine(folder, coreName + ".rmp");
+        var own = string.IsNullOrEmpty(contentPath) ? null
+            : new[] { Path.GetFileNameWithoutExtension(contentPath), Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(contentPath))) }
+                .Where(name => !string.IsNullOrEmpty(name)).Select(name => Path.Combine(folder, name + ".rmp")).FirstOrDefault(File.Exists);
+        var chosen = choice is PadsModern or PadsClassic;
+        if (own is not null && !chosen && modern)
+            return null;
+        var remap = own ?? shared;
+        var wanted = choice == PadsModern || !chosen && modern;
+        string Key(int port) => $"input_libretro_device_p{port}";
+        string Pads(string device) => string.Concat(Enumerable.Range(1, 4).Select(port => $"{Key(port)} = \"{device}\"\n"));
+        if (!File.Exists(remap))
+        {
+            if (!wanted)
+                return null;
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(remap + ".original", Pads(normal), Encoding.Latin1);
+            File.WriteAllText(remap, Pads(modernDevice), Encoding.Latin1);
+            return remap;
+        }
+        var original = File.Exists(remap + ".original") ? File.ReadAllText(remap + ".original", Encoding.Latin1) : null;
+        return DisplayResolution.Apply(remap, text =>
+        {
+            for (var port = 1; port <= 4; port++)
+            {
+                var device = Value(text, Key(port));
+                if (device is not (null or normal or classic or modernDevice))
+                    continue;
+                var before = original is null ? device : Value(original, Key(port));
+                var target = wanted || !chosen && before == modernDevice ? modernDevice
+                    : device == modernDevice ? before is normal or classic ? before : normal : device;
+                if (target is not null && target != device)
+                    text = SetValue(text, Key(port), target);
+            }
+            return text;
+        });
+    }
+
     /// <summary>
     /// Before a RetroArch game: the chosen driver in retroarch.cfg, the preset for every core and the one of this
     /// game's core (with shaders turned on when there is one), and FBNeo's patched-romsets option when that is the

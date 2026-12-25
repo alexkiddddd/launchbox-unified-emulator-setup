@@ -113,7 +113,7 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
     }
 
     /// <summary>The game's own command line when it has one, else the platform's, else the emulator's.</summary>
-    private static string? CommandLine(IGame game, IEmulator emulator) =>
+    internal static string? CommandLine(IGame game, IEmulator emulator) =>
         !string.IsNullOrWhiteSpace(game.CommandLine) ? game.CommandLine : emulator.GetAllEmulatorPlatforms()?
             .FirstOrDefault(platform => string.Equals(platform.Platform, game.Platform, StringComparison.OrdinalIgnoreCase))?
             .CommandLine is { Length: > 0 } platformLine ? platformLine : emulator.CommandLine;
@@ -177,6 +177,17 @@ public sealed class UnifiedEmulatorSetupPlugin : IGameLaunchingPlugin
                     string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath)
                         ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath)), settings.Get("RetroArchStickDpad")))
                     DiagnosticLog.Write($"Setup: \"{game.Title}\": left stick as d-pad {(settings.Get("RetroArchStickDpad") ? "on" : "off")} in {changed}.");
+            // FBNeo: the arcade-stick buttons, for every game or this one.
+            if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
+                && Path.GetDirectoryName(executable) is { } padsFolder)
+            {
+                var pads = string.IsNullOrWhiteSpace(game.ApplicationPath) ? null
+                    : settings.Map(RetroArchVideo.GamePadsKey).GetValueOrDefault(RetroArchVideo.GameShaderKey(game.ApplicationPath));
+                if (RetroArchVideo.FbneoPads(padsFolder, Lightgun.CorePath(CommandLine(game, emulator), padsFolder),
+                    string.IsNullOrWhiteSpace(game.ApplicationPath) ? null : Path.GetFullPath(Path.IsPathRooted(game.ApplicationPath)
+                        ? game.ApplicationPath : Path.Combine(root, game.ApplicationPath)), settings.Get("RetroArchFbneoModern"), pads) is { } changed)
+                    DiagnosticLog.Write($"Setup: \"{game.Title}\": FBNeo buttons {pads ?? (settings.Get("RetroArchFbneoModern") ? "modern" : "RetroArch's own")} in {changed}.");
+            }
             // RetroArch's 3D cores: the platform's resolution (native under a CRT shader, else the screen's size), and
             // the platform's integer scaling when it has a choice.
             if (Path.GetFileName(executable).Equals("retroarch.exe", StringComparison.OrdinalIgnoreCase)
