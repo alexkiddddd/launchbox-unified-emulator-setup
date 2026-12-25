@@ -19,6 +19,17 @@ writes that emulator's input and display files just before the game launches.
 The plugin only changes the keys it manages. Every other line, comment and setting in an emulator's file stays as it
 was, and the first time a file is changed the original is kept beside it as `.original`.
 
+## Screenshots
+
+*Tools → Unified Emulator Setup* in LaunchBox (the games are examples):
+
+| | |
+| --- | --- |
+| ![Options of one emulator, in groups](docs/images/emulator-options.png)<br>Each emulator's options | ![Table of games with a choice for each](docs/images/per-game.png)<br>Choices for one game |
+| ![SNES pad with the button of your controller for each of its buttons](docs/images/buttons-snes.png)<br>Your controller's buttons on each system | ![Arcade panel with the same boxes](docs/images/buttons-arcade.png)<br>The arcade panel |
+
+![List of the shortcuts the plugin adds in RetroArch](docs/images/shortcuts.png)
+
 ## Supported emulators
 
 | Emulator | Systems | Controller | Display / other |
