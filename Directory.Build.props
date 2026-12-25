@@ -6,6 +6,6 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NuGetAudit>false</NuGetAudit>
     <!-- Shown in the settings window's title and Diagnostics page, with the commit it was built from. -->
-    <Version>1.4.0</Version>
+    <Version>1.5.0-dev</Version>
   </PropertyGroup>
 </Project>
