@@ -22,6 +22,8 @@ Before each launch the plugin rewrites `unified-emulator-setup.input.cfg`; Retro
 - **Player 1's pad**: the lowest occupied XInput slot, on the `xinput` driver.
 - **SDL2 fallback** (`RetroArchSdlFallback`): with no XInput pad, the pad RetroArch's own SDL2 sees (Switch mode and
   other HID pads), on the `sdl2` driver, with the Nintendo face-button layout matched by position.
+- **A is OK in RetroArch's menu with a Nintendo pad** (`MenuNintendoLetters`): `menu_swap_ok_cancel_buttons` is set to `false`
+  for that game. RetroArch saves it on exit, so the next game with another pad gets the player's own value back.
 - **Select hotkeys** (`RetroBatHotkeys`), Select held as the hotkey-enable button:
 
   | Select + | Action | Select + | Action |

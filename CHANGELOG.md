@@ -9,9 +9,9 @@ All notable changes to this project. Dates are when the change was first used in
   instead of leaving DOS's command line on the screen. For a zip whose
   `dosbox.conf` does not end with `exit`, a copy that does goes in the game's saves; the zip is not changed. New option on RetroArch's page, on by default.
 
-### Big Box
-- **A selects with a Nintendo (Switch-mode) pad**: its buttons go by letter in Big Box's menus, where the bottom button (B)
-  used to select. New option on the General page, on by default; off keeps the old way. Games are not affected.
+### Menus
+- **A selects with a Nintendo (Switch-mode) pad** in the menus of Big Box and RetroArch, where the bottom button (B) used
+  to select. New option on the General page, on by default. Games are not affected.
 
 ## [1.4.0] — 2026-12-25
 

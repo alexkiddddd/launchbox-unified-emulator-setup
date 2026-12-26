@@ -9,7 +9,7 @@ keys Big Box is configured with.
 - **Select, Back, Page up, Page down** follow Big Box's own controller bindings (`InputBindings.xml`), and the
   keys set in `BigBoxSettings.xml`; Big Box defaults fill the gaps.
 - On a Nintendo pad (Switch mode) those bindings go **by letter**: A selects and B goes back, as Big Box shows them, though A
-  is on the right. With `BigBoxNintendoLetters` off they go by position: the bottom button selects. Games are not affected.
+  is on the right. With `MenuNintendoLetters` off they go by position: the bottom button selects. Games are not affected.
 - Buttons fire once per press. Anything held when watching starts, or while Select is held for hotkeys, must be
   released first.
 - **XInput pads are ignored**, because Big Box already reads them.

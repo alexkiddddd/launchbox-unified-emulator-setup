@@ -753,6 +753,46 @@ var cases = new (string Name, Action Run)[]
         True(CemuGraphicPacks.HasPacks(data) && CemuGraphicPacks.Find(data).Single().RulesPath
             == Path.Combine("graphicPacks", "downloadedGraphicPacks", "Yoshi_Resolution", "rules.txt"));
     }),
+    ("A Nintendo pad's A is OK in RetroArch's menu; another pad gets the player's own choice back", () =>
+    {
+        const string pad = "input_joypad_driver = \"sdl2\"\n", west = "menu_swap_ok_cancel_buttons = \"true\"\n", east = "menu_swap_ok_cancel_buttons = \"false\"\n";
+        static string? Menu(string text) => text.Split('\n').Where(line => line.StartsWith("menu_swap_ok_cancel_buttons = "))
+            .Select(line => line.Split('"')[1]).SingleOrDefault();
+        var first = MenuLetters.Apply(pad, "", west, byLetter: true);
+        True(Menu(first) == "false" && first.StartsWith(pad));
+        // RetroArch saved it on exit (or was killed and did not): the same again, then the player's own with another pad.
+        foreach (var saved in new[] { east, west })
+        {
+            True(MenuLetters.Apply(pad, first, saved, byLetter: true) == first);
+            True((Menu(MenuLetters.Apply(pad, first, saved, byLetter: false)) ?? Menu(saved)) == "true");
+        }
+        // Restored but not saved: still remembered. Saved: nothing left to do.
+        var back = MenuLetters.Apply(pad, first, east, byLetter: false);
+        True(Menu(MenuLetters.Apply(pad, back, east, byLetter: false)) == "true" && MenuLetters.Apply(pad, back, west, byLetter: false) == pad);
+        // The player's own is A already, or RetroArch never saved its settings: nothing to change.
+        True(MenuLetters.Apply(pad, "", east, true) == pad && MenuLetters.Apply(pad, "", east, false) == pad && MenuLetters.Apply(pad, "", "", true) == pad);
+        // A and B exchanged for the system: the pad's A is the RetroPad's B.
+        var exchanged = new Dictionary<string, string> { ["a"] = "b", ["b"] = "a" };
+        True(MenuLetters.Apply(pad, "", west, true, exchanged) == pad && Menu(MenuLetters.Apply(pad, "", east, true, exchanged)) == "true");
+        // Through a launch: the Switch-mode pad, then an XInput one.
+        var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "retroarch-letters")).FullName;
+        var overlay = Path.Combine(root, LaunchPreparation.OverlayName);
+        var exe = Path.Combine(root, "retroarch.exe");
+        File.WriteAllText(Path.Combine(root, "retroarch.cfg"), west);
+        var json = Path.Combine(root, "unified-emulator-setup.json");
+        const string on = """{"Enabled":true,"EmulatorId":"test-emulator","GenericXInput":true,"RetroArchSdlFallback":true}""";
+        File.WriteAllText(json, on);
+        void Launch(bool nintendo) => LaunchPreparation.TryPrepare(root, emulatorId, exe, readSlots: () => nintendo ? [] : [0],
+            readSdlGamepad: () => new SdlGamepad(0, NintendoLabels: true));
+        Launch(true);
+        True(Menu(File.ReadAllText(overlay)) == "false");
+        File.WriteAllText(Path.Combine(root, "retroarch.cfg"), east);
+        Launch(false);
+        True(Menu(File.ReadAllText(overlay)) == "true");
+        File.WriteAllText(json, on.Replace("}", ",\"MenuNintendoLetters\":false}"));
+        Launch(true);
+        True(Menu(File.ReadAllText(overlay)) == "true");
+    }),
     ("RetroArch selects SDL2 only as an enabled fallback and preserves physical hotkey positions", () =>
     {
         var root = Directory.CreateDirectory(Path.Combine(directory.FullName, "retroarch-sdl2")).FullName;
@@ -2998,7 +3038,7 @@ var cases = new (string Name, Action Run)[]
             && EmulatorOptions.ResolutionKey("emulator_multicpu.exe") == "Model2Fullscreen" && EmulatorOptions.ResolutionKey("Supermodel.exe") == "SupermodelFullscreen"
             && EmulatorOptions.ResolutionKey("dolphin.exe") is null && EmulatorOptions.ResolutionKey(null) is null);
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
-        True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation", "BigBoxNintendoLetters"]));
+        True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation", "MenuNintendoLetters"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
             && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosConf", "RetroArchDosExit", "RetroArchPgxp", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));

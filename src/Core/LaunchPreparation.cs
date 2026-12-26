@@ -233,9 +233,16 @@ public static class LaunchPreparation
         // ST-V games in Kronos: the test menu's keys, and the player's own back in the next game (see StvTestMenu).
         if (isRetroArch && Path.IsPathFullyQualified(executablePath!) && Path.GetDirectoryName(executablePath) is { } retroArch
             && Path.Combine(retroArch, "retroarch.cfg") is var retroArchConfig && File.Exists(retroArchConfig))
-            contents = StvTestMenu.Apply(contents, previous, File.ReadAllText(retroArchConfig, Encoding.Latin1),
+        {
+            var saved = File.ReadAllText(retroArchConfig, Encoding.Latin1);
+            var switches = PluginSettings.Load(directory);
+            contents = StvTestMenu.Apply(contents, previous, saved,
                 StvTestMenu.IsStv(Lightgun.CorePath(commandLine, retroArch), readGamePath?.Invoke())
-                && PluginSettings.Load(directory).Get(StvTestMenu.Option));
+                && switches.Get(StvTestMenu.Option));
+            // RetroArch's own menu: a Nintendo pad's A is OK.
+            contents = MenuLetters.Apply(contents, previous, saved,
+                sdl is { NintendoLabels: true } && switches.Get(MenuLetters.Option), controls?.Remap);
+        }
 
         var hotkeyConfig = isDolphin && generic ? ReadDolphinHotkeys(Path.GetDirectoryName(output)!, selected, settings.RetroBatHotkeys) : null;
         var changed = previous != contents;

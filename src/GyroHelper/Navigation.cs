@@ -106,7 +106,7 @@ internal static class Navigation
     {
         try
         {
-            return PluginSettings.Load(AppContext.BaseDirectory).Get(BigBoxNavigation.ByLetter);
+            return PluginSettings.Load(AppContext.BaseDirectory).Get(MenuLetters.Option);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
         {

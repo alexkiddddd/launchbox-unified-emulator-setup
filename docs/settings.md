@@ -27,7 +27,7 @@ options are in titled groups: *Picture*, *Controller*, and *Starting and leaving
 | `RetroArchDirectExit` | `false` | Select + Start closes RetroArch on the first press. |
 | `RetroArchSdlFallback` | `false` | With no XInput pad, use the pad RetroArch's SDL2 recognises (Switch mode and others). |
 | `BigBoxSdlNavigation` | `true` | Turn an SDL pad into Big Box's keys (needs the three switches above that enable SDL). |
-| `BigBoxNintendoLetters` | `true` | In Big Box's menus a Nintendo (Switch-mode) pad's buttons count by letter: A selects, B goes back. Off: by position, so the bottom button (B) selects. |
+| `MenuNintendoLetters` | `true` | In the menus of Big Box and RetroArch a Nintendo (Switch-mode) pad's buttons count by letter: A selects, B goes back. Off: the bottom button (B) selects in Big Box, and RetroArch keeps its own `menu_swap_ok_cancel_buttons`. |
 | `RetroArchGyroAim` | `true` | Gyro aiming in RetroArch light-gun games. |
 | `RetroArchCoinOnSelectRelease` | `false` | Arcade coin (F13) when Select is released alone. XInput only. Not in the window. |
 
