@@ -1056,6 +1056,13 @@ var cases = new (string Name, Action Run)[]
         var defaults = BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), Path.Combine(root, "none.xml"), nintendoLabels: true);
         True(defaults.Up == 0x26 && defaults.Down == 0x28 && defaults.Left == 0x25 && defaults.Right == 0x27);
         True(defaults.Buttons.SequenceEqual(new[] { (1, 0x0Du), (0, 0x1Bu), (9, 0x21u), (10, 0x22u) }));
+        // By letter: the button SDL2 names A selects and B goes back; the shoulders do not change. Other pads are the same.
+        var letters = BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), Path.Combine(root, "none.xml"), nintendoLabels: true, byLetter: true);
+        True(letters.Buttons.Select(entry => entry.Button).SequenceEqual([0, 1, 9, 10])
+            && defaults.Buttons.Select(entry => entry.Button).SequenceEqual([1, 0, 9, 10])
+            && letters.Buttons.Select(entry => entry.Key).SequenceEqual(defaults.Buttons.Select(entry => entry.Key)));
+        True(BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), Path.Combine(root, "none.xml"), nintendoLabels: false, byLetter: true)
+            .Buttons.Select(entry => entry.Button).SequenceEqual([0, 1, 9, 10]));
         var xbox = BigBoxNavigation.ReadMap(Path.Combine(root, "none.xml"), Path.Combine(root, "none.xml"), nintendoLabels: false);
         True(xbox.Buttons[0] == (0, 0x0Du) && xbox.Buttons[1] == (1, 0x1Bu));
 
@@ -2991,7 +2998,7 @@ var cases = new (string Name, Action Run)[]
             && EmulatorOptions.ResolutionKey("emulator_multicpu.exe") == "Model2Fullscreen" && EmulatorOptions.ResolutionKey("Supermodel.exe") == "SupermodelFullscreen"
             && EmulatorOptions.ResolutionKey("dolphin.exe") is null && EmulatorOptions.ResolutionKey(null) is null);
         // RetroArch has its own page with the options that were on the main page; their keys and defaults stay.
-        True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation"]));
+        True(PluginSettings.Switches.Select(entry => entry.Key).SequenceEqual(["Enabled", "RetroBatHotkeys", "BigBoxSdlNavigation", "BigBoxNintendoLetters"]));
         True(EmulatorOptions.Emulators[0].Kind == GameControls.RetroArch
             && EmulatorOptions.Emulators[0].Options.Select(option => option.Key).SequenceEqual(["RetroArchSdlFallback", "RetroArchGyroAim", "RetroArchFbneoStrict", "RetroArchStickDpad", "RetroArchFbneoModern", "RetroArchStvService", "RetroArchDosConf", "RetroArchDosExit", "RetroArchPgxp", "RetroArchVSync"])
             && EmulatorOptions.Emulators[0].Options.All(option => !option.PerGame));

@@ -58,8 +58,9 @@ internal static class Navigation
                     if (pad.TryOpen(out var nintendo))
                     {
                         (stickTrusted, centredSince) = (false, 0);
-                        repeater = new NavigationRepeater(BigBoxNavigation.ReadMap(settings, bindings, nintendo));
-                        write($"Big Box navigation: pad opened, nintendo={nintendo}.");
+                        var byLetter = ByLetter();
+                        repeater = new NavigationRepeater(BigBoxNavigation.ReadMap(settings, bindings, nintendo, byLetter: byLetter));
+                        write($"Big Box navigation: pad opened, nintendo={nintendo}{(nintendo ? byLetter ? ", by letter" : ", by position" : "")}.");
                     }
                 }
                 Thread.Sleep(50);
@@ -98,6 +99,19 @@ internal static class Navigation
         }
         write("Big Box navigation: Big Box closed.");
         return 0;
+    }
+
+    /// <summary>The switch, read each time the pad is opened; its default when the settings cannot be read.</summary>
+    private static bool ByLetter()
+    {
+        try
+        {
+            return PluginSettings.Load(AppContext.BaseDirectory).Get(BigBoxNavigation.ByLetter);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException)
+        {
+            return true;
+        }
     }
 }
 

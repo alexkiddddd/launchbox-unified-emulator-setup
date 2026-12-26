@@ -16,7 +16,8 @@ public sealed class PluginSettings
     [
         ("Enabled", false),
         ("RetroBatHotkeys", false),
-        ("BigBoxSdlNavigation", true)
+        ("BigBoxSdlNavigation", true),
+        (BigBoxNavigation.ByLetter, true)
     ];
 
     /// <summary>The emulator setup switches (their own tab), on or off whether or not the controller part is.</summary>

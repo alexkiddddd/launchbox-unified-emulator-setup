@@ -15,10 +15,14 @@ public sealed record NavigationMap(uint Up, uint Down, uint Left, uint Right, IR
 /// <summary>
 /// Lets Big Box menus be driven by pads only SDL can read (for example Switch-mode pads). Big Box reads
 /// XInput and DirectInput, so the plugin turns SDL input into the keyboard keys Big Box is configured with.
-/// Face buttons follow the frontend's own controller bindings by physical position.
+/// Face buttons follow the frontend's own controller bindings by the letter on a Nintendo pad (A selects, on the right),
+/// or by physical position when <see cref="ByLetter"/> is off.
 /// </summary>
 public static class BigBoxNavigation
 {
+    /// <summary>The switch: a Nintendo pad's A is Big Box's A, though it is on the right instead of at the bottom.</summary>
+    public const string ByLetter = "BigBoxNintendoLetters";
+
     public const int SdlUp = 11, SdlDown = 12, SdlLeft = 13, SdlRight = 14;
 
     /// <summary>
@@ -51,9 +55,13 @@ public static class BigBoxNavigation
 
     /// <summary>Builds the map from BigBoxSettings.xml keys and InputBindings.xml buttons; Big Box defaults fill gaps.</summary>
     /// <remarks>LaunchBox keeps no navigation keys, so its <paramref name="actionPrefix"/> "LaunchBox" uses the defaults.</remarks>
+    /// <param name="nintendoLabels">A Nintendo pad, whose face buttons SDL2 names by letter.</param>
+    /// <param name="byLetter">Such a pad's letters count, not where the buttons are (see <see cref="ByLetter"/>).</param>
     public static NavigationMap ReadMap(string bigBoxSettings, string inputBindings, bool nintendoLabels,
-        string actionPrefix = "BigBox")
+        string actionPrefix = "BigBox", bool byLetter = false)
     {
+        // SDL2's letters are the pad's own, so by letter there is nothing to swap.
+        nintendoLabels &= !byLetter;
         var settings = Load(bigBoxSettings);
         var bindings = Load(inputBindings);
 
