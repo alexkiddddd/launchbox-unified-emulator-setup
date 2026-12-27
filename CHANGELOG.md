@@ -8,6 +8,8 @@ All notable changes to this project. Dates are when the change was first used in
 - **Close RetroArch when an MS-DOS game ends** (DOSBox Pure): leaving the game from its own menu goes back to LaunchBox
   instead of leaving DOS's command line on the screen. For a zip whose
   `dosbox.conf` does not end with `exit`, a copy that does goes in the game's saves; the zip is not changed. New option on RetroArch's page, on by default.
+- **Neo Geo games keep the normal buttons in FBNeo** (A B below, C D above) with the arcade-stick (Modern) option on, whose
+  layout put A above B. The Per game tab can still choose Modern for one of them.
 
 ### Menus
 - **A selects with a Nintendo (Switch-mode) pad** in the menus of Big Box and RetroArch, where the bottom button (B) used

@@ -753,6 +753,12 @@ var cases = new (string Name, Action Run)[]
         True(CemuGraphicPacks.HasPacks(data) && CemuGraphicPacks.Find(data).Single().RulesPath
             == Path.Combine("graphicPacks", "downloadedGraphicPacks", "Yoshi_Resolution", "rules.txt"));
     }),
+    ("Neo Geo games are known by platform or romset, so FBNeo's Modern switch leaves them alone", () =>
+    {
+        True(NeoGeo.IsGame("SNK Neo Geo AES", null) && NeoGeo.IsGame("SNK Neo Geo CD", @"C:\g\x.cue") && !NeoGeo.IsGame("SNK Neo Geo Pocket Color", @"C:\g\x.ngc"));
+        True(NeoGeo.IsGame("Arcade", @"..\Roms\KOF98.zip") && NeoGeo.IsGame("Arcade", "mslug.7z") && NeoGeo.IsGame(null, "garou.zip"));
+        True(!NeoGeo.IsGame("Arcade", "sf2.zip") && !NeoGeo.IsGame("Arcade", "hsf2.zip") && !NeoGeo.IsGame("Arcade", null) && !NeoGeo.IsGame(null, ""));
+    }),
     ("A Nintendo pad's A is OK in RetroArch's menu; another pad gets the player's own choice back", () =>
     {
         const string pad = "input_joypad_driver = \"sdl2\"\n", west = "menu_swap_ok_cancel_buttons = \"true\"\n", east = "menu_swap_ok_cancel_buttons = \"false\"\n";
@@ -2825,7 +2831,7 @@ var cases = new (string Name, Action Run)[]
         True(string.Join(" ", new[] { "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8" }.Select(button => ButtonLayouts.SourceFor(modern, button))) == "x y rb lb a b rt lt"
             && string.Join(" ", new[] { "b1", "b2", "b3", "b4", "b5", "b6", "b7", "b8" }.Select(button => ButtonLayouts.SourceFor(ButtonLayouts.Arcade[0], button))) == "x y lb lt a b rb rt"
             && new[] { "start", "coin", "stick" }.All(button => ButtonLayouts.SourceFor(modern, button) == ButtonLayouts.SourceFor(ButtonLayouts.Arcade[0], button)));
-        True(Texts.Supported.All(language => Texts.For(language)[modern.NoteKey] is var modernNote && modernNote.Contains("Modern") && modernNote.Contains("1-5-2-6")));
+        True(Texts.Supported.All(language => Texts.For(language)[modern.NoteKey] is var modernNote && modernNote.Contains("Modern") && modernNote.Contains("5-6-1-2")));
         var snes = ButtonLayouts.Consoles.Single(layout => layout.Art == "snes");
         True(snes.Map["a"].Single() == "B" && ButtonLayouts.SourceFor(snes, "Y") == "x");
     }),
