@@ -35,7 +35,7 @@ with every change that lands on `main`.
 - **Touchpad taps in MS-DOS games**: measured on the test laptop, a tap lasts about 225 ms and does reach RetroArch. With
   Windows' mouse buttons swapped, a precision touchpad's raw input arrives already swapped and RetroArch swaps it again,
   so the tap is the right button in DOS. No plugin code: with the buttons not swapped the tap clicks (confirmed by the user in SimFarm).
-- **A selects in the menus of Big Box and RetroArch with Switch-mode pads** (`MenuNintendoLetters`): unit tested, not yet tried with a pad.
+- **A selects in the menus of Big Box and RetroArch with Switch-mode pads** (`MenuNintendoLetters`): Big Box confirmed by the user; RetroArch's menu unit tested, not yet tried with a pad.
 - **Neo Geo games keep FBNeo's normal buttons under Modern**: chosen by the user after trying Modern on an arcade stick; unit
   tested, not yet tried from LaunchBox.
 - **RetroArch VSync option**: confirmed by the user in an MS-DOS game (DOSBox Pure at 60 on a 60 Hz screen).
