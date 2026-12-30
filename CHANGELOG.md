@@ -2,7 +2,7 @@
 
 All notable changes to this project. Dates are when the change was first used in a real LaunchBox install.
 
-## [Unreleased]
+## [1.5.0] — 2026-12-30
 
 ### RetroArch
 - **Close RetroArch when an MS-DOS game ends** (DOSBox Pure): leaving the game from its own menu goes back to LaunchBox
