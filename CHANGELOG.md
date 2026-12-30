@@ -2,6 +2,8 @@
 
 All notable changes to this project. Dates are when the change was first used in a real LaunchBox install.
 
+## [Unreleased]
+
 ## [1.5.0] — 2026-12-30
 
 ### RetroArch
