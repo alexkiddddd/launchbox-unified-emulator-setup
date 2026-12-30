@@ -39,8 +39,7 @@ with every change that lands on `main`.
 - **RetroArch VSync option**: confirmed by the user in an MS-DOS game (DOSBox Pure at 60 on a 60 Hz screen).
 - **Restore originals** (each emulator's page): puts back the `.original` copies and pauses the emulator; unit
   tested, not yet used in LaunchBox.
-- **Check for updates** (General page): unit tested, the check, the download and the install by the helper tried on a
-  copy; not yet used in a real LaunchBox.
+- **Check for updates** (General page): confirmed by the user, who updated a real LaunchBox from 1.5.0-dev to 1.5.0 with it.
 - **Plugin shortcuts picture** (Buttons tab): unit tested against the emulators' tables, seen in LaunchBox.
 - **Buttons tab with boxes in two columns**: placement unit tested, every system looked at in a rendered window; not
   yet seen in LaunchBox.
